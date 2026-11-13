@@ -335,3 +335,32 @@ def children(state: State, node_id: str | None) -> list[Node]:
 def pages(state: State) -> list[Node]:
     """Return the pages: the group nodes without a parent, in order."""
     return [n for n in children(state, None) if is_group(n)]
+
+
+def page_of(state: State, pathname: str | None) -> str | None:
+    """Return the page a path shows: ``/<page id>``, else the first page (None: the state has no group)."""
+    found = [p["id"] for p in pages(state)]
+    wanted = (pathname or "").strip("/")
+    if wanted in found:
+        return wanted
+    return found[0] if found else None
+
+
+def loose(state: State) -> list[dict]:
+    """Return the tiles that sit in no group (no parent, or a parent that is not a group node): they show on the first page."""
+    nodes = index(state)
+    return [n for n in state["nodes"] if not is_group(n) and not is_group(nodes.get(n.get("parent") or "", {"view": ""}))]
+
+
+def on_page(state: State, page: str | None) -> list[str]:
+    """Return the ids of the nodes a page draws, in reading order: the page group, its descendants, and on the first page the loose tiles."""
+    found, todo = [], [page] if page else []
+    while todo:
+        node_id = todo.pop(0)
+        found.append(node_id)
+        todo += [n["id"] for n in children(state, node_id)]
+    first = page_of(state, None)
+    if page == first:
+        found += [n["id"] for n in loose(state)]
+    order = {n["id"]: i for i, n in enumerate(state["nodes"])}
+    return sorted(set(found), key=order.get)
