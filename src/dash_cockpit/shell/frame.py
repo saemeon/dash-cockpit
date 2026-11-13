@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import math
 from collections.abc import Mapping
 
 import dash_mantine_components as dmc
@@ -34,6 +35,58 @@ STYLE = """<style>
 .ck-span-full { grid-column: 1 / -1; }
 @media (min-width: 62em) { .ck-span-2 { grid-column: span 2; } }
 </style>"""
+#: The step of a tile's measured width in pixels: a tile is re-run when its width
+#: crosses a step, not on every pixel.
+WIDTH_STEP = 50
+#: How long a tile's width stays still before it is sent (ms); a tile's first measure
+#: is sent at once.
+WIDTH_DELAY = 150
+#: In the browser: each tile's inner width (``.ck-tile``, its id's ``node``), in steps of
+#: ``WIDTH_STEP``, into the store ``ck-width`` (node -> pixels), only when a step changes.
+#: Installed once, before Dash; tiles are found as they are added to the page.
+WIDTH_SCRIPT = """<script>
+(function () {
+  if (typeof ResizeObserver === "undefined") { return; }
+  const STEP = WIDTH_STEP, DELAY = WIDTH_DELAY;
+  const widths = {}, pending = new Map();
+  let timer = null;
+  function node(el) { try { return JSON.parse(el.id).node; } catch (e) { return null; } }
+  function flush() {
+    timer = null;
+    const dc = window.dash_clientside;
+    if (!dc || !dc.set_props) { timer = setTimeout(flush, DELAY); return; }
+    let changed = false;
+    pending.forEach(function (px, id) {
+      const step = Math.round(px / STEP) * STEP;
+      if (widths[id] !== step) { widths[id] = step; changed = true; }
+    });
+    pending.clear();
+    if (changed) { dc.set_props("ck-width", {data: Object.assign({}, widths)}); }
+  }
+  const sizes = new ResizeObserver(function (entries) {
+    let first = false;
+    entries.forEach(function (e) {
+      const id = node(e.target);
+      if (id === null) { return; }
+      first = first || !(id in widths);
+      pending.set(id, e.contentRect.width);
+    });
+    clearTimeout(timer);
+    if (first) { flush(); } else { timer = setTimeout(flush, DELAY); }
+  });
+  function each(root, f) {
+    if (!(root instanceof Element)) { return; }
+    if (root.classList.contains("ck-tile")) { f(root); }
+    root.querySelectorAll(".ck-tile").forEach(f);
+  }
+  new MutationObserver(function (records) {
+    records.forEach(function (r) {
+      r.removedNodes.forEach(function (n) { each(n, function (el) { sizes.unobserve(el); }); });
+      r.addedNodes.forEach(function (n) { each(n, function (el) { sizes.observe(el); }); });
+    });
+  }).observe(document.documentElement, {childList: true, subtree: true});
+})();
+</script>""".replace("WIDTH_STEP", str(WIDTH_STEP)).replace("WIDTH_DELAY", str(WIDTH_DELAY))
 
 
 def span_class(width: int | str) -> str:
@@ -46,13 +99,22 @@ def digest(values: object) -> str:
     return hashlib.sha256(json.dumps(values, sort_keys=True, default=str).encode()).hexdigest()[:16]
 
 
-def resolved(state: State, node_id: str, backends: Mapping[str, Backend]) -> dict:
-    """Return what a tile's ``resolved`` store holds: its values in force, their notes and a hash of what its run depends on."""
+def width_step(px: object) -> int | None:
+    """Return a measured width in pixels rounded to ``WIDTH_STEP``; None for anything but a positive finite number."""
+    if isinstance(px, bool) or not isinstance(px, int | float) or not math.isfinite(px) or px <= 0:
+        return None
+    # half up, as the browser's Math.round
+    return int(math.floor(px / WIDTH_STEP + 0.5) * WIDTH_STEP) or None
+
+
+def resolved(state: State, node_id: str, backends: Mapping[str, Backend], *, width_px: int | None = None) -> dict:
+    """Return what a tile's ``resolved`` store holds: its values in force, their notes, its width (``width_px``) and a hash of what its run depends on."""
     values, notes = resolve(state, node_id, backends)
     node = index(state).get(node_id, {})
     backend = backends.get(node.get("backend"))
     version = backend.version if backend else None
-    return {"values": values, "notes": notes, "hash": digest([node.get("backend"), version, node.get("view"), values])}
+    depends = [node.get("backend"), version, node.get("view"), values, *([width_px] if width_px is not None else [])]
+    return {"values": values, "notes": notes, "width_px": width_px, "hash": digest(depends)}
 
 
 def title(node: Mapping, backends: Mapping[str, Backend]) -> str:
@@ -88,7 +150,12 @@ def tile(state: State, node: Mapping, backends: Mapping[str, Backend]) -> dmc.Pa
     store = dcc.Store(id=cid(node["id"], "resolved"))
     body = dcc.Loading(html.Div(id=cid(node["id"], "body"), style={"height": "100%"}), type="dot", delay_show=300)
     width = span_class(span(node, backends))
-    return dmc.Paper([head, store, html.Div(body, style={"flex": 1})], withBorder=True, radius="md", p="sm", className=f"ck-tile {width}", style=TILE_STYLE)
+    # its id and class: the browser measures its width (``WIDTH_SCRIPT``)
+    paper = dmc.Paper(
+        [head, store, html.Div(body, style={"flex": 1})],
+        id=cid(node["id"], "tile"), withBorder=True, radius="md", p="sm", className=f"ck-tile {width}", style=TILE_STYLE,
+    )  # fmt: skip
+    return paper
 
 
 def _grid(items: list) -> list:

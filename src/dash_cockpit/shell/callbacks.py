@@ -2,7 +2,8 @@
 
 1. hydrate: the link (``?s=``) or the start state into the store, once, on load;
 2. page: the main area, navbar and page links, redrawn only when the page's nodes change;
-3. router: each tile's ``resolved`` store, updated only where its hash changed;
+3. router: each tile's ``resolved`` store (its values and its measured width,
+   ``ck-width``, in steps), updated only where its hash changed;
 4. tile (``MATCH``): a tile's body from ``run_node``, one request per changed tile;
 5. sync: a control's change into the node it belongs to, then its ``on_event``
    (``"change"``);
@@ -225,9 +226,10 @@ def register(
         Output(pattern("resolved", key=""), "data"),
         Input("ck-state", "data"),
         Input("ck-live", "data"),
+        Input("ck-width", "data"),
         State(pattern("resolved", key=""), "data"),
     )
-    def router(state: dict | None, live: str | None, held: list) -> list:
+    def router(state: dict | None, live: str | None, widths: dict | None, held: list) -> list:
         outputs = ctx.outputs_list
         if state is None:
             return [no_update] * len(outputs)
@@ -239,7 +241,9 @@ def register(
             if node_id not in nodes or node_id == live:
                 found.append(no_update)
                 continue
-            now = frame.resolved(state, node_id, backends)
+            # a width within the same step as before: the same hash, no run
+            width = frame.width_step(widths.get(node_id)) if isinstance(widths, dict) else None
+            now = frame.resolved(state, node_id, backends, width_px=width)
             found.append(no_update if before and before.get("hash") == now["hash"] else now)
         return found
 
@@ -248,11 +252,12 @@ def register(
         Input(pattern("resolved", node=MATCH, key=""), "data"),
         State("ck-state", "data"),
     )
-    def tile(_: dict | None, state: dict | None) -> list:
+    def tile(found: dict | None, state: dict | None) -> list:
         node_id = ctx.outputs_list["id"]["node"]
         if state is None:
             return no_update
-        return render_elements(run_node(state, node_id, backends), node_id, renderers=elements)
+        width = found.get("width_px") if isinstance(found, dict) else None
+        return render_elements(run_node(state, node_id, backends, width_px=width), node_id, renderers=elements)
 
     @app.callback(
         Output("ck-state", "data", allow_duplicate=True),

@@ -86,6 +86,8 @@ def layout(title: str, failures: Mapping[str, str], *, report_formats: Mapping[s
         # the last zoom or pan of a figure; the tile whose slider is held
         dcc.Store(id="ck-relayout"),
         dcc.Store(id="ck-live"),
+        # each tile's measured width (node -> pixels, in steps): UI state, never in links
+        dcc.Store(id="ck-width"),
         dcc.Download(id="ck-download"),
     ]
     if report_formats is not None:
@@ -134,8 +136,8 @@ def build(
     # Mantine 9 (dash-mantine-components 3) runs on React 19
     _dash_renderer._set_react_version(REACT_VERSION)
     app = Dash(__name__, title=title, suppress_callback_exceptions=True)
-    # the tile widths (``span``): column spans of the grid
-    app.index_string = app.index_string.replace("</head>", frame.STYLE + "</head>")
+    # the tile widths (``span``): column spans of the grid; the tiles' measured widths
+    app.index_string = app.index_string.replace("</head>", frame.STYLE + frame.WIDTH_SCRIPT + "</head>")
     # the "Report" action, when dash-reportbuilder is installed (extra "report")
     report_formats = reports.available()
     app.layout = layout(title, failures, report_formats=report_formats)

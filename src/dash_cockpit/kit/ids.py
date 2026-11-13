@@ -6,14 +6,14 @@ from dash import ALL
 
 #: The ``type`` of every cockpit id.
 TYPE = "ck"
-#: The roles: a tile's ``resolved`` store and ``body``; a ``control``, its ``box`` (label
+#: The roles: a tile's frame ``tile``, its ``resolved`` store and ``body``; a ``control``, its ``box`` (label
 #: and component) and an ``action`` button (key: the control's key); a figure's
 #: component ``el`` and any other element's ``item`` (key: the element id); a ``menu``
 #: item (key: ``settings``, ``download``); an "Own" switch ``own`` (key: the inherited
 #: control's key); a collapsible ``section`` of controls and the ``sections`` holding
 #: them (key: the section's name, prefixed ``from:`` for inherited controls). A part of
 #: an element that emits events has the role ``el`` and four more keys (``part``).
-ROLES = ("resolved", "body", "control", "box", "action", "el", "item", "menu", "own", "section", "sections")
+ROLES = ("tile", "resolved", "body", "control", "box", "action", "el", "item", "menu", "own", "section", "sections")
 
 
 def cid(node: str, role: str, key: str = "") -> dict:
