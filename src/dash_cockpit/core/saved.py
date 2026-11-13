@@ -15,7 +15,7 @@ import urllib.parse
 import zlib
 from collections.abc import Mapping
 
-from dash_cockpit.core.backend import ID, Backend
+from dash_cockpit.core.backend import ID, Backend, is_span
 from dash_cockpit.core.controls import MAX_STRING, coerce_one, default
 from dash_cockpit.core.state import Node, State, chain, new_id, own_controls
 
@@ -222,6 +222,7 @@ def read_state(obj: object) -> tuple[State | None, list[str]]:
       a group, is dropped;
     - an invalid or duplicate id is replaced (``<backend>-<n>``) and its layout entry
       dropped;
+    - a tile's ``span`` kept when it is one of ``SPANS``, else dropped;
     - titles at most ``MAX_TITLE`` characters; values JSON scalars or lists of them,
       strings at most ``MAX_STRING`` characters (others dropped); unknown keys kept;
     - ``backend``, ``view`` and ``group`` are kept as strings: they are looked up in the
@@ -277,6 +278,8 @@ def _read_node(item: object) -> tuple[Node | None, list[str]]:
         node["title"] = item["title"][:MAX_TITLE]
     if isinstance(item.get("v"), int) and not isinstance(item.get("v"), bool):
         node["v"] = item["v"]
+    if is_span(item.get("span")):
+        node["span"] = item["span"]
     values, notes = _read_values(item.get("values"), node["id"])
     node["values"] = values
     return node, notes

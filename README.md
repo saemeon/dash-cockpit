@@ -20,9 +20,9 @@ keeps the state in one store and writes it into a link that reproduces the view.
 |---|---|
 | backend | views and groups; a `Backend` or a plain mapping with the same keys (it imports nothing of dash-cockpit) |
 | control | one settable value as data (`Control`: select, multiselect, radio, checklist, switch, slider, range, number, action); its `section` names the collapsible section it is drawn in |
-| view | `run(values, context) -> list[Element]`, with the tile's own controls; optional `on_event`, `export`, `ownable` (the group keys a tile may own; default all) |
+| view | `run(values, context) -> list[Element]`, with the tile's own controls; optional `on_event`, `export`, `ownable` (the group keys a tile may own; default all), `span` (the tile's width: `1`, `2` or `"full"`, the whole row; default 1) |
 | group | shared controls; a tile inherits from the groups it sits in, nearest first |
-| node | one entry of the state: a tile (a view) or a group, with its own values and an optional `parent` |
+| node | one entry of the state: a tile (a view) or a group, with its own values and an optional `parent`; a tile's `span` overrides its view's (kept in links) |
 | element | `{"kind": "figure" \| "table" \| "text" \| "note", "data": ...}` |
 | link | `?s=<token>`: the state, pinned (every value and the backend version) or sparse ("follow the defaults"); the token compressed (`z.` prefix) when that is shorter; a link over 16,000 characters is refused with a note, never shortened |
 

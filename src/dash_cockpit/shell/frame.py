@@ -20,11 +20,25 @@ from dash_cockpit.core.state import (
     page_of,
     pages,
     resolve,
+    span,
 )
 from dash_cockpit.kit.components import control_box
 from dash_cockpit.kit.ids import cid
 
 TILE_STYLE = {"minHeight": "280px", "display": "flex", "flexDirection": "column"}
+#: The grid's columns by window width (Mantine breakpoints: md 62em, xl 88em).
+COLUMNS = {"base": 1, "md": 2, "xl": 3}
+#: The CSS of tile widths: a tile of span 2 takes two columns where the grid has two or
+#: more (one column: the whole row), a tile of span "full" the whole row.
+STYLE = """<style>
+.ck-span-full { grid-column: 1 / -1; }
+@media (min-width: 62em) { .ck-span-2 { grid-column: span 2; } }
+</style>"""
+
+
+def span_class(width: int | str) -> str:
+    """Return the class of a tile's width: ``ck-span-1``, ``ck-span-2`` or ``ck-span-full``."""
+    return f"ck-span-{width}"
 
 
 def digest(values: object) -> str:
@@ -73,11 +87,18 @@ def tile(state: State, node: Mapping, backends: Mapping[str, Backend]) -> dmc.Pa
     # empty: the router fills it, which runs the tile (a store drawn full would not trigger it)
     store = dcc.Store(id=cid(node["id"], "resolved"))
     body = dcc.Loading(html.Div(id=cid(node["id"], "body"), style={"height": "100%"}), type="dot", delay_show=300)
-    return dmc.Paper([head, store, html.Div(body, style={"flex": 1})], withBorder=True, radius="md", p="sm", className="ck-tile", style=TILE_STYLE)
+    width = span_class(span(node, backends))
+    return dmc.Paper([head, store, html.Div(body, style={"flex": 1})], withBorder=True, radius="md", p="sm", className=f"ck-tile {width}", style=TILE_STYLE)
 
 
 def _grid(items: list) -> list:
-    return [dmc.SimpleGrid(items, cols={"base": 1, "md": 2, "xl": 3}, spacing="md")] if items else []
+    return [dmc.SimpleGrid(items, cols=COLUMNS, spacing="md", className="ck-grid")] if items else []
+
+
+def spans(state: State, node_ids: list[str], backends: Mapping[str, Backend]) -> list:
+    """Return the width of each tile of a page, in order: a change redraws the page."""
+    nodes = index(state)
+    return [span(nodes[i], backends) for i in node_ids if i in nodes and not is_group(nodes[i])]
 
 
 def group_body(state: State, group_id: str | None, backends: Mapping[str, Backend], *, extra: list | None = None) -> list:

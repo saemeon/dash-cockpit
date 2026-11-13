@@ -32,6 +32,8 @@ def test_a_dataclass_and_a_mapping_read_alike():
         ({"id": "b", "views": [], "groups": {}}, "mappings"),
         ({"id": "b", "views": {}, "version": "1"}, "integer"),
         ({"id": "b", "views": {"v": {"run": _text, "ownable": "k"}}}, "list of keys"),
+        ({"id": "b", "views": {"v": {"run": _text, "span": 3}}}, "'span' is one of"),
+        ({"id": "b", "views": {"v": {"run": _text, "span": True}}}, "'span' is one of"),
     ],
 )
 def test_as_backend_refuses_what_it_cannot_read(spec, match):

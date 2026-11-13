@@ -117,3 +117,15 @@ def test_limits_of_the_reader():
     assert len(first["title"]) == saved.MAX_TITLE and first["values"] == {"log": True, "seed": 3}
     assert state["layout"] == {"ok-1": [0, 0, 2, 2]}
     assert len(notes) >= 6
+
+
+def test_a_node_span_is_kept_in_pinned_and_sparse_links(state, backends):
+    state["nodes"][1]["span"] = "full"
+    state["nodes"][3]["span"] = 2
+    for follow in (False, True):
+        found, _, notes = saved.decode_link(saved.encode_link(state, backends, follow_defaults=follow))
+        assert notes == [] and [n.get("span") for n in found["nodes"]] == [None, "full", None, 2, None]
+    # a span that is not one of SPANS is dropped on reading
+    for bad in (3, True, "wide", [2]):
+        found, _ = saved.read_state({"v": 1, "nodes": [{**state["nodes"][1], "span": bad}]})
+        assert "span" not in found["nodes"][0]

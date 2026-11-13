@@ -15,6 +15,7 @@ from dash_cockpit.core.state import (
     resolve,
     run_node,
     set_values,
+    span,
     start_state,
     write,
 )
@@ -161,3 +162,14 @@ def test_handle_event_calls_the_hook_and_writes(backends):
     assert changed["nodes"][0]["values"] == {"months": 36} and changed["nodes"][1]["values"] == {"log": True} and notes == []
     assert handle_event(state, "walk-3", event, {"walk": walk})[0] == state
     assert handle_event(state, "walk-4", event, {"walk": walk}) == (state, [])
+
+
+def test_span_of_the_view_and_over_it_the_node(state, backends):
+    wide = dataclasses.replace(backends["walk"], views={**backends["walk"].views, "line": dataclasses.replace(backends["walk"].views["line"], span="full")})
+    found = {**backends, "walk": wide}
+    nodes = {n["id"]: n for n in state["nodes"]}
+    assert span(nodes["walk-2"], found) == "full" and span(nodes["walk-4"], found) == 1
+    assert span({**nodes["walk-2"], "span": 2}, found) == 2
+    # an invalid node span, a group, an unknown backend: the view's, or 1
+    assert span({**nodes["walk-2"], "span": 5}, found) == "full"
+    assert span(nodes["walk-1"], found) == 1 and span({**nodes["walk-2"], "backend": "gone"}, found) == 1

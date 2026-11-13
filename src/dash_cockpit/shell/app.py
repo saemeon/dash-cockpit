@@ -9,7 +9,7 @@ from dash import Dash, _dash_renderer, dcc, html
 from dash_cockpit.core.backend import Backend, Lazy, as_backend, as_lazy
 from dash_cockpit.core.saved import read_state
 from dash_cockpit.core.state import start_state
-from dash_cockpit.shell import callbacks, reports
+from dash_cockpit.shell import callbacks, frame, reports
 from dash_cockpit.shell.backends import Backends
 from dash_cockpit.shell.export import Renderers
 
@@ -121,6 +121,8 @@ def build(backends: object, *, title: str, start: dict | None = None, renderers:
     # Mantine 9 (dash-mantine-components 3) runs on React 19
     _dash_renderer._set_react_version(REACT_VERSION)
     app = Dash(__name__, title=title, suppress_callback_exceptions=True)
+    # the tile widths (``span``): column spans of the grid
+    app.index_string = app.index_string.replace("</head>", frame.STYLE + "</head>")
     # the "Report" action, when dash-reportbuilder is installed (extra "report")
     report_formats = reports.available()
     app.layout = layout(title, failures, report_formats=report_formats)

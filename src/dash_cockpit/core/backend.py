@@ -24,6 +24,8 @@ Values = dict[str, Value]
 Context = Mapping[str, object]
 #: The ids of backends and nodes.
 ID = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
+#: The widths of a tile in the grid's columns: one, two, or the whole row.
+SPANS = (1, 2, "full")
 
 
 class Event(TypedDict):
@@ -61,6 +63,9 @@ class View:
     ownable
         The group keys a tile of this view may set itself ("Own"). None: every key it
         inherits.
+    span
+        The tile's width in the grid's columns, one of ``SPANS``: ``1``, ``2`` or
+        ``"full"`` (the whole row); a node's ``span`` overrides it.
     """
 
     label: str
@@ -69,6 +74,7 @@ class View:
     on_event: Callable[[Values, Event, Context], Values] | None = None
     export: Callable[[Values, Context], list[Element]] | None = None
     ownable: Sequence[str] | None = None
+    span: int | str = 1
 
 
 @dataclass(frozen=True)
@@ -158,7 +164,19 @@ def _view(key: str, obj: object) -> View:
         on_event=_get(obj, "on_event"),
         export=_get(obj, "export"),
         ownable=_ownable(key, _get(obj, "ownable")),
+        span=_span(key, _get(obj, "span", 1)),
     )
+
+
+def is_span(value: object) -> bool:
+    """Return whether a value is one of ``SPANS`` (``True`` is not ``1``)."""
+    return not isinstance(value, bool) and value in SPANS
+
+
+def _span(key: str, raw: object) -> int | str:
+    if not is_span(raw):
+        raise ValueError(f"view {key!r}: 'span' is one of {list(SPANS)}")
+    return raw
 
 
 def _ownable(key: str, raw: object) -> tuple[str, ...] | None:

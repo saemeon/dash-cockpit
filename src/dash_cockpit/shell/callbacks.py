@@ -130,7 +130,8 @@ def register(app: Dash, backends: Mapping[str, Backend], start: CockpitState, *,
         if state is None:
             return no_update, no_update, no_update, no_update
         current = frame.page_of(state, pathname)
-        signature = [current, frame.on_page(state, current), [p["id"] for p in pages(state)]]
+        drawn_ids = frame.on_page(state, current)
+        signature = [current, drawn_ids, [p["id"] for p in pages(state)], frame.spans(state, drawn_ids, backends)]
         if signature == drawn:
             return no_update, no_update, no_update, no_update
         navbar = frame.controls_panel(state, current, backends) if current else []

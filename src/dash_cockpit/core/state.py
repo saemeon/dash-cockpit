@@ -11,7 +11,14 @@ import time
 from collections.abc import Mapping
 from typing import TypedDict
 
-from dash_cockpit.core.backend import ID, Backend, Event, Values, group_defaults
+from dash_cockpit.core.backend import (
+    ID,
+    Backend,
+    Event,
+    Values,
+    group_defaults,
+    is_span,
+)
 from dash_cockpit.core.controls import Control, coerce, coerce_one
 from dash_cockpit.core.elements import Element, note
 
@@ -34,7 +41,8 @@ class Node(_NodeRequired, total=False):
     - ``backend``; ``view`` (a tile) or ``group`` (a group node);
     - ``parent``: a group node's id, or absent: shares nothing;
     - ``values``: only the keys set at this node;
-    - ``title``; ``v``: the backend version the values were written under.
+    - ``title``; ``v``: the backend version the values were written under;
+    - ``span``: a tile's width, over its view's (``SPANS``).
     """
 
     view: str
@@ -42,6 +50,7 @@ class Node(_NodeRequired, total=False):
     parent: str | None
     title: str
     v: int
+    span: int | str
 
 
 class _StateRequired(TypedDict):
@@ -132,6 +141,15 @@ def declared(state: State, node_id: str, backends: Mapping[str, Backend]) -> tup
     for node in nodes:
         found.update({c.key: c for c in own_controls(node, backends)})
     return found, notes
+
+
+def span(node: Mapping, backends: Mapping[str, Backend]) -> int | str:
+    """Return a tile's width in the grid's columns: the node's ``span``, else its view's, else 1."""
+    if is_span(node.get("span")):
+        return node["span"]
+    backend = backends.get(node.get("backend"))
+    view = backend.views.get(node.get("view")) if backend and not is_group(node) else None
+    return view.span if view is not None else 1
 
 
 def ownable(node: Mapping, backends: Mapping[str, Backend]) -> frozenset[str] | None:

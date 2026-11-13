@@ -511,3 +511,38 @@ def test_without_a_start_the_lazy_backends_load_at_build(example):
     app = dash_cockpit.build([Lazy("walk", lambda: example.BACKEND)], title="T")
     state = Browser(app).hydrate("")["ck-state"]["data"]
     assert [n["id"] for n in state["nodes"]] == ["walk-1", "walk-2", "walk-3", "walk-4"]
+
+
+def test_a_tile_spans_its_views_width_or_its_nodes(example):
+    backend = {**example.BACKEND, "views": {**example.BACKEND["views"], "line": {**example.BACKEND["views"]["line"], "span": "full"}}}
+    app = dash_cockpit.build(backend, title="Random walk")
+    assert ".ck-span-full" in app.index_string and ".ck-span-2" in app.index_string
+    browser = Browser(app)
+    state = browser.hydrate("")["ck-state"]["data"]
+
+    def classes(state: dict) -> dict[str, str]:
+        found = {}
+
+        def walk(node: object) -> None:
+            if isinstance(node, list):
+                for child in node:
+                    walk(child)
+            elif isinstance(node, dict):
+                props = node.get("props", node)
+                if "ck-tile" in str(props.get("className", "")):
+                    found[ids_in(props, "body")[0]["node"]] = props["className"]
+                for value in props.values():
+                    if isinstance(value, list | dict):
+                        walk(value)
+
+        walk(browser.page(state)["ck-main"]["children"])
+        return found
+
+    assert classes(state) == {"walk-2": "ck-tile ck-span-full", "walk-3": "ck-tile ck-span-1", "walk-4": "ck-tile ck-span-1"}
+    # a node's span overrides the view's, and a change of it redraws the page
+    state["nodes"][1]["span"] = 1
+    state["nodes"][2]["span"] = 2
+    drawn = browser.page(state)["ck-drawn"]["data"]
+    assert classes(state)["walk-2"] == "ck-tile ck-span-1" and classes(state)["walk-3"] == "ck-tile ck-span-2"
+    state["nodes"][2]["span"] = "full"
+    assert browser.page(state, drawn=drawn)["ck-drawn"]["data"] != drawn

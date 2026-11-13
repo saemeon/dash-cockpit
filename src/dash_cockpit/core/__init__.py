@@ -2,6 +2,7 @@
 
 from dash_cockpit.core.backend import (
     ID,
+    SPANS,
     Backend,
     Context,
     Event,
@@ -61,6 +62,7 @@ from dash_cockpit.core.state import (
     resolve,
     run_node,
     set_values,
+    span,
     start_state,
     write,
 )
@@ -68,6 +70,7 @@ from dash_cockpit.core.state import (
 __all__ = [
     "ID",
     "KINDS",
+    "SPANS",
     "Backend",
     "Context",
     "Control",
@@ -119,6 +122,7 @@ __all__ = [
     "run_node",
     "sections",
     "set_values",
+    "span",
     "sparse",
     "start_state",
     "table",
