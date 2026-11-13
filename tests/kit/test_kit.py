@@ -115,3 +115,16 @@ def test_part_ids_and_redraws():
     assert redrawn(number, 4.0) and not redrawn(number, 4.5) and not redrawn(part(cid("n", "item", "r"), "a", "x", on="release", drawn=1), True)
     with pytest.raises(ValueError, match="on is one of"):
         part(id_, "a", "set", on="hover")
+
+
+def test_a_slider_sends_on_release_or_while_it_moves():
+    from dash_cockpit.core.controls import controls_of
+
+    slow, live, span = controls_of([
+        {"key": "a", "label": "A", "kind": "slider", "min": 0, "max": 1},
+        {"key": "b", "label": "B", "kind": "slider", "min": 0, "max": 1, "updatemode": "drag"},
+        {"key": "c", "label": "C", "kind": "range", "min": 0, "max": 1, "updatemode": "drag"},
+    ])  # fmt: skip
+    assert [control_box(c, "n").children[-1].updatemode for c in (slow, live, span)] == ["mouseup", "drag", "drag"]
+    with pytest.raises(ValueError, match="updatemode"):
+        controls_of([{"key": "a", "label": "A", "kind": "slider", "updatemode": "hover"}])

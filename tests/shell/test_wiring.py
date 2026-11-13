@@ -563,3 +563,28 @@ def test_a_registered_element_kind_is_drawn_by_its_renderer(example):
     assert body[1]["props"]["className"] == "ck-note" and "gauge" in body[1]["props"]["children"]
     with pytest.raises(ValueError, match="element kind"):
         dash_cockpit.build(backend, title="t", elements={"chips": None})
+
+
+def test_a_drag_slider_is_drawn_so_and_its_moves_are_written(example):
+    series = [{**c, "updatemode": "drag"} if c["key"] == "trend" else c for c in example.SERIES]
+    backend = {**example.BACKEND, "groups": {"series": {**example.BACKEND["groups"]["series"], "controls": series}}}
+    browser = Browser(dash_cockpit.build(backend, title="t"))
+    state = browser.hydrate("")["ck-state"]["data"]
+
+    def sliders(node: object, found: dict) -> dict:
+        if isinstance(node, list):
+            for child in node:
+                sliders(child, found)
+        elif isinstance(node, dict):
+            props = node.get("props", node)
+            if node.get("type") == "Slider":
+                found[props["id"]["key"]] = props["updatemode"]
+            for value in props.values():
+                if isinstance(value, list | dict):
+                    sliders(value, found)
+        return found
+
+    assert sliders(browser.page(state)["ck-navbar"]["children"], {}) == {"months": "mouseup", "trend": "drag", "noise": "mouseup"}
+    trend = _control("walk-1", "trend")
+    found = browser.sync(state, [(trend, 0.5)], trend)
+    assert found["nodes"][0]["values"]["trend"] == 0.5 and browser.rev is None

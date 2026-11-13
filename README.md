@@ -19,7 +19,7 @@ keeps the state in one store and writes it into a link that reproduces the view.
 | Term | Meaning |
 |---|---|
 | backend | views and groups; a `Backend` or a plain mapping with the same keys (it imports nothing of dash-cockpit) |
-| control | one settable value as data (`Control`: select, multiselect, radio, checklist, switch, slider, range, number, action); its `section` names the collapsible section it is drawn in |
+| control | one settable value as data (`Control`: select, multiselect, radio, checklist, switch, slider, range, number, action); its `section` names the collapsible section it is drawn in; a slider's or range's `updatemode`: `"mouseup"` (default, sent on release) or `"drag"` (sent while it moves, the tiles follow the hand) |
 | view | `run(values, context) -> list[Element]`, with the tile's own controls; optional `on_event`, `export`, `ownable` (the group keys a tile may own; default all), `span` (the tile's width: `1`, `2` or `"full"`, the whole row; default 1) |
 | group | shared controls; a tile inherits from the groups it sits in, nearest first |
 | node | one entry of the state: a tile (a view) or a group, with its own values and an optional `parent`; a tile's `span` overrides its view's (kept in links) |

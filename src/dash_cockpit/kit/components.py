@@ -42,17 +42,17 @@ def _marks(control: Control) -> dict | None:
 
 
 def _slider(control: Control, id_: dict, value: object) -> object:
-    # sent when the handle is released, not while it moves
+    # sent when the handle is released (or while it moves, updatemode "drag")
     return dcc.Slider(
         control.min, control.max, control.step, value=value, marks=_marks(control), id=id_,
-        updatemode="mouseup", tooltip={"placement": "bottom"},
+        updatemode=control.updatemode, tooltip={"placement": "bottom"},
     )  # fmt: skip
 
 
 def _range(control: Control, id_: dict, value: object) -> object:
     return dcc.RangeSlider(
         control.min, control.max, control.step, value=list(value or []), marks=_marks(control),
-        allowCross=False, id=id_, updatemode="mouseup", tooltip={"placement": "bottom"},
+        allowCross=False, id=id_, updatemode=control.updatemode, tooltip={"placement": "bottom"},
     )  # fmt: skip
 
 

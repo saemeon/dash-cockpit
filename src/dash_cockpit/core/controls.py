@@ -23,6 +23,8 @@ CHOICE_KINDS = frozenset({"select", "multiselect", "radio", "checklist"})
 LIST_KINDS = frozenset({"multiselect", "checklist", "range"})
 #: The longest string a value may hold.
 MAX_STRING = 1000
+#: When a slider or range sends its value: on release (``mouseup``) or while it moves (``drag``).
+UPDATEMODES = ("mouseup", "drag")
 
 
 @dataclass(frozen=True)
@@ -53,6 +55,9 @@ class Control:
     section
         The section it is drawn in, by name (one collapsible section per name, in
         first-seen order); empty: before the sections.
+    updatemode
+        A slider's or range's: one of ``UPDATEMODES``, ``mouseup`` (its value is sent
+        when released) or ``drag`` (while it moves: the tiles follow the hand).
     """
 
     key: str
@@ -66,6 +71,7 @@ class Control:
     marks: Mapping[float, str] | None = None
     when: Condition | tuple[Condition, ...] | None = None
     section: str = ""
+    updatemode: str = "mouseup"
 
 
 _FIELDS = frozenset(f.name for f in fields(Control))
@@ -75,7 +81,7 @@ def controls_of(spec: Iterable["Control | Mapping"]) -> list[Control]:
     """Return controls from controls or mappings with the same keys.
 
     Options become ``(value, label)`` pairs, ``when`` a tuple. Raises ``ValueError`` on
-    an unknown field, an unknown kind or a key used twice: a backend's controls are code,
+    an unknown field, an unknown kind or update mode, or a key used twice: a backend's controls are code,
     checked once at set-up.
     """
     found = []
@@ -89,6 +95,8 @@ def controls_of(spec: Iterable["Control | Mapping"]) -> list[Control]:
             raise ValueError(f"not a control: {item!r}")
         if item.kind not in KINDS:
             raise ValueError(f"control {item.key!r}: unknown kind {item.kind!r}")
+        if item.updatemode not in UPDATEMODES:
+            raise ValueError(f"control {item.key!r}: updatemode is one of {list(UPDATEMODES)}")
         options = None if item.options is None else tuple(_pairs(item.options))
         found.append(Control(**{**_asdict(item), "options": options, "when": _when(item.when)}))
     keys = [c.key for c in found]
