@@ -19,14 +19,20 @@ keeps the state in one store and writes it into a link that reproduces the view.
 | Term | Meaning |
 |---|---|
 | backend | views and groups; a `Backend` or a plain mapping with the same keys (it imports nothing of dash-cockpit) |
-| control | one settable value as data (`Control`: select, multiselect, radio, checklist, switch, slider, range, number, action); its `section` names the collapsible section it is drawn in; a slider's or range's `updatemode`: `"mouseup"` (default, sent on release) or `"drag"` (sent while it moves, the tiles follow the hand) |
-| view | `run(values, context) -> list[Element]`, with the tile's own controls; optional `on_event`, `export`, `ownable` (the group keys a tile may own; default all), `span` (the tile's width: `1`, `2` or `"full"`, the whole row; default 1) |
+| control | one settable value as data (`Control`: select, multiselect, radio, checklist, switch, slider, range, number, action); its `section` names the collapsible section it is drawn in; a slider's or range's `updatemode`: `"mouseup"` (default, sent on release) or `"drag"` (sent while it moves, the tiles follow the hand); `hidden=True`: never drawn (not in the navbar or drawer, not offered as "Own"), but held, coerced, written by events and kept in links and presets |
+| view | `run(values, context) -> list[Element]`, with the tile's own controls (`context`: `node`, `span` in force, `width_px` below); optional `on_event`, `export`, `ownable` (the group keys a tile may own; default all), `span` (the tile's width: `1`, `2` or `"full"`, the whole row; default 1) |
 | group | shared controls; a tile inherits from the groups it sits in, nearest first |
 | node | one entry of the state: a tile (a view) or a group, with its own values and an optional `parent`; a tile's `span` overrides its view's (kept in links) |
 | element | `{"kind": "figure" \| "table" \| "text" \| "note", "data": ...}` |
 | link | `?s=<token>`: the state, pinned (every value and the backend version) or sparse ("follow the defaults"); the token compressed (`z.` prefix) when that is shorter; a link over 16,000 characters is refused with a note, never shortened |
 
 Nothing is shared unless a tile sits in a group. A tile may set an inherited key itself ("Own").
+
+A view's `context["width_px"]` is its tile's inner width in pixels as the browser last
+measured it, rounded to 50 px (`shell.frame.WIDTH_STEP`); None before the first measure
+and in downloads, reports and headless runs. A tile re-runs when its width crosses a step
+(a resize settles for 150 ms first), never on every pixel. The widths are UI state
+(the store `ck-width`): not in links, presets or recipes.
 
 ## Quick start
 
