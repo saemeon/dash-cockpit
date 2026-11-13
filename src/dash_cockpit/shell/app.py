@@ -64,7 +64,8 @@ def layout(title: str, failures: Mapping[str, str]) -> dmc.MantineProvider:
     shell = dmc.AppShell(
         [
             dmc.AppShellHeader(header),
-            dmc.AppShellNavbar(html.Div(id="ck-navbar"), p="md"),
+            # the navbar scrolls: a group's controls may be longer than the window
+            dmc.AppShellNavbar(html.Div(id="ck-navbar"), p="md", style={"overflowY": "auto"}),
             dmc.AppShellMain(html.Div(id="ck-main")),
         ],
         header={"height": 56},

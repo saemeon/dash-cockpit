@@ -354,3 +354,22 @@ def test_when_visibility_follows_the_state(example):
     on = copy.deepcopy(state)
     next(n for n in on["nodes"] if n["id"] == "walk-2")["values"]["log"] = True
     assert styles(on, [shown, {"display": "none"}]) == {"base": shown}
+
+
+def test_the_navbar_scrolls(example):
+    layout = to_json(dash_cockpit.build(example.BACKEND, title="Random walk").layout)
+    found = []
+
+    def walk(node: object) -> None:
+        if isinstance(node, list):
+            for child in node:
+                walk(child)
+        elif isinstance(node, dict):
+            if node.get("type") == "AppShellNavbar":
+                found.append(node["props"])
+            for value in node.get("props", {}).values():
+                if isinstance(value, list | dict):
+                    walk(value)
+
+    walk(layout)
+    assert [p["style"]["overflowY"] for p in found] == ["auto"]
