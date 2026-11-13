@@ -8,7 +8,7 @@ import dash_mantine_components as dmc
 from dash import dcc, html
 
 from dash_cockpit.core.backend import Backend
-from dash_cockpit.core.controls import visible
+from dash_cockpit.core.controls import Control, sections, visible
 from dash_cockpit.core.state import (
     State,
     children,
@@ -125,19 +125,62 @@ def main(state: State, page: str | None, backends: Mapping[str, Backend]) -> lis
     return group_body(state, page, backends, extra=extra)
 
 
+def section_style(shown: bool) -> dict:
+    """Return the style of a section, shown or hidden."""
+    return {} if shown else {"display": "none"}
+
+
+def sectioned(node_id: str, controls: list[Control], drawn: Mapping[str, list], *, prefix: str = "", shown: Mapping[str, bool] | None = None) -> list:
+    """Return drawn controls grouped by their ``section``: those without one first, then one collapsible section each, in first-seen order (the first open).
+
+    Parameters
+    ----------
+    drawn
+        The components of each control, by key.
+    prefix
+        Put before each section's key (its id's ``key``), to tell apart two sets of
+        sections of one node.
+    shown
+        Whether each control is shown; a section with none shown is drawn hidden. None:
+        every section shown.
+    """
+    found, items = [], []
+    for name, members in sections(controls):
+        parts = [part for c in members for part in drawn.get(c.key, [])]
+        if not name:
+            found += parts
+            continue
+        if not parts:
+            continue
+        visible_ = shown is None or any(shown.get(c.key, True) for c in members)
+        items.append(
+            dmc.AccordionItem(
+                [dmc.AccordionControl(name), dmc.AccordionPanel(parts)],
+                value=prefix + name, id=cid(node_id, "section", prefix + name), style=section_style(visible_),
+            )  # fmt: skip
+        )
+    if items:
+        opened = [items[0].value]
+        # mounted while folded: the callbacks reach every control
+        found.append(dmc.Accordion(items, multiple=True, value=opened, keepMounted=True, variant="contained", id=cid(node_id, "sections", prefix), persistence=True))
+    return found
+
+
 def controls_panel(state: State, node_id: str, backends: Mapping[str, Backend], *, heading: bool = True) -> list:
-    """Return a node's own controls at its values in force (hidden where their ``when`` does not hold)."""
+    """Return a node's own controls at its values in force (hidden where their ``when`` does not hold), by section."""
     node = index(state).get(node_id)
     if node is None:
         return []
     controls = own_controls(node, backends)
     values, _ = resolve(state, node_id, backends)
     shown = visible(controls, values)
-    boxes = [control_box(c, node_id, values.get(c.key), shown=shown[c.key]) for c in controls]
+    boxes = {c.key: [control_box(c, node_id, values.get(c.key), shown=shown[c.key])] for c in controls}
     head = [dmc.Text(title(node, backends), fw=600, mb="sm")] if heading else []
     if node.get("backend") not in backends:
         return [*head, dmc.Text("Not available.", c="dimmed", size="sm")]
-    return [*head, *boxes] if boxes else [*head, dmc.Text("No settings.", c="dimmed", size="sm")]
+    if not boxes:
+        return [*head, dmc.Text("No settings.", c="dimmed", size="sm")]
+    return [*head, *sectioned(node_id, controls, boxes, shown=shown)]
 
 
 def nav(state: State, page: str | None, backends: Mapping[str, Backend]) -> list:

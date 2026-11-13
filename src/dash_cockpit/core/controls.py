@@ -51,7 +51,8 @@ class Control:
         Shown only while a condition holds: ``(key, allowed values)``, the key a
         frozenset for "any of these keys"; or a tuple of conditions, all of which hold.
     section
-        A layout hint, free.
+        The section it is drawn in, by name (one collapsible section per name, in
+        first-seen order); empty: before the sections.
     """
 
     key: str
@@ -303,3 +304,12 @@ def _holds(value: object, allowed: tuple) -> bool:
     """Return whether a value is one of ``allowed``, or (several values) has one among them."""
     items = value if isinstance(value, list | tuple) else [value]
     return any(_same(item, a) for item in items for a in allowed if _scalar(item))
+
+
+def sections(controls: Sequence[Control]) -> list[tuple[str, list[Control]]]:
+    """Return the controls by ``section``, in first-seen order; the controls without one first (section ``""``), if any."""
+    found: dict[str, list[Control]] = {}
+    for control in controls:
+        found.setdefault(control.section or "", []).append(control)
+    first = [("", found.pop(""))] if "" in found else []
+    return [*first, *found.items()]

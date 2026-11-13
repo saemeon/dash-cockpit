@@ -8,8 +8,9 @@ TYPE = "ck"
 #: and component) and an ``action`` button (key: the control's key); a figure's
 #: component ``el`` and any other element's ``item`` (key: the element id); a ``menu``
 #: item (key: ``settings``, ``download``); an "Own" switch ``own`` (key: the inherited
-#: control's key).
-ROLES = ("resolved", "body", "control", "box", "action", "el", "item", "menu", "own")
+#: control's key); a collapsible ``section`` of controls and the ``sections`` holding
+#: them (key: the section's name, prefixed ``from:`` for inherited controls).
+ROLES = ("resolved", "body", "control", "box", "action", "el", "item", "menu", "own", "section", "sections")
 
 
 def cid(node: str, role: str, key: str = "") -> dict:

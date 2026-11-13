@@ -386,3 +386,38 @@ def test_the_settings_offer_own_only_for_ownable_keys(two):
     tile = next(n["id"] for n in start["nodes"] if n.get("view") == "line")
     assert [i["key"] for i in ids_in(settings.body(start, tile, backends), "own")] == ["seed", "months", "trend", "noise"]
     assert [i["key"] for i in ids_in(settings.body(start, tile, limited), "own")] == ["months"]
+
+
+def test_controls_are_drawn_by_section(example):
+    from dash_cockpit.shell import settings
+
+    group = example.BACKEND["groups"]["series"]
+    controls = [{**c, "section": {"seed": "", "months": "Length", "trend": "Shape", "noise": "Shape"}.get(c["key"], "")} for c in group["controls"]]
+    controls.append({"key": "spike", "label": "Spike", "kind": "number", "section": "Extra", "when": ["noise", [5.0]]})
+    backend = {**example.BACKEND, "groups": {"series": {**group, "controls": controls}}}
+    app = dash_cockpit.build(backend, title="T")
+    browser = Browser(app)
+    state = browser.hydrate("")["ck-state"]["data"]
+    navbar = browser.page(state)["ck-navbar"]["children"]
+    # the unsectioned controls first, then a section each in first-seen order, the first open
+    assert [i["key"] for i in ids_in(navbar, "box")][:2] == ["seed", "reset"]
+    sections = [i["key"] for i in ids_in(navbar, "section")]
+    assert sections == ["Length", "Shape", "Extra"]
+    accordion = next(n for n in to_json(navbar) if n.get("type") == "Accordion")["props"]
+    assert accordion["value"] == ["Length"] and accordion["keepMounted"] is True
+    # a section whose controls are all hidden is hidden, and shown with them
+    key = key_of(app, '"role":"section"')
+    ids = [cid("walk-1", "section", name) for name in sections]
+
+    def styles(state: dict) -> dict:
+        response = dispatch(app, key, [item("ck-state", "data", state)], [[item(i, "style", None) for i in ids]], [item(i, "style", out=True) for i in ids], ["ck-state.data"])
+        return {json.loads(k)["key"]: v["style"] for k, v in response.items()}
+
+    assert styles(state) == {"Length": {}, "Shape": {}, "Extra": {"display": "none"}}
+    noisy = copy.deepcopy(state)
+    noisy["nodes"][0]["values"]["noise"] = 5.0
+    assert styles(noisy)["Extra"] == {}
+    # the settings drawer: the inherited controls by their sections too
+    tile = next(n["id"] for n in state["nodes"] if n.get("view") == "line")
+    drawer = settings.body(state, tile, {"walk": as_backend(backend)})
+    assert [i["key"] for i in ids_in(drawer, "section")] == ["from:Length", "from:Shape", "from:Extra"]

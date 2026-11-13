@@ -9,7 +9,8 @@
 6. events: a figure's click or selection, an action button: the node's ``on_event``,
    its changes written into the nearest declaring node; follow: after a change made
    elsewhere than in a control (``ck-rev``), the drawn controls take the stored values;
-   shown: each control's box shown while its ``when`` holds;
+   shown: each control's box shown while its ``when`` holds, each section while one of
+   its controls is;
 7. settings: the drawer with a node's controls; own: an "Own" switch copies or drops a key;
 8. download: a tile's export, server-side;
 9. link: the pinned (or sparse) link into the clipboard.
@@ -30,6 +31,7 @@ from dash_cockpit.core.state import (
     hook,
     index,
     inherited,
+    own_controls,
     pages,
     resolve,
     run_node,
@@ -226,6 +228,29 @@ def register(app: Dash, backends: Mapping[str, Backend], start: CockpitState, *,
                 controls = list(settings.settable(state, node_id, backends).values())
                 cache[node_id] = visible(controls, resolve(state, node_id, backends)[0])
             style = box_style(cache[node_id].get(key, True))
+            found.append(no_update if style == before else style)
+        return found
+
+    @app.callback(
+        Output(pattern("section"), "style"),
+        Input("ck-state", "data"),
+        State(pattern("section"), "style"),
+    )
+    def sections_shown(state: dict | None, styles: list) -> list:
+        outputs = ctx.outputs_list
+        if state is None:
+            return [no_update] * len(outputs)
+        nodes = index(state)
+        found = []
+        for output, before in zip(outputs, styles, strict=True):
+            node_id, name = output["id"]["node"], output["id"]["key"]
+            node = nodes.get(node_id)
+            if node is None or name.startswith(settings.FROM):
+                found.append(no_update)
+                continue
+            members = [c for c in own_controls(node, backends) if c.section == name]
+            flags = visible(members, resolve(state, node_id, backends)[0])
+            style = frame.section_style(not members or any(flags.values()))
             found.append(no_update if style == before else style)
         return found
 

@@ -23,6 +23,7 @@ from dash_cockpit.core.controls import (
     defaults,
     options,
     plain,
+    sections,
     visible,
 )
 from dash_cockpit.core.elements import Element, Table, check_element, note, table
@@ -50,6 +51,7 @@ from dash_cockpit.core.state import (
     is_group,
     new_id,
     own_controls,
+    ownable,
     pages,
     resolve,
     run_node,
@@ -96,6 +98,7 @@ __all__ = [
     "note",
     "options",
     "own_controls",
+    "ownable",
     "pages",
     "pin",
     "plain",
@@ -104,6 +107,7 @@ __all__ = [
     "read_state",
     "resolve",
     "run_node",
+    "sections",
     "set_values",
     "sparse",
     "start_state",

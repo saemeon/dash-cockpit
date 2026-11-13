@@ -9,7 +9,10 @@ from dash_cockpit.core.controls import Control
 from dash_cockpit.core.state import State, index, inherited, own_controls, resolve
 from dash_cockpit.kit.components import control_box
 from dash_cockpit.kit.ids import cid
-from dash_cockpit.shell.frame import controls_panel
+from dash_cockpit.shell.frame import controls_panel, sectioned
+
+#: The prefix of the keys of the inherited controls' sections.
+FROM = "from:"
 
 
 def settable(state: State, node_id: str, backends: Mapping[str, Backend]) -> dict[str, Control]:
@@ -33,10 +36,9 @@ def body(state: State, node_id: str, backends: Mapping[str, Backend]) -> list:
     held = node.get("values") or {}
     values, _ = resolve(state, node_id, backends)
     parts.append(dmc.Divider(label="From the group", my="sm"))
+    drawn = {}
     for control in above:
         own = control.key in held
         switch = dmc.Switch(id=cid(node_id, "own", control.key), checked=own, label=f"Own: {control.label}", size="xs", mb=4)
-        parts.append(switch)
-        if own:
-            parts.append(control_box(control, node_id, values.get(control.key)))
-    return parts
+        drawn[control.key] = [switch, control_box(control, node_id, values.get(control.key))] if own else [switch]
+    return [*parts, *sectioned(node_id, above, drawn, prefix=FROM)]

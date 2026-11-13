@@ -104,3 +104,16 @@ def test_controls_of_reads_mappings_and_refuses_mistakes():
         controls_of([{"key": "a", "label": "A", "kind": "date"}])
     with pytest.raises(ValueError, match="twice"):
         controls_of([K, K])
+
+
+def test_sections_in_first_seen_order_the_unsectioned_first():
+    from dash_cockpit.core.controls import sections
+
+    found = controls_of([
+        {"key": "a", "label": "A", "kind": "switch", "section": "Series"},
+        {"key": "b", "label": "B", "kind": "switch"},
+        {"key": "c", "label": "C", "kind": "switch", "section": "Filters"},
+        {"key": "d", "label": "D", "kind": "switch", "section": "Series"},
+    ])  # fmt: skip
+    assert [(name, [c.key for c in members]) for name, members in sections(found)] == [("", ["b"]), ("Series", ["a", "d"]), ("Filters", ["c"])]
+    assert sections([]) == []
