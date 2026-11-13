@@ -35,7 +35,15 @@ from dash_reportbuilder import (
 from dash_cockpit.core.backend import Backend, as_backend, as_lazy
 from dash_cockpit.core.elements import Element, Table
 from dash_cockpit.core.saved import MAX_JSON, decode_token, read_recipe, write_recipe
-from dash_cockpit.core.state import State, index, is_group, on_page, page_of, run_node
+from dash_cockpit.core.state import (
+    State,
+    chain,
+    index,
+    is_group,
+    on_page,
+    page_of,
+    run_node,
+)
 
 logger = logging.getLogger("dash_cockpit")
 
@@ -135,6 +143,13 @@ def _title(node: Mapping, backends: Mapping[str, Backend]) -> str:
     return view.label if view else str(node.get("view") or node.get("id"))
 
 
+def _page(state: State, node_id: str) -> str | None:
+    """Return the page a tile sits on: its root group, else the first page."""
+    nodes, _ = chain(state, node_id)
+    root = nodes[0] if nodes else None
+    return root["id"] if root is not None and is_group(root) and not root.get("parent") else page_of(state, None)
+
+
 def _cell(value: object) -> str:
     if value is None or (isinstance(value, float) and not math.isfinite(value)):
         return ""
@@ -182,17 +197,22 @@ def _mapped(element: object, renderers: Renderers, node_id: str) -> tuple[list, 
 def elements(found: dict, backends: object, *, renderers: Renderers | None = None) -> tuple[list, list[str]]:
     """Return the report elements of a read recipe: per tile a heading and its export elements, and notes.
 
-    A tile that gives only notes (an unknown view, a failure) is left out and named in
+    A recipe over several pages gets a heading (level 1) where the page changes. A tile
+    that gives only notes (an unknown view, a failure) is left out and named in
     the notes; so is an element that cannot be written.
     """
     known = as_backends(backends)
     state, items, notes = found["state"], [], []
     nodes = index(state)
-    for node_id in found["order"]:
-        node = nodes.get(node_id)
-        if node is None or is_group(node):
-            notes.append(f"{node_id}: not a tile, skipped")
-            continue
+    tiles_ = [i for i in found["order"] if i in nodes and not is_group(nodes[i])]
+    notes += [f"{i}: not a tile, skipped" for i in found["order"] if i not in tiles_]
+    on = {i: _page(state, i) for i in tiles_}
+    several, current = len(set(on.values())) > 1, None
+    for node_id in tiles_:
+        node = nodes[node_id]
+        if several and on[node_id] != current:
+            current = on[node_id]
+            items.append(HeadingElement(_title(nodes[current], known) if current in nodes else "Tiles", level=1))
         name = _title(node, known)
         result = run_node(state, node_id, known, export=True)
         if all(isinstance(e, dict) and e.get("kind") == "note" for e in result):

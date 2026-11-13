@@ -193,3 +193,15 @@ def test_an_html_report_without_kaleido_embeds_the_figures(backends, default_rec
 def test_formats_lists_what_is_installed():
     found = report.formats()
     assert "html" in found and set(found) <= set(report.FORMATS)
+
+
+def test_a_recipe_over_two_pages_gets_page_headings(backends):
+    state = {"v": 1, "nodes": [
+        {"id": "walk-1", "backend": "walk", "group": "series", "title": "First", "values": {}},
+        {"id": "walk-2", "backend": "walk", "view": "summary", "parent": "walk-1", "values": {}},
+        {"id": "walk-3", "backend": "walk", "group": "series", "title": "Second", "values": {"seed": 2}},
+        {"id": "walk-4", "backend": "walk", "view": "summary", "parent": "walk-3", "values": {}},
+    ]}  # fmt: skip
+    items, _ = report.elements(report.recipe(state, backends, created=CREATED), backends)
+    headings = [(i.level, i.text) for i in items if type(i).__name__ == "HeadingElement"]
+    assert headings == [(1, "First"), (2, "Summary"), (1, "Second"), (2, "Summary")]
