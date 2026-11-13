@@ -143,7 +143,8 @@ def inherited(state: State, node_id: str, backends: Mapping[str, Backend]) -> li
     for node in nodes[:-1]:
         found.update({c.key: c for c in own_controls(node, backends)})
     own = {c.key for c in own_controls(nodes[-1], backends)}
-    return [c for k, c in found.items() if k not in own]
+    # an action holds no value: nothing to own
+    return [c for k, c in found.items() if k not in own and c.kind != "action"]
 
 
 def resolve(state: State, node_id: str, backends: Mapping[str, Backend]) -> tuple[Values, list[str]]:
