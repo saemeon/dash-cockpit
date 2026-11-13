@@ -1,0 +1,84 @@
+"""The kit: a component per control kind and per element kind, on the four-key id."""
+
+import json
+
+import pytest
+from dash import dcc, html
+
+from dash_cockpit.core.controls import KINDS, Control, coerce_one
+from dash_cockpit.kit import (
+    COMPONENTS,
+    RENDERERS,
+    cid,
+    control_box,
+    from_component,
+    render,
+    render_elements,
+    to_component,
+)
+from dash_cockpit.kit.ids import pattern
+
+CONTROLS = [
+    Control("s", "S", "select", options=["a", "b"]),
+    Control("m", "M", "multiselect", options=["a", "b"], default=["b"]),
+    Control("r", "R", "radio", options=[(1, "one"), (2, "two")]),
+    Control("c", "C", "checklist", options=["a", "b"]),
+    Control("w", "W", "switch", default=True),
+    Control("sl", "Sl", "slider", min=0, max=10, step=1, marks={0: "0", 10: "10"}),
+    Control("rg", "Rg", "range", min=0, max=1, step=0.1),
+    Control("n", "N", "number", min=0),
+    Control("go", "Go", "action"),
+]
+
+
+def test_every_kind_has_a_component():
+    assert set(COMPONENTS) == set(KINDS)
+
+
+@pytest.mark.parametrize("control", CONTROLS, ids=lambda c: c.kind)
+def test_a_control_round_trips_through_its_component(control):
+    box = control_box(control, "walk-2")
+    component = box.children[-1]
+    role = "action" if control.kind == "action" else "control"
+    assert component.id == cid("walk-2", role, control.key)
+    if control.kind == "action":
+        assert component.n_clicks == 0
+        return
+    value, note = coerce_one(control, from_component(control, component.value))
+    assert note is None and value == coerce_one(control, None)[0]
+    assert from_component(control, to_component(control, value)) == value
+
+
+def test_hidden_control_and_switch_label():
+    box = control_box(CONTROLS[4], "n1", False, shown=False)
+    assert box.style == {"display": "none"} and len(box.children) == 1
+    assert isinstance(box.children[0], dcc.Checklist) and box.children[0].value == []
+
+
+def test_ids():
+    assert cid("walk-1", "body") == {"type": "ck", "node": "walk-1", "role": "body", "key": ""}
+    assert pattern("menu", key="settings")["key"] == "settings"
+
+
+FIGURE = {"kind": "figure", "id": "line", "data": {"data": [{"type": "scatter", "y": [1, 2]}], "layout": {}}, "title": "Level"}
+
+
+def test_every_element_kind_renders():
+    assert set(RENDERERS) == {"figure", "table", "text", "note"}
+    graph = render(FIGURE, "walk-2", 0).children[1]
+    assert isinstance(graph, dcc.Graph) and graph.id == cid("walk-2", "el", "line")
+    assert graph.figure["layout"]["uirevision"] == "walk-2" and FIGURE["data"]["layout"] == {}
+    table = render({"kind": "table", "data": {"columns": ["a", "b"], "rows": [[1.23456, None]]}}, "n", 0)
+    assert isinstance(table.children[0], html.Table)
+    assert json.loads(json.dumps(table.to_plotly_json(), default=lambda o: o.to_plotly_json()))
+    assert isinstance(render({"kind": "text", "data": "hi"}, "n", 1).children[0], html.P)
+    assert render({"kind": "note", "data": "x"}, "n", 2).children[0].className == "ck-note"
+
+
+def test_unknown_kinds_and_failing_renderers_draw_notes():
+    unknown = render({"kind": "chart", "data": 1}, "n", 3)
+    assert unknown.className == "ck-note" and "chart" in unknown.children
+    assert render("x", "n", 0).className == "ck-note"
+    broken = render({"kind": "table", "data": "not a table"}, "n", 0)
+    assert broken.className == "ck-note"
+    assert len(render_elements([FIGURE, {"kind": "text", "data": "t"}], "n")) == 2

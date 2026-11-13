@@ -1,0 +1,77 @@
+"""The component of each kind of element (no Mantine); an unknown kind or a failing renderer draws a note."""
+
+import logging
+from collections.abc import Callable, Mapping
+
+from dash import dcc, html
+
+from dash_cockpit.core.elements import Element
+from dash_cockpit.kit.ids import cid
+
+logger = logging.getLogger("dash_cockpit")
+
+NOTE_STYLE = {"color": "#868e96", "fontSize": "0.85em", "margin": "4px 0"}
+
+
+def _figure(element: Element, id_: dict) -> object:
+    figure = dict(element["data"])
+    layout = dict(figure.get("layout") or {})
+    # zoom and selections survive a redraw of the same tile
+    layout.setdefault("uirevision", id_["node"])
+    figure["layout"] = layout
+    return dcc.Graph(figure=figure, id=id_, config={"displaylogo": False}, style={"height": "100%", "minHeight": "220px"})
+
+
+def _table(element: Element, id_: dict) -> object:
+    data = element["data"]
+    head = html.Thead(html.Tr([html.Th(str(c)) for c in data["columns"]]))
+    body = html.Tbody([html.Tr([html.Td(_cell(v)) for v in row]) for row in data["rows"]])
+    return html.Table([head, body], id=id_, className="ck-table", style={"borderCollapse": "collapse", "width": "100%"})
+
+
+def _cell(value: object) -> str:
+    if isinstance(value, float):
+        return f"{value:.4g}"
+    return "" if value is None else str(value)
+
+
+def _text(element: Element, id_: dict) -> object:
+    return html.P(str(element["data"]), id=id_)
+
+
+def _note(element: Element, id_: dict) -> object:
+    return html.P(str(element["data"]), id=id_, className="ck-note", style=NOTE_STYLE)
+
+
+#: The component of each kind of element: ``(element, id) -> component``.
+RENDERERS: Mapping[str, Callable[[Element, dict], object]] = {
+    "figure": _figure,
+    "table": _table,
+    "text": _text,
+    "note": _note,
+}
+
+
+def render(element: object, node: str, index: int, *, renderers: Mapping[str, Callable] = RENDERERS) -> object:
+    """Return an element's component with its title and caption; a note for an unknown kind or a renderer that fails."""
+    if not isinstance(element, dict) or element.get("kind") not in renderers:
+        kind = element.get("kind") if isinstance(element, dict) else type(element).__name__
+        return _note({"kind": "note", "data": f"Cannot show an element of kind {kind!r}."}, cid(node, "el", str(index)))
+    id_ = cid(node, "el", str(element.get("id", index)))
+    try:
+        component = renderers[element["kind"]](element, id_)
+    except Exception:  # noqa: BLE001 - one element must not break its tile
+        logger.exception("renderer failed: node=%s element=%s kind=%s", node, id_["key"], element["kind"])
+        return _note({"kind": "note", "data": "This element could not be drawn."}, id_)
+    parts = []
+    if element.get("title"):
+        parts.append(html.Div(str(element["title"]), className="ck-title", style={"fontWeight": 600, "marginBottom": "4px"}))
+    parts.append(component)
+    if element.get("caption"):
+        parts.append(html.Div(str(element["caption"]), className="ck-caption", style=NOTE_STYLE))
+    return html.Div(parts, className=f"ck-element ck-{element['kind']}")
+
+
+def render_elements(elements: list, node: str, *, renderers: Mapping[str, Callable] = RENDERERS) -> list:
+    """Return the components of a node's elements, in order."""
+    return [render(e, node, i, renderers=renderers) for i, e in enumerate(elements)]
