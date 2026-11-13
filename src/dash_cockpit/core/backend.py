@@ -58,6 +58,9 @@ class View:
     export
         ``export(values, context) -> list[Element]``: what a download uses instead of
         ``run``. None: ``run``.
+    ownable
+        The group keys a tile of this view may set itself ("Own"). None: every key it
+        inherits.
     """
 
     label: str
@@ -65,6 +68,7 @@ class View:
     controls: Sequence[Control] = ()
     on_event: Callable[[Values, Event, Context], Values] | None = None
     export: Callable[[Values, Context], list[Element]] | None = None
+    ownable: Sequence[str] | None = None
 
 
 @dataclass(frozen=True)
@@ -115,7 +119,16 @@ def _view(key: str, obj: object) -> View:
         controls=tuple(controls_of(_get(obj, "controls", ()) or ())),
         on_event=_get(obj, "on_event"),
         export=_get(obj, "export"),
+        ownable=_ownable(key, _get(obj, "ownable")),
     )
+
+
+def _ownable(key: str, raw: object) -> tuple[str, ...] | None:
+    if raw is None:
+        return None
+    if isinstance(raw, str) or not isinstance(raw, Sequence | set | frozenset) or not all(isinstance(k, str) for k in raw):
+        raise ValueError(f"view {key!r}: 'ownable' is a list of keys")
+    return tuple(raw)
 
 
 def _group(key: str, obj: object) -> Group:
@@ -167,6 +180,7 @@ def check_backend(backend: Backend) -> list[str]:
     - every control's default coerces without a note;
     - every ``when`` names a declared key (a view's: its own or a group's);
     - no group and view share a key with a different kind;
+    - every key a view's ``ownable`` names is a group's;
     - every view's ``run`` with default values returns a list of elements of known
       kinds whose payloads pass ``json.dumps``.
     """
@@ -184,6 +198,9 @@ def check_backend(backend: Backend) -> list[str]:
             kind = group_keys.get(control.key)
             if kind is not None and kind != control.kind:
                 problems.append(f"{owner}: {control.key!r} is a {control.kind} here and a {kind} in a group")
+    for key, view in backend.views.items():
+        if view.ownable is not None and (unknown := sorted(set(view.ownable) - set(group_keys))):
+            problems.append(f"view {key!r}: 'ownable' names keys no group declares: {unknown}")
     shared = group_defaults(backend)
     for key, view in backend.views.items():
         values = {**shared, **defaults(view.controls)}

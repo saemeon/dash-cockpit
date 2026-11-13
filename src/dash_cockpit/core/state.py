@@ -134,8 +134,17 @@ def declared(state: State, node_id: str, backends: Mapping[str, Backend]) -> tup
     return found, notes
 
 
+def ownable(node: Mapping, backends: Mapping[str, Backend]) -> frozenset[str] | None:
+    """Return the inherited keys a tile may own (its view's ``ownable``); None: every one (a group node, or a view without ``ownable``)."""
+    backend = backends.get(node.get("backend"))
+    if backend is None or is_group(node):
+        return None
+    view = backend.views.get(node.get("view"))
+    return None if view is None or view.ownable is None else frozenset(view.ownable)
+
+
 def inherited(state: State, node_id: str, backends: Mapping[str, Backend]) -> list[Control]:
-    """Return the controls a node inherits from the groups above it (each key once, nearest), which it may set itself ("Own")."""
+    """Return the controls a node inherits from the groups above it (each key once, nearest) that it may set itself ("Own"): a tile only those its view's ``ownable`` names."""
     nodes, _ = _chain_of_backend(state, node_id)
     if not nodes:
         return []
@@ -143,8 +152,9 @@ def inherited(state: State, node_id: str, backends: Mapping[str, Backend]) -> li
     for node in nodes[:-1]:
         found.update({c.key: c for c in own_controls(node, backends)})
     own = {c.key for c in own_controls(nodes[-1], backends)}
+    allowed = ownable(nodes[-1], backends)
     # an action holds no value: nothing to own
-    return [c for k, c in found.items() if k not in own and c.kind != "action"]
+    return [c for k, c in found.items() if k not in own and c.kind != "action" and (allowed is None or k in allowed)]
 
 
 def resolve(state: State, node_id: str, backends: Mapping[str, Backend]) -> tuple[Values, list[str]]:

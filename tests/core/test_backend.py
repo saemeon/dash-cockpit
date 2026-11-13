@@ -24,6 +24,7 @@ def test_a_dataclass_and_a_mapping_read_alike():
         ({"id": "b", "views": {"v": {"label": "V"}}}, "not callable"),
         ({"id": "b", "views": [], "groups": {}}, "mappings"),
         ({"id": "b", "views": {}, "version": "1"}, "integer"),
+        ({"id": "b", "views": {"v": {"run": _text, "ownable": "k"}}}, "list of keys"),
     ],
 )
 def test_as_backend_refuses_what_it_cannot_read(spec, match):
@@ -51,6 +52,14 @@ def test_check_backend_reports_every_problem():
     text = "\n".join(problems)
     for expected in ("default of 'k'", "undeclared ['nope']", "is a switch here and a number", "unknown element kind 'chart'", "not JSON", "not a dict", "run raised KeyError", "not a list"):
         assert expected in text, expected
+
+
+def test_ownable_is_read_and_checked():
+    spec = {"id": "b", "groups": {"g": {"label": "G", "controls": [{"key": "k", "label": "K", "kind": "switch"}]}}}
+    read = as_backend({**spec, "views": {"v": {"run": _text, "ownable": ["k"]}, "w": {"run": _text}}})
+    assert read.views["v"].ownable == ("k",) and read.views["w"].ownable is None and check_backend(read) == []
+    wrong = as_backend({**spec, "views": {"v": {"run": _text, "ownable": ["k", "nope"]}}})
+    assert check_backend(wrong) == ["view 'v': 'ownable' names keys no group declares: ['nope']"]
 
 
 def test_elements():

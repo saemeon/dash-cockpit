@@ -2,6 +2,7 @@
 
 import base64
 import copy
+import dataclasses
 import io
 import json
 import logging
@@ -373,3 +374,15 @@ def test_the_navbar_scrolls(example):
 
     walk(layout)
     assert [p["style"]["overflowY"] for p in found] == ["auto"]
+
+
+def test_the_settings_offer_own_only_for_ownable_keys(two):
+    from dash_cockpit.shell import settings
+
+    _, start, backends = two
+    walk = backends["walk"]
+    line = dataclasses.replace(walk.views["line"], ownable=("months",))
+    limited = {"walk": dataclasses.replace(walk, views={**walk.views, "line": line})}
+    tile = next(n["id"] for n in start["nodes"] if n.get("view") == "line")
+    assert [i["key"] for i in ids_in(settings.body(start, tile, backends), "own")] == ["seed", "months", "trend", "noise"]
+    assert [i["key"] for i in ids_in(settings.body(start, tile, limited), "own")] == ["months"]

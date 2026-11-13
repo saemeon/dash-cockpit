@@ -20,7 +20,7 @@ keeps the state in one store and writes it into a link that reproduces the view.
 |---|---|
 | backend | views and groups; a `Backend` or a plain mapping with the same keys (it imports nothing of dash-cockpit) |
 | control | one settable value as data (`Control`: select, multiselect, radio, checklist, switch, slider, range, number, action) |
-| view | `run(values, context) -> list[Element]`, with the tile's own controls; optional `on_event`, `export` |
+| view | `run(values, context) -> list[Element]`, with the tile's own controls; optional `on_event`, `export`, `ownable` (the group keys a tile may own; default all) |
 | group | shared controls; a tile inherits from the groups it sits in, nearest first |
 | node | one entry of the state: a tile (a view) or a group, with its own values and an optional `parent` |
 | element | `{"kind": "figure" \| "table" \| "text" \| "note", "data": ...}` |

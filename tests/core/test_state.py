@@ -1,5 +1,6 @@
 """The state: chains, resolve (nearest wins), run_node (failures become notes), ids."""
 
+import dataclasses
 import logging
 
 from dash_cockpit.core.backend import check_backend
@@ -97,6 +98,17 @@ def test_inherited_keys_offer_own(state, backends):
     assert [c.key for c in inherited(state, "walk-4", backends)] == ["seed", "months", "trend", "noise"]
     assert inherited(state, "walk-3", backends) == []  # the same group kind: its own keys
     assert inherited(state, "walk-5", backends) == []
+
+
+def test_ownable_limits_own_and_write(state, backends):
+    walk = backends["walk"]
+    growth = dataclasses.replace(walk.views["growth"], ownable=("months",))
+    limited = {**backends, "walk": dataclasses.replace(walk, views={**walk.views, "growth": growth})}
+    assert [c.key for c in inherited(state, "walk-4", limited)] == ["months"]
+    # a held key the view may not own is written into the group that declares it
+    held = set_values(state, "walk-4", {"months": 24, "seed": 5})
+    nodes = {n["id"]: n["values"] for n in write(held, "walk-4", {"months": 36, "seed": 6}, limited)[0]["nodes"]}
+    assert nodes["walk-4"]["months"] == 36 and nodes["walk-4"]["seed"] == 5 and nodes["walk-3"]["seed"] == 6
 
 
 def test_ids_and_start(backends):
