@@ -7,7 +7,7 @@ from dash_cockpit.kit.components import (
     to_component,
 )
 from dash_cockpit.kit.ids import ROLES, TYPE, cid, pattern
-from dash_cockpit.kit.renderers import RENDERERS, render, render_elements
+from dash_cockpit.kit.renderers import RENDERERS, render, render_elements, with_kinds
 
 __all__ = [
     "COMPONENTS",
@@ -21,4 +21,5 @@ __all__ = [
     "render",
     "render_elements",
     "to_component",
+    "with_kinds",
 ]

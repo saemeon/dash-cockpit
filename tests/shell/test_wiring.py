@@ -546,3 +546,20 @@ def test_a_tile_spans_its_views_width_or_its_nodes(example):
     assert classes(state)["walk-2"] == "ck-tile ck-span-1" and classes(state)["walk-3"] == "ck-tile ck-span-2"
     state["nodes"][2]["span"] = "full"
     assert browser.page(state, drawn=drawn)["ck-drawn"]["data"] != drawn
+
+
+def test_a_registered_element_kind_is_drawn_by_its_renderer(example):
+    from dash import html
+
+    def summary(values: dict, context: dict) -> list:
+        return [{"kind": "chips", "id": "binds", "data": {"items": ["a", "b"]}}, {"kind": "gauge", "data": 1}]
+
+    backend = {**example.BACKEND, "views": {"summary": {"label": "Summary", "run": summary}}}
+    app = dash_cockpit.build(backend, title="t", elements={"chips": lambda element, id_: html.Ul([html.Li(i) for i in element["data"]["items"]], id=id_)})
+    browser = Browser(app)
+    state = browser.hydrate("")["ck-state"]["data"]
+    body = to_json(browser.tile(state, "walk-2"))
+    assert body[0]["props"]["children"][0]["type"] == "Ul" and body[0]["props"]["children"][0]["props"]["id"] == cid("walk-2", "item", "binds")
+    assert body[1]["props"]["className"] == "ck-note" and "gauge" in body[1]["props"]["children"]
+    with pytest.raises(ValueError, match="element kind"):
+        dash_cockpit.build(backend, title="t", elements={"chips": None})

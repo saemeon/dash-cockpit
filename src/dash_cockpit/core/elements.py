@@ -2,12 +2,14 @@
 
 import json
 import math
+from collections.abc import Iterable
 from typing import TypedDict
 
 from dash_cockpit.core.controls import Value
 
 #: The kinds of element and what ``data`` holds: a Plotly figure as JSON (``figure``),
-#: a ``Table`` (``table``), a string (``text``, ``note``).
+#: a ``Table`` (``table``), a string (``text``, ``note``). A project adds kinds of its
+#: own (any JSON-plain ``data``) by passing their renderers to ``build(elements=...)``.
 KINDS = ("figure", "table", "text", "note")
 
 
@@ -26,7 +28,7 @@ class _Required(TypedDict):
 class Element(_Required, total=False):
     """One result of a view.
 
-    - ``kind``: one of ``KINDS``; ``data``: its payload;
+    - ``kind``: one of ``KINDS``, or a kind the app registers; ``data``: its payload;
     - ``id``: stable within the view, for events (default: its index);
     - ``title``, ``caption``: text around it;
     - ``table``: the data a figure draws (downloads, reports);
@@ -51,13 +53,20 @@ def table(columns: list[str], rows: list[list[object]]) -> Table:
     return {"columns": [str(c) for c in columns], "rows": clean}
 
 
-def check_element(element: object) -> list[str]:
-    """Return the problems of an element: an unknown kind, a payload of the wrong shape, or data that ``json.dumps`` refuses."""
+def check_element(element: object, *, kinds: Iterable[str] = ()) -> list[str]:
+    """Return the problems of an element: an unknown kind, a payload of the wrong shape, or data that ``json.dumps`` refuses.
+
+    Parameters
+    ----------
+    kinds
+        The kinds registered beside ``KINDS`` (the keys of ``build(elements=...)``);
+        their ``data`` is checked as JSON only, their ``table``, if any, as a table.
+    """
     if not isinstance(element, dict):
         return [f"not an element: {type(element).__name__}"]
     kind = element.get("kind")
     problems = []
-    if kind not in KINDS:
+    if kind not in KINDS and kind not in set(kinds):
         problems.append(f"unknown element kind {kind!r}")
     data = element.get("data")
     if kind == "figure" and not isinstance(data, dict):

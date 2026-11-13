@@ -1,7 +1,7 @@
 """``build``: a cockpit from backends, a Mantine app with one state store and a fixed set of callbacks."""
 
 import logging
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 
 import dash_mantine_components as dmc
 from dash import Dash, _dash_renderer, dcc, html
@@ -9,6 +9,7 @@ from dash import Dash, _dash_renderer, dcc, html
 from dash_cockpit.core.backend import Backend, Lazy, as_backend, as_lazy
 from dash_cockpit.core.saved import read_state
 from dash_cockpit.core.state import start_state
+from dash_cockpit.kit.renderers import with_kinds
 from dash_cockpit.shell import callbacks, frame, reports
 from dash_cockpit.shell.backends import Backends
 from dash_cockpit.shell.export import Renderers
@@ -90,7 +91,9 @@ def layout(title: str, failures: Mapping[str, str], *, report_formats: Mapping[s
     return dmc.MantineProvider([*stores, shell, *(drawer if isinstance(drawer, list) else [drawer])])
 
 
-def build(backends: object, *, title: str, start: dict | None = None, renderers: Renderers | None = None) -> Dash:
+def build(
+    backends: object, *, title: str, start: dict | None = None, renderers: Renderers | None = None, elements: Mapping[str, Callable] | None = None
+) -> Dash:
     """Return a cockpit: a Dash app showing the backends' views, each tile's values from the groups it sits in.
 
     Parameters
@@ -110,7 +113,14 @@ def build(backends: object, *, title: str, start: dict | None = None, renderers:
         House-style files for downloads: ``export_kind -> (extension, function(table,
         title) -> bytes)``; one whose extension is an image (png, jpg, svg) also draws
         the figures of reports.
+    elements
+        A project's element kinds: ``kind -> function(element, id) -> component``,
+        merged over the kit's renderers (a kind of the kit is replaced). A kind no
+        renderer knows draws a note.
+
+    Raises ``ValueError`` on an element kind that is not a name with a function.
     """
+    kinds = with_kinds(elements)
     found, failures = load(backends)
     if start is None:
         initial = start_state(found.loaded())
@@ -126,5 +136,5 @@ def build(backends: object, *, title: str, start: dict | None = None, renderers:
     # the "Report" action, when dash-reportbuilder is installed (extra "report")
     report_formats = reports.available()
     app.layout = layout(title, failures, report_formats=report_formats)
-    callbacks.register(app, found, initial, renderers=renderers or {}, report_dialog=report_formats is not None)
+    callbacks.register(app, found, initial, renderers=renderers or {}, elements=kinds, report_dialog=report_formats is not None)
     return app

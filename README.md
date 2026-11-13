@@ -75,6 +75,18 @@ click or selection, an `action` button, or a control's change. Each changed key 
 written into the nearest node of the tile's chain that declares it; the drawn controls
 follow.
 
+## Custom element kinds
+
+A project draws kinds of its own: `build(..., elements={kind: fn})`, `fn(element, id) ->
+component`, merged over the kit's renderers (a registry passed in, no global). `id` is
+the element's id, `{"type": "ck", "node": <node>, "role": "item", "key": <element id>}`;
+put it on the outer component. A kind no renderer knows, or a renderer that raises,
+draws a note. `data` is JSON-plain; keep a `table` on every element for downloads and
+reports. The checks take the kinds: `check_backend(backend, kinds=["rows", "chips"])`,
+`check_element(element, kinds=...)`. In reports, an element of a kind outside the
+four is written as its `table` (none: skipped with a note), unless
+`build_report(..., kinds={kind: fn(element) -> list of reportbuilder elements})` names it.
+
 ## Reports
 
 `pip install dash-cockpit[report]` (dash-reportbuilder, python-docx, python-pptx,

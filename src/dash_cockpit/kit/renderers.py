@@ -52,6 +52,19 @@ RENDERERS: Mapping[str, Callable[[Element, dict], object]] = {
 }
 
 
+def with_kinds(elements: Mapping[str, Callable] | None) -> Mapping[str, Callable[[Element, dict], object]]:
+    """Return the renderers with a project's element kinds merged over ``RENDERERS``.
+
+    Raises ``ValueError`` on a kind that is not a string or a renderer that is not
+    callable.
+    """
+    found = dict(elements or {})
+    for kind, renderer in found.items():
+        if not isinstance(kind, str) or not kind or not callable(renderer):
+            raise ValueError(f"element kind {kind!r}: a name and a function (element, id) -> component")
+    return {**RENDERERS, **found}
+
+
 def render(element: object, node: str, index: int, *, renderers: Mapping[str, Callable] = RENDERERS) -> object:
     """Return an element's component with its title and caption; a note for an unknown kind or a renderer that fails."""
     if not isinstance(element, dict) or element.get("kind") not in renderers:

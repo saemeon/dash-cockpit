@@ -15,6 +15,7 @@ from dash_cockpit.kit import (
     render,
     render_elements,
     to_component,
+    with_kinds,
 )
 from dash_cockpit.kit.ids import pattern
 
@@ -82,3 +83,22 @@ def test_unknown_kinds_and_failing_renderers_draw_notes():
     broken = render({"kind": "table", "data": "not a table"}, "n", 0)
     assert broken.className == "ck-note"
     assert len(render_elements([FIGURE, {"kind": "text", "data": "t"}], "n")) == 2
+
+
+def _chips(element: dict, id_: dict) -> object:
+    return html.Div([html.Span(item["label"]) for item in element["data"]["items"]], id=id_)
+
+
+def test_registered_kinds_render_and_unknown_kinds_stay_notes():
+    renderers = with_kinds({"chips": _chips})
+    assert set(renderers) == {"figure", "table", "text", "note", "chips"} and set(RENDERERS) == {"figure", "table", "text", "note"}
+    drawn = render({"kind": "chips", "id": "binds", "data": {"items": [{"label": "A"}]}, "title": "Binds"}, "n", 0, renderers=renderers)
+    assert drawn.className == "ck-element ck-chips" and drawn.children[1].id == cid("n", "item", "binds")
+    assert render({"kind": "chips", "data": {}}, "n", 0).className == "ck-note"
+    # a renderer that fails draws a note
+    assert render({"kind": "chips", "data": {}}, "n", 0, renderers=renderers).className == "ck-note"
+    # a kind of the kit may be replaced
+    assert with_kinds({"text": _chips})["text"] is _chips and with_kinds(None) == dict(RENDERERS)
+    for bad in ({"chips": "not a function"}, {"": _chips}, {1: _chips}):
+        with pytest.raises(ValueError, match="element kind"):
+            with_kinds(bad)

@@ -205,3 +205,29 @@ def test_a_recipe_over_two_pages_gets_page_headings(backends):
     items, _ = report.elements(report.recipe(state, backends, created=CREATED), backends)
     headings = [(i.level, i.text) for i in items if type(i).__name__ == "HeadingElement"]
     assert headings == [(1, "First"), (2, "Summary"), (1, "Second"), (2, "Summary")]
+
+
+def _custom_backend() -> dict:
+    def run(values: dict, context: dict) -> list:
+        chips = {"kind": "chips", "id": "binds", "data": {"items": []}, "title": "Binds", "table": {"columns": ["id", "share"], "rows": [["a", 0.5]]}}
+        return [chips, {"kind": "meter", "id": "plaus", "data": {"value": 1.9}}]
+
+    return {"id": "custom", "title": "Custom", "views": {"v": {"label": "Custom", "run": run}}}
+
+
+def test_a_custom_kind_is_written_as_its_table_or_by_its_mapping():
+    backends = report.as_backends(_custom_backend())
+    recipe = report.recipe(start_state(backends), backends, created=CREATED)
+    items, notes = report.elements(recipe, backends)
+    assert [type(i).__name__ for i in items] == ["HeadingElement", "TableElement"]
+    assert items[1].headers == ["id", "share"] and items[1].rows == [["a", "0.5"]]
+    assert notes == ["Custom: an element of kind 'meter' without a table skipped"]
+    from dash_reportbuilder import ParagraphElement
+
+    kinds = {"meter": lambda element: [ParagraphElement(f"{element['data']['value']} sigma")]}
+    items, notes = report.elements(recipe, backends, kinds=kinds)
+    assert [type(i).__name__ for i in items] == ["HeadingElement", "TableElement", "ParagraphElement"] and notes == []
+    # a mapping that fails: a note, the report goes on
+    items, notes = report.elements(recipe, backends, kinds={"meter": lambda element: 1 / 0})
+    assert len(items) == 2 and notes == ["Custom: a meter could not be written"]
+    assert report.build_report(recipe, backends, fmt="html", kinds=kinds)

@@ -6,7 +6,7 @@ backend's tests call.
 """
 
 import re
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TypedDict
 
@@ -230,7 +230,7 @@ def group_defaults(backend: Backend) -> Values:
     return found
 
 
-def check_backend(backend: Backend) -> list[str]:
+def check_backend(backend: Backend, *, kinds: Iterable[str] = ()) -> list[str]:
     """Return the problems of a backend; empty when it conforms.
 
     - every control's default coerces without a note;
@@ -239,7 +239,14 @@ def check_backend(backend: Backend) -> list[str]:
     - every key a view's ``ownable`` names is a group's;
     - every view's ``run`` with default values returns a list of elements of known
       kinds whose payloads pass ``json.dumps``.
+
+    Parameters
+    ----------
+    kinds
+        The element kinds the app registers beside ``KINDS`` (the keys of
+        ``build(elements=...)``).
     """
+    kinds = frozenset(kinds)
     problems = []
     group_keys = {c.key: c.kind for g in backend.groups.values() for c in g.controls}
     for owner, controls, scope in _owners(backend, group_keys):
@@ -268,7 +275,7 @@ def check_backend(backend: Backend) -> list[str]:
         if not isinstance(elements, list):
             problems.append(f"view {key!r}: run returned {type(elements).__name__}, not a list")
             continue
-        problems += [f"view {key!r}, element {i}: {p}" for i, e in enumerate(elements) for p in check_element(e)]
+        problems += [f"view {key!r}, element {i}: {p}" for i, e in enumerate(elements) for p in check_element(e, kinds=kinds)]
     return problems
 
 

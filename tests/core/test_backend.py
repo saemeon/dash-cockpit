@@ -88,3 +88,14 @@ def test_elements():
     assert check_element({"kind": "table", "data": {"columns": ["a"], "rows": [[1, 2]]}}) == ["table: a row's length differs from the columns'"]
     assert check_element({"kind": "figure", "data": {}, "table": {"columns": []}}) == ["table: needs 'columns' and 'rows' lists"]
     assert check_element("x") == ["not an element: str"]
+
+
+def test_registered_kinds_are_checked_as_json():
+    chips = {"kind": "chips", "id": "binds", "data": {"items": [{"id": "a", "label": "A"}]}, "table": table(["id"], [["a"]])}
+    assert check_element(chips) == ["unknown element kind 'chips'"]
+    assert check_element(chips, kinds={"chips": None}) == [] and check_element(chips, kinds=["chips"]) == []
+    assert check_element({**chips, "data": {"x": {1, 2}}}, kinds=["chips"])[0].startswith("not JSON")
+    assert check_element({**chips, "table": {"columns": ["a"]}}, kinds=["chips"]) == ["table: needs 'columns' and 'rows' lists"]
+    backend = as_backend({"id": "b", "views": {"v": {"run": lambda values, context: [chips]}}})
+    assert check_backend(backend) == ["view 'v', element 0: unknown element kind 'chips'"]
+    assert check_backend(backend, kinds=["chips"]) == []

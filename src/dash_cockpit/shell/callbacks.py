@@ -21,7 +21,7 @@
 
 import json
 import logging
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 
 from dash import MATCH, Dash, Input, Output, State, ctx, no_update
 
@@ -42,7 +42,7 @@ from dash_cockpit.core.state import (
 )
 from dash_cockpit.kit.components import box_style, from_component, to_component
 from dash_cockpit.kit.ids import pattern
-from dash_cockpit.kit.renderers import render_elements
+from dash_cockpit.kit.renderers import RENDERERS, render_elements
 from dash_cockpit.shell import export, frame, reports, settings
 
 logger = logging.getLogger("dash_cockpit")
@@ -97,8 +97,22 @@ def _register_reports(app: Dash, backends: Mapping[str, Backend], renderers: exp
         return (found if found is not None else no_update), note_, found is None
 
 
-def register(app: Dash, backends: Mapping[str, Backend], start: CockpitState, *, renderers: export.Renderers, report_dialog: bool = False) -> None:
-    """Register the shell's callbacks on an app whose layout is ``shell.app.layout`` (with the report dialog if ``report_dialog``)."""
+def register(
+    app: Dash,
+    backends: Mapping[str, Backend],
+    start: CockpitState,
+    *,
+    renderers: export.Renderers,
+    elements: Mapping[str, Callable] = RENDERERS,
+    report_dialog: bool = False,
+) -> None:
+    """Register the shell's callbacks on an app whose layout is ``shell.app.layout`` (with the report dialog if ``report_dialog``).
+
+    Parameters
+    ----------
+    elements
+        The renderer of each element kind (``kit.renderers.with_kinds``).
+    """
 
     @app.callback(
         Output("ck-state", "data"),
@@ -166,7 +180,7 @@ def register(app: Dash, backends: Mapping[str, Backend], start: CockpitState, *,
         node_id = ctx.outputs_list["id"]["node"]
         if state is None:
             return no_update
-        return render_elements(run_node(state, node_id, backends), node_id)
+        return render_elements(run_node(state, node_id, backends), node_id, renderers=elements)
 
     @app.callback(
         Output("ck-state", "data", allow_duplicate=True),

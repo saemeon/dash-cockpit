@@ -54,6 +54,9 @@ IMAGES = ("png", "jpg", "jpeg", "svg")
 
 #: A project renderer: ``export_kind -> (file extension, function(table, title) -> bytes)``.
 Renderers = Mapping[str, tuple[str, Callable[[Table, str], bytes]]]
+#: A project's element kinds in reports: ``kind -> function(element) -> list of
+#: dash-reportbuilder elements``.
+Kinds = Mapping[str, Callable[[Element], list]]
 
 
 def formats() -> dict[str, str]:
@@ -171,12 +174,19 @@ def _rendered(element: Element, renderers: Renderers, node_id: str) -> bytes | N
         return None
 
 
-def _mapped(element: object, renderers: Renderers, node_id: str) -> tuple[list, str | None]:
+def _mapped(element: object, renderers: Renderers, node_id: str, kinds: Kinds) -> tuple[list, str | None]:
     """Return the report elements of one element, and a note when it is skipped."""
     if not isinstance(element, dict):
         return [], "an element that is not a dict skipped"
     kind, data = element.get("kind"), element.get("data")
     title, caption = element.get("title") or None, element.get("caption") or None
+    if kind in kinds:
+        try:
+            found = kinds[kind](element)
+        except Exception:  # noqa: BLE001 - one element must not stop a report
+            logger.exception("report element %s failed: node=%s", kind, node_id)
+            return [], f"a {kind} could not be written"
+        return list(found or []), None
     try:
         if kind == "figure":
             image = _rendered(element, renderers, node_id)
@@ -189,17 +199,24 @@ def _mapped(element: object, renderers: Renderers, node_id: str) -> tuple[list, 
             return [*heading, ParagraphElement(str(data))], None
         if kind == "note":
             return [CaptionElement(str(data))], None
+        # a kind of the project's: its table, the data it shows
+        found = element.get("table")
+        if isinstance(found, dict) and isinstance(found.get("columns"), list) and isinstance(found.get("rows"), list):
+            rows = [[_cell(v) for v in row] for row in found["rows"]]
+            return [TableElement([str(c) for c in found["columns"]], rows, title=title, caption=caption)], None
     except (TypeError, ValueError, KeyError) as error:
         return [], f"a {kind} could not be written ({type(error).__name__})"
-    return [], f"an element of unknown kind {kind!r} skipped"
+    return [], f"an element of kind {kind!r} without a table skipped"
 
 
-def elements(found: dict, backends: object, *, renderers: Renderers | None = None) -> tuple[list, list[str]]:
+def elements(found: dict, backends: object, *, renderers: Renderers | None = None, kinds: Kinds | None = None) -> tuple[list, list[str]]:
     """Return the report elements of a read recipe: per tile a heading and its export elements, and notes.
 
     A recipe over several pages gets a heading (level 1) where the page changes. A tile
     that gives only notes (an unknown view, a failure) is left out and named in
-    the notes; so is an element that cannot be written.
+    the notes; so is an element that cannot be written. An element of a kind outside
+    ``KINDS`` is written by ``kinds`` when it names the kind, else as its ``table``,
+    else skipped with a note.
     """
     known = as_backends(backends)
     state, items, notes = found["state"], [], []
@@ -222,7 +239,7 @@ def elements(found: dict, backends: object, *, renderers: Renderers | None = Non
         for element in result:
             if isinstance(element, dict) and element.get("title") == name:
                 element = {k: v for k, v in element.items() if k != "title"}  # said by the heading
-            mapped, problem = _mapped(element, renderers or {}, node_id)
+            mapped, problem = _mapped(element, renderers or {}, node_id, kinds or {})
             items += mapped
             if problem:
                 notes.append(f"{name}: {problem}")
@@ -239,7 +256,9 @@ def _backend(fmt: str, title: str, template: object) -> object:
     return TypstBackend(template=template, title=title)
 
 
-def build_report(source: object, backends: object, *, fmt: str = "docx", renderers: Renderers | None = None, template: object = None) -> bytes:
+def build_report(
+    source: object, backends: object, *, fmt: str = "docx", renderers: Renderers | None = None, kinds: Kinds | None = None, template: object = None
+) -> bytes:
     """Return a report as the bytes of a file: each tile of the recipe run for export, in order; the tiles that could not be shown listed in a note at the end.
 
     Parameters
@@ -255,6 +274,10 @@ def build_report(source: object, backends: object, *, fmt: str = "docx", rendere
     renderers
         House-style images of a figure's table by its ``export_kind`` (an extension in
         ``IMAGES``); other figures are drawn by kaleido.
+    kinds
+        A project's element kinds: ``kind -> function(element) -> list of
+        dash-reportbuilder elements``. None: an element of a kind outside ``KINDS`` is
+        written as its ``table``.
     template
         The dash-reportbuilder template of the format (``DocxTemplate``, ...); None: the
         default.
@@ -266,7 +289,7 @@ def build_report(source: object, backends: object, *, fmt: str = "docx", rendere
     found, read_notes = read(source)
     if found is None:
         raise ValueError("not a recipe: " + "; ".join(read_notes))
-    items, notes = elements(found, backends, renderers=renderers)
+    items, notes = elements(found, backends, renderers=renderers, kinds=kinds)
     title = found["title"] or "Report"
     report = Report(title=title)
     if fmt == "pptx":
