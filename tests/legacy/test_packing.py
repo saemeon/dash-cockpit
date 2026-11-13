@@ -1,11 +1,11 @@
-"""Tests for dash_cockpit._packing — grid packing + layout persistence wiring."""
+"""Tests for dash_cockpit._legacy._packing — grid packing + layout persistence wiring."""
 
 import dash
 import pytest
 from dash import dcc, html
 from dash_snap_grid import Grid
 
-from dash_cockpit._packing import (
+from dash_cockpit._legacy._packing import (
     CARD_NO_DRAG_CLASS,
     DEFAULT_ROW_HEIGHT,
     DRAGGABLE_CANCEL_SELECTOR,

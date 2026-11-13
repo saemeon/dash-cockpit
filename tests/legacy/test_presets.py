@@ -1,10 +1,10 @@
-"""Tests for dash_cockpit._presets — generic group-based preset library."""
+"""Tests for dash_cockpit._legacy._presets — generic group-based preset library."""
 
 import dash
 import pytest
 from dash import html
 
-from dash_cockpit._presets import (
+from dash_cockpit._legacy._presets import (
     PRESET_SAVE_MODAL_ID,
     InMemoryPresetStore,
     LocalFilePresetStore,

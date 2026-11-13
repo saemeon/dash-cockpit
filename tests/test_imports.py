@@ -25,7 +25,7 @@ def test_the_core_is_dash_free():
 
 def test_the_root_is_lazy():
     assert _loaded_after("import dash_cockpit; dash_cockpit.Backend; dash_cockpit.__version__") == []
-    assert "dash" in _loaded_after("import dash_cockpit; dash_cockpit.CockpitApp")
+    assert "dash_mantine_components" in _loaded_after("import dash_cockpit; dash_cockpit.build")
 
 
 def test_the_kit_imports_no_mantine():
