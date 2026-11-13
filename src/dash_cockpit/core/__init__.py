@@ -43,6 +43,8 @@ from dash_cockpit.core.state import (
     chain,
     children,
     declared,
+    handle_event,
+    hook,
     index,
     inherited,
     is_group,
@@ -53,6 +55,7 @@ from dash_cockpit.core.state import (
     run_node,
     set_values,
     start_state,
+    write,
 )
 
 __all__ = [
@@ -84,6 +87,8 @@ __all__ = [
     "defaults",
     "encode_link",
     "group_defaults",
+    "handle_event",
+    "hook",
     "index",
     "inherited",
     "is_group",
@@ -104,6 +109,7 @@ __all__ = [
     "start_state",
     "table",
     "visible",
+    "write",
     "write_preset",
     "write_recipe",
 ]

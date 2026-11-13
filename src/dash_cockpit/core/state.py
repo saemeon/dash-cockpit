@@ -11,8 +11,8 @@ import time
 from collections.abc import Mapping
 from typing import TypedDict
 
-from dash_cockpit.core.backend import ID, Backend, Values, group_defaults
-from dash_cockpit.core.controls import Control, coerce
+from dash_cockpit.core.backend import ID, Backend, Event, Values, group_defaults
+from dash_cockpit.core.controls import Control, coerce, coerce_one
 from dash_cockpit.core.elements import Element, note
 
 logger = logging.getLogger("dash_cockpit")
@@ -232,6 +232,71 @@ def set_values(state: State, node_id: str, changes: Mapping[str, object]) -> Sta
                     values[key] = value
             node["values"] = values
     return new
+
+
+def write(state: State, node_id: str, changes: Mapping[str, object], backends: Mapping[str, Backend]) -> tuple[State, list[str]]:
+    """Return the state with value changes written from a node up its chain, and notes.
+
+    Each key goes into the nearest node of the chain that declares it (its own view's or
+    group's control) or holds it ("Own"), coerced against that control; a key no node
+    declares is dropped with a note. A value equal to the one held changes nothing.
+    """
+    nodes, _ = _chain_of_backend(state, node_id)
+    notes = []
+    for key, value in changes.items():
+        target = None
+        for node in reversed(nodes):
+            controls = {c.key: c for c in own_controls(node, backends) if c.kind != "action"}
+            if key in controls:
+                target = (node["id"], controls[key])
+                break
+            if key in (node.get("values") or {}):
+                held = {c.key: c for c in inherited(state, node["id"], backends)}
+                if key in held:
+                    target = (node["id"], held[key])
+                    break
+        if target is None:
+            notes.append(f"{node_id}: {key!r} is declared by no node of its chain, dropped")
+            continue
+        coerced, note_ = coerce_one(target[1], value)
+        notes += [note_] if note_ else []
+        if index(state)[target[0]].get("values", {}).get(key) != coerced:
+            state = set_values(state, target[0], {key: coerced})
+    return state, notes
+
+
+def hook(node: Mapping, backends: Mapping[str, Backend]) -> object:
+    """Return a node's ``on_event`` (its view's or group's), or None."""
+    backend = backends.get(node.get("backend"))
+    if backend is None:
+        return None
+    owner = backend.groups.get(node.get("group")) if is_group(node) else backend.views.get(node.get("view"))
+    return getattr(owner, "on_event", None)
+
+
+def handle_event(state: State, node_id: str, event: Event, backends: Mapping[str, Backend]) -> tuple[State, list[str]]:
+    """Return the state after a node's ``on_event`` (its view's or group's) answered an event, and notes.
+
+    The hook gets the node's values in force; the keys it returns are written by
+    ``write``. No hook: nothing changes. A hook that raises or returns something other
+    than a mapping changes nothing (the traceback goes to the log).
+    """
+    node = index(state).get(node_id)
+    func = hook(node, backends) if node else None
+    if func is None:
+        return state, []
+    values, _ = resolve(state, node_id, backends)
+    try:
+        changes = func(values, event, {"node": node_id})
+    except Exception:  # noqa: BLE001 - a failing hook must not break the app
+        logger.exception("on_event failed: node=%s event=%s", node_id, event.get("type"))
+        return state, [f"{node_id}: the event could not be handled (see the log)"]
+    if not changes:
+        return state, []
+    if not isinstance(changes, Mapping):
+        logger.error("on_event returned %s, not a mapping: node=%s", type(changes).__name__, node_id)
+        return state, [f"{node_id}: the event returned no changes"]
+    return write(state, node_id, changes, backends)
 
 
 def start_state(backends: Mapping[str, Backend]) -> State:

@@ -7,6 +7,7 @@ from dash_cockpit.core.state import (
     MAX_DEPTH,
     chain,
     children,
+    handle_event,
     inherited,
     new_id,
     pages,
@@ -14,6 +15,7 @@ from dash_cockpit.core.state import (
     run_node,
     set_values,
     start_state,
+    write,
 )
 
 
@@ -104,3 +106,46 @@ def test_ids_and_start(backends):
     assert new_id(state, "walk") == "walk-6"
     assert new_id({"v": 1, "nodes": []}, "x" * 32) == "x" * 30 + "-1"
     assert check_backend(backends["other"]) == []
+
+
+def test_write_goes_to_the_nearest_declaring_node(state, backends):
+    changed, notes = write(state, "walk-4", {"months": 24, "seed": 9, "bins": 99, "colour": "red"}, backends)
+    nodes = {n["id"]: n["values"] for n in changed["nodes"]}
+    # months: walk-3 declares it (a series group) and is nearer than walk-1
+    assert nodes["walk-3"] == {"seed": 9, "months": 24} and nodes["walk-4"] == {"bins": 60}
+    assert nodes["walk-1"] == state["nodes"][0]["values"]
+    assert "Bins: at most 60" in notes and any("'colour'" in n for n in notes)
+    # a tile that holds an inherited key ("Own") takes it itself
+    owned = set_values(state, "walk-2", {"seed": 5})
+    assert {n["id"]: n["values"] for n in write(owned, "walk-2", {"seed": 6}, backends)[0]["nodes"]}["walk-2"]["seed"] == 6
+
+
+def test_handle_event_calls_the_hook_and_writes(backends):
+    from dash_cockpit.core.backend import as_backend
+
+    def clicked(values, event, context):
+        return {"months": event["data"]["points"][0]["x"], "log": True}
+
+    def broken(values, event, context):
+        raise ValueError("no")
+
+    walk = as_backend({
+        "id": "walk",
+        "groups": {"series": {"label": "S", "controls": [{"key": "months", "label": "M", "kind": "slider", "min": 12, "max": 240, "step": 12}]}},
+        "views": {
+            "line": {"label": "L", "run": lambda v, c: [], "on_event": clicked, "controls": [{"key": "log", "label": "Log", "kind": "switch"}]},
+            "bad": {"label": "B", "run": lambda v, c: [], "on_event": broken},
+            "plain": {"label": "P", "run": lambda v, c: []},
+        },
+    })  # fmt: skip
+    state = {"v": 1, "nodes": [
+        {"id": "walk-1", "backend": "walk", "group": "series", "values": {}},
+        {"id": "walk-2", "backend": "walk", "view": "line", "parent": "walk-1", "values": {}},
+        {"id": "walk-3", "backend": "walk", "view": "bad", "parent": "walk-1", "values": {}},
+        {"id": "walk-4", "backend": "walk", "view": "plain", "parent": "walk-1", "values": {}},
+    ]}  # fmt: skip
+    event = {"type": "click", "source": "line", "data": {"points": [{"x": 36}]}}
+    changed, notes = handle_event(state, "walk-2", event, {"walk": walk})
+    assert changed["nodes"][0]["values"] == {"months": 36} and changed["nodes"][1]["values"] == {"log": True} and notes == []
+    assert handle_event(state, "walk-3", event, {"walk": walk})[0] == state
+    assert handle_event(state, "walk-4", event, {"walk": walk}) == (state, [])
