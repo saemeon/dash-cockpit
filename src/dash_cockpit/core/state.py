@@ -205,12 +205,21 @@ def resolve(state: State, node_id: str, backends: Mapping[str, Backend]) -> tupl
     return {**fallback, **coerced}, notes + coerce_notes
 
 
-def run_node(state: State, node_id: str, backends: Mapping[str, Backend], *, export: bool = False) -> list[Element]:
+def run_node(state: State, node_id: str, backends: Mapping[str, Backend], *, export: bool = False, width_px: int | None = None) -> list[Element]:
     """Return a node's elements: resolve, then its view's ``export`` (if ``export`` and the view has one) or ``run``.
+
+    The view's context: ``node`` (the id), ``span`` (the span in force: ``span``) and
+    ``width_px``.
 
     Never raises: an unknown node, backend or view, or a view that raises, gives a
     ``note`` element (the traceback goes to the log); notes from resolving are added
     as a last ``note``.
+
+    Parameters
+    ----------
+    width_px
+        The tile's last measured width in pixels (the shell's, in steps); None: not
+        measured (before the first measure, downloads, reports).
     """
     node = index(state).get(node_id)
     if node is None:
@@ -226,7 +235,7 @@ def run_node(state: State, node_id: str, backends: Mapping[str, Backend], *, exp
     values, notes = resolve(state, node_id, backends)
     func = view.export if export and view.export else view.run
     try:
-        elements = func(values, {"node": node_id})
+        elements = func(values, {"node": node_id, "span": span(node, backends), "width_px": width_px})
     except Exception:  # noqa: BLE001 - a failing view must not break the app
         logger.exception("view failed: node=%s backend=%s view=%s time=%s", node_id, backend.id, node.get("view"), time.strftime("%Y-%m-%dT%H:%M:%S"))
         return [note(f"{view.label}: could not be computed (see the log).")]

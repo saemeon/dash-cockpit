@@ -58,6 +58,9 @@ class View:
         Its name in menus and as the tile's title.
     run
         ``run(values, context) -> list[Element]``; may raise (the tile shows a note).
+        ``context``: ``node`` (the tile's id), ``span`` (its span in force) and
+        ``width_px`` (its last measured width in pixels; None when not measured:
+        headless, downloads, reports).
     controls
         The tile's own controls.
     on_event

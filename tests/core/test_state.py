@@ -173,3 +173,25 @@ def test_span_of_the_view_and_over_it_the_node(state, backends):
     # an invalid node span, a group, an unknown backend: the view's, or 1
     assert span({**nodes["walk-2"], "span": 5}, found) == "full"
     assert span(nodes["walk-1"], found) == 1 and span({**nodes["walk-2"], "backend": "gone"}, found) == 1
+
+
+def test_run_node_passes_the_span_and_width_in_the_context(state, backends):
+    seen = []
+
+    def spy(values, context):
+        seen.append(dict(context))
+        return []
+
+    walk = backends["walk"]
+    views = {k: dataclasses.replace(v, run=spy, export=spy) for k, v in walk.views.items()}
+    views["line"] = dataclasses.replace(views["line"], span=2)
+    found = {**backends, "walk": dataclasses.replace(walk, views=views)}
+    run_node(state, "walk-2", found)
+    run_node(state, "walk-4", found, width_px=650)
+    state["nodes"][1]["span"] = "full"
+    run_node(state, "walk-2", found, export=True, width_px=1200)
+    assert seen == [
+        {"node": "walk-2", "span": 2, "width_px": None},
+        {"node": "walk-4", "span": 1, "width_px": 650},
+        {"node": "walk-2", "span": "full", "width_px": 1200},
+    ]
