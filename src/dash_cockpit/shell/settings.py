@@ -1,0 +1,42 @@
+"""The settings of one node, drawn from the store: its own controls, and an "Own" switch per inherited key."""
+
+from collections.abc import Mapping
+
+import dash_mantine_components as dmc
+
+from dash_cockpit.core.backend import Backend
+from dash_cockpit.core.controls import Control
+from dash_cockpit.core.state import State, index, inherited, own_controls, resolve
+from dash_cockpit.kit.components import control_box
+from dash_cockpit.kit.ids import cid
+from dash_cockpit.shell.frame import controls_panel
+
+
+def settable(state: State, node_id: str, backends: Mapping[str, Backend]) -> dict[str, Control]:
+    """Return the controls a node may set, by key: its own, and the inherited ones it holds a value of ("Own")."""
+    node = index(state).get(node_id)
+    if node is None:
+        return {}
+    found = {c.key: c for c in own_controls(node, backends) if c.kind != "action"}
+    held = node.get("values") or {}
+    found.update({c.key: c for c in inherited(state, node_id, backends) if c.key in held})
+    return found
+
+
+def body(state: State, node_id: str, backends: Mapping[str, Backend]) -> list:
+    """Return the drawer's content for a node: its own controls, then each inherited control with its "Own" switch (on: the node's own copy, editable)."""
+    parts = controls_panel(state, node_id, backends, heading=False)
+    above = inherited(state, node_id, backends)
+    if not above:
+        return parts
+    node = index(state)[node_id]
+    held = node.get("values") or {}
+    values, _ = resolve(state, node_id, backends)
+    parts.append(dmc.Divider(label="From the group", my="sm"))
+    for control in above:
+        own = control.key in held
+        switch = dmc.Switch(id=cid(node_id, "own", control.key), checked=own, label=f"Own: {control.label}", size="xs", mb=4)
+        parts.append(switch)
+        if own:
+            parts.append(control_box(control, node_id, values.get(control.key)))
+    return parts

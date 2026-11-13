@@ -1,0 +1,115 @@
+"""``build``: a cockpit from backends, a Mantine app with one state store and a fixed set of callbacks."""
+
+import logging
+from collections.abc import Mapping, Sequence
+
+import dash_mantine_components as dmc
+from dash import Dash, _dash_renderer, dcc, html
+
+from dash_cockpit.core.backend import Backend, as_backend
+from dash_cockpit.core.saved import read_state
+from dash_cockpit.core.state import start_state
+from dash_cockpit.shell import callbacks
+from dash_cockpit.shell.export import Renderers
+
+logger = logging.getLogger("dash_cockpit")
+
+#: The React version Mantine (dash-mantine-components 3) needs.
+REACT_VERSION = "19.2.4"
+
+
+def load(backends: object) -> tuple[dict[str, Backend], dict[str, str]]:
+    """Return the backends that could be read, by id, and a message per one that could not (by its position or id).
+
+    Raises ``ValueError`` on two backends with the same id.
+    """
+    items = backends if isinstance(backends, Sequence) and not isinstance(backends, str | Mapping) else [backends]
+    found: dict[str, Backend] = {}
+    failures: dict[str, str] = {}
+    for i, item in enumerate(items):
+        try:
+            backend = as_backend(item)
+        except Exception as error:  # noqa: BLE001 - one backend must not stop the app
+            name = item.get("id") if isinstance(item, Mapping) else getattr(item, "id", None)
+            failures[str(name or i)] = f"{type(error).__name__}: {error}"
+            logger.exception("backend %s could not be read", name or i)
+            continue
+        if backend.id in found:
+            raise ValueError(f"two backends with the id {backend.id!r}")
+        found[backend.id] = backend
+    return found, failures
+
+
+def layout(title: str, failures: Mapping[str, str]) -> dmc.MantineProvider:
+    """Return the app's layout: the stores at the root, the AppShell (header, navbar, main) and the settings drawer."""
+    unavailable = "; ".join(f"Not available: {k}" for k in failures)
+    header = dmc.Group(
+        [
+            dmc.Group([dmc.Title(title, order=4), html.Div(id="ck-nav", style={"display": "flex", "gap": "6px"})], gap="lg"),
+            dmc.Group(
+                [
+                    dmc.Text(unavailable, id="ck-failures", c="red", size="sm"),
+                    dmc.Text(id="ck-notes", c="dimmed", size="sm"),
+                    dmc.Switch(id="ck-sparse", label="Follow the defaults", size="xs", checked=False),
+                    dcc.Clipboard(id="ck-copy", title="Copy link", style={"cursor": "pointer", "fontSize": "18px"}),
+                    html.A("link", id="ck-link", href="", style={"fontSize": "12px"}),
+                ],
+                gap="sm",
+            ),
+        ],
+        h="100%",
+        px="md",
+        justify="space-between",
+    )
+    shell = dmc.AppShell(
+        [
+            dmc.AppShellHeader(header),
+            dmc.AppShellNavbar(html.Div(id="ck-navbar"), p="md"),
+            dmc.AppShellMain(html.Div(id="ck-main")),
+        ],
+        header={"height": 56},
+        navbar={"width": 280, "breakpoint": "sm"},
+        padding="md",
+    )
+    drawer = dmc.Drawer(html.Div(id="ck-drawer-body"), id="ck-drawer", title="", opened=False, position="right", size="md")
+    stores = [
+        dcc.Location(id="ck-url", refresh=False),
+        dcc.Store(id="ck-state"),
+        dcc.Store(id="ck-open"),
+        dcc.Store(id="ck-drawn"),
+        dcc.Download(id="ck-download"),
+    ]
+    return dmc.MantineProvider([*stores, shell, drawer])
+
+
+def build(backends: object, *, title: str, start: dict | None = None, renderers: Renderers | None = None) -> Dash:
+    """Return a cockpit: a Dash app showing the backends' views, each tile's values from the groups it sits in.
+
+    Parameters
+    ----------
+    backends
+        A backend (a ``Backend`` or a mapping with the same keys), or a list of them.
+        One that cannot be read is named in the header; the rest runs.
+    title
+        The app's title.
+    start
+        The state the app opens with when the address carries no link (read with the
+        limits of saved states). None: per backend, a node of its first group with one
+        tile per view.
+    renderers
+        House-style files for downloads: ``export_kind -> (extension, function(table,
+        title) -> bytes)``.
+    """
+    found, failures = load(backends)
+    initial = start_state(found)
+    if start is not None:
+        read, notes = read_state(start)
+        if read is None:
+            raise ValueError(f"start is not a state: {notes}")
+        initial = read
+    # Mantine 9 (dash-mantine-components 3) runs on React 19
+    _dash_renderer._set_react_version(REACT_VERSION)
+    app = Dash(__name__, title=title, suppress_callback_exceptions=True)
+    app.layout = layout(title, failures)
+    callbacks.register(app, found, initial, renderers=renderers or {})
+    return app

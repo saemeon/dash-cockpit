@@ -1,0 +1,216 @@
+"""The shell's callbacks, a fixed set registered at build; every one reads the state store ``ck-state``.
+
+1. hydrate: the link (``?s=``) or the start state into the store, once, on load;
+2. page: the main area, navbar and page links, redrawn only when the page's nodes change;
+3. router: each tile's ``resolved`` store, updated only where its hash changed;
+4. tile (``MATCH``): a tile's body from ``run_node``, one request per changed tile;
+5. sync: a control's change into the node it belongs to;
+6. events: postponed (write-back, ``on_event``);
+7. settings: the drawer with a node's controls; own: an "Own" switch copies or drops a key;
+8. download: a tile's export, server-side;
+9. link: the pinned (or sparse) link into the clipboard.
+"""
+
+import json
+import logging
+from collections.abc import Mapping
+
+from dash import MATCH, Dash, Input, Output, State, ctx, no_update
+
+from dash_cockpit.core.backend import Backend
+from dash_cockpit.core.controls import coerce_one
+from dash_cockpit.core.saved import decode_link, encode_link
+from dash_cockpit.core.state import State as CockpitState
+from dash_cockpit.core.state import (
+    index,
+    inherited,
+    pages,
+    resolve,
+    run_node,
+    set_values,
+)
+from dash_cockpit.kit.components import from_component
+from dash_cockpit.kit.ids import pattern
+from dash_cockpit.kit.renderers import render_elements
+from dash_cockpit.shell import export, frame, settings
+
+logger = logging.getLogger("dash_cockpit")
+
+
+def _triggered(kind: str) -> list[tuple[dict, object]]:
+    """Return ``(id, value)`` of each triggered pattern input of a role, read from the inputs."""
+    ids = [i for i in ctx.triggered_prop_ids.values() if isinstance(i, dict) and i.get("role") == kind]
+    values = {json.dumps(item["id"], sort_keys=True): item.get("value") for group in ctx.inputs_list for item in (group if isinstance(group, list) else [group])}
+    return [(i, values.get(json.dumps(dict(i), sort_keys=True))) for i in ids]
+
+
+def register(app: Dash, backends: Mapping[str, Backend], start: CockpitState, *, renderers: export.Renderers) -> None:
+    """Register the shell's callbacks on an app whose layout is ``shell.app.layout``."""
+
+    @app.callback(
+        Output("ck-state", "data"),
+        Output("ck-url", "pathname"),
+        Output("ck-notes", "children"),
+        Input("ck-url", "search"),
+        State("ck-state", "data"),
+    )
+    def hydrate(search: str | None, current: dict | None) -> tuple:
+        if current is not None:
+            return no_update, no_update, no_update
+        found, page, notes = decode_link(search)
+        if found is None:
+            return start, no_update, ("Link: " + "; ".join(notes)) if notes else ""
+        known = [p["id"] for p in pages(found)]
+        path = "/" + page if page in known else no_update
+        return found, path, ("Link: " + "; ".join(notes)) if notes else ""
+
+    @app.callback(
+        Output("ck-main", "children"),
+        Output("ck-navbar", "children"),
+        Output("ck-nav", "children"),
+        Output("ck-drawn", "data"),
+        Input("ck-url", "pathname"),
+        Input("ck-state", "data"),
+        State("ck-drawn", "data"),
+    )
+    def page(pathname: str | None, state: dict | None, drawn: list | None) -> tuple:
+        if state is None:
+            return no_update, no_update, no_update, no_update
+        current = frame.page_of(state, pathname)
+        signature = [current, frame.on_page(state, current), [p["id"] for p in pages(state)]]
+        if signature == drawn:
+            return no_update, no_update, no_update, no_update
+        navbar = frame.controls_panel(state, current, backends) if current else []
+        return frame.main(state, current, backends), navbar, frame.nav(state, current, backends), signature
+
+    @app.callback(
+        Output(pattern("resolved", key=""), "data"),
+        Input("ck-state", "data"),
+        State(pattern("resolved", key=""), "data"),
+    )
+    def router(state: dict | None, held: list) -> list:
+        outputs = ctx.outputs_list
+        if state is None:
+            return [no_update] * len(outputs)
+        nodes = index(state)
+        found = []
+        for output, before in zip(outputs, held, strict=True):
+            node_id = output["id"]["node"]
+            if node_id not in nodes:
+                found.append(no_update)
+                continue
+            now = frame.resolved(state, node_id, backends)
+            found.append(no_update if before and before.get("hash") == now["hash"] else now)
+        return found
+
+    @app.callback(
+        Output(pattern("body", node=MATCH, key=""), "children"),
+        Input(pattern("resolved", node=MATCH, key=""), "data"),
+        State("ck-state", "data"),
+    )
+    def tile(_: dict | None, state: dict | None) -> list:
+        node_id = ctx.outputs_list["id"]["node"]
+        if state is None:
+            return no_update
+        return render_elements(run_node(state, node_id, backends), node_id)
+
+    @app.callback(
+        Output("ck-state", "data", allow_duplicate=True),
+        Input(pattern("control"), "value"),
+        State("ck-state", "data"),
+        prevent_initial_call=True,
+    )
+    def sync(_: list, state: dict | None) -> dict:
+        if state is None:
+            return no_update
+        changed = state
+        for id_, raw in _triggered("control"):
+            node_id, key = id_["node"], id_["key"]
+            control = settings.settable(changed, node_id, backends).get(key)
+            if control is None:
+                logger.warning("a value of an undeclared key dropped: node=%s key=%s", node_id, key)
+                continue
+            value, _ = coerce_one(control, from_component(control, raw))
+            # a control that is only being drawn holds the value in force: nothing to write
+            if resolve(changed, node_id, backends)[0].get(key) == value:
+                continue
+            changed = set_values(changed, node_id, {key: value})
+        return no_update if changed is state else changed
+
+    @app.callback(
+        Output("ck-drawer", "opened"),
+        Output("ck-drawer", "title"),
+        Output("ck-drawer-body", "children"),
+        Output("ck-open", "data"),
+        Input(pattern("menu", key="settings"), "n_clicks"),
+        State("ck-state", "data"),
+        prevent_initial_call=True,
+    )
+    def open_settings(_: list, state: dict | None) -> tuple:
+        clicked = [i for i, n in _triggered("menu") if n]
+        if not clicked or state is None:
+            return no_update, no_update, no_update, no_update
+        node_id = clicked[0]["node"]
+        node = index(state).get(node_id)
+        if node is None:
+            return no_update, no_update, no_update, no_update
+        return True, frame.title(node, backends), settings.body(state, node_id, backends), node_id
+
+    @app.callback(
+        Output("ck-state", "data", allow_duplicate=True),
+        Output("ck-drawer-body", "children", allow_duplicate=True),
+        Input(pattern("own"), "checked"),
+        State("ck-state", "data"),
+        prevent_initial_call=True,
+    )
+    def own(_: list, state: dict | None) -> tuple:
+        if state is None:
+            return no_update, no_update
+        changed, last = state, None
+        for id_, checked in _triggered("own"):
+            node_id, key = id_["node"], id_["key"]
+            node = index(changed).get(node_id)
+            if node is None or key not in {c.key for c in inherited(changed, node_id, backends)}:
+                continue
+            held = key in (node.get("values") or {})
+            if bool(checked) == held:
+                continue
+            value = resolve(changed, node_id, backends)[0].get(key) if checked else None
+            changed, last = set_values(changed, node_id, {key: value}), node_id
+        if last is None:
+            return no_update, no_update
+        return changed, settings.body(changed, last, backends)
+
+    @app.callback(
+        Output("ck-download", "data"),
+        Output("ck-notes", "children", allow_duplicate=True),
+        Input(pattern("menu", key="download"), "n_clicks"),
+        State("ck-state", "data"),
+        prevent_initial_call=True,
+    )
+    def download(_: list, state: dict | None) -> tuple:
+        clicked = [i for i, n in _triggered("menu") if n]
+        if not clicked or state is None:
+            return no_update, no_update
+        found = export.download(state, clicked[0]["node"], backends, renderers)
+        if found is None:
+            return no_update, "Nothing to download for this tile."
+        return found, ""
+
+    @app.callback(
+        Output("ck-copy", "content"),
+        Output("ck-link", "href"),
+        Input("ck-copy", "n_clicks"),
+        State("ck-state", "data"),
+        State("ck-url", "pathname"),
+        State("ck-url", "href"),
+        State("ck-sparse", "checked"),
+        prevent_initial_call=True,
+    )
+    def link(_: int, state: dict | None, pathname: str | None, href: str | None, follow: bool) -> tuple:
+        if state is None:
+            return no_update, no_update
+        page = frame.page_of(state, pathname)
+        query = encode_link(state, backends, page=page, follow_defaults=bool(follow))
+        base = (href or "").split("?")[0].split("#")[0]
+        return base + query, base + query

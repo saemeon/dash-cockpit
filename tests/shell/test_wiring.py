@@ -1,0 +1,293 @@
+"""The shell's wiring on the example backend, driven through Dash's update endpoint."""
+
+import base64
+import copy
+import io
+import json
+import logging
+import time
+import urllib.parse
+import zipfile
+from pathlib import Path
+
+import pytest
+from shell_helpers import (
+    Browser,
+    dispatch,
+    ids_in,
+    item,
+    key_of,
+    load_example,
+    pid,
+    to_json,
+)
+
+import dash_cockpit
+from dash_cockpit.core.backend import as_backend
+from dash_cockpit.core.saved import decode_link, pin
+from dash_cockpit.core.state import resolve
+from dash_cockpit.kit.ids import cid
+
+GOLDEN = Path(__file__).parent / "golden"
+SERIES = {"walk-2", "walk-6", "walk-4", "walk-7"}
+
+
+@pytest.fixture(scope="module")
+def two():
+    module = load_example("two_series")
+    return module.app, module.START, {"walk": as_backend(module.BACKEND)}
+
+
+def _drawn(browser: Browser, state: dict, pathname: str = "/") -> tuple[dict, dict[str, dict]]:
+    """Return the page response and each tile's ``resolved`` data as drawn."""
+    response = browser.page(state, pathname)
+    held = {}
+
+    def walk(node: object) -> None:
+        if isinstance(node, list):
+            for child in node:
+                walk(child)
+        elif isinstance(node, dict):
+            props = node.get("props", node)
+            id_ = props.get("id")
+            if isinstance(id_, dict) and id_.get("role") == "resolved":
+                held[id_["node"]] = props.get("data")
+            for value in props.values():
+                if isinstance(value, list | dict):
+                    walk(value)
+
+    walk(response["ck-main"]["children"])
+    assert all(v is None for v in held.values())
+    # the router fills the empty stores, which runs each tile
+    filled = browser.router(state, held)
+    assert set(filled) == set(held)
+    return response, filled
+
+
+def _control(node: str, key: str) -> dict:
+    return cid(node, "control", key)
+
+
+def test_hydrate_draws_the_start_state(example):
+    app = dash_cockpit.build(example.BACKEND, title="Random walk")
+    browser = Browser(app)
+    response = browser.hydrate("")
+    state = response["ck-state"]["data"]
+    assert [n["id"] for n in state["nodes"]] == ["walk-1", "walk-2", "walk-3", "walk-4"] and response["ck-notes"]["children"] == ""
+    page, held = _drawn(browser, state)
+    assert sorted(held) == ["walk-2", "walk-3", "walk-4"]
+    assert [i["key"] for i in ids_in(page["ck-navbar"]["children"], "control")] == ["seed", "months", "trend", "noise"]
+    assert len(page["ck-nav"]["children"]) == 1
+    # the same page again: nothing is redrawn
+    assert browser.page(state, "/", page["ck-drawn"]["data"]) == {}
+    body = browser.tile(state, "walk-2", held["walk-2"])
+    assert ids_in(body, "el") == [cid("walk-2", "el", "line")]
+
+
+def test_a_group_change_updates_its_tiles_and_no_other(two):
+    app, start, _ = two
+    browser = Browser(app)
+    _, held = _drawn(browser, start)
+    assert sorted(held) == ["walk-2", "walk-4", "walk-5", "walk-6", "walk-7"]
+    present = [(_control("walk-1", "noise"), 2.0)]
+    state = browser.sync(start, present, _control("walk-1", "noise"))
+    assert state["nodes"][0]["values"] == {"noise": 2.0}
+    assert set(browser.router(state, held)) == SERIES
+    # the nested group's seed reaches its own tiles only
+    state = browser.sync(start, [(_control("walk-3", "seed"), 5)], _control("walk-3", "seed"))
+    assert set(browser.router(state, held)) == {"walk-4", "walk-7"}
+    # a tile's own setting reaches that tile only; a switch's [True] is True
+    state = browser.sync(start, [(_control("walk-2", "log"), [True])], _control("walk-2", "log"))
+    assert state["nodes"][1]["values"] == {"log": True} and set(browser.router(state, held)) == {"walk-2"}
+
+
+def test_a_control_being_drawn_writes_nothing(two):
+    app, start, _ = two
+    browser = Browser(app)
+    assert browser.sync(start, [(_control("walk-1", "noise"), 1.0), (_control("walk-2", "log"), [])], _control("walk-2", "log")) is None
+    # an undeclared key, or a key of a node that does not exist, is dropped
+    assert browser.sync(start, [(_control("walk-2", "seed"), 9)], _control("walk-2", "seed")) is None
+    assert browser.sync(start, [(_control("nobody", "seed"), 9)], _control("nobody", "seed")) is None
+    # out of range: coerced
+    state = browser.sync(start, [(_control("walk-1", "months"), 9999)], _control("walk-1", "months"))
+    assert state["nodes"][0]["values"]["months"] == 240
+
+
+def _link(app: object, state: dict, *, pathname: str = "/walk-1", follow: bool = False) -> str:
+    key = key_of(app, "..ck-copy.content")
+    states = [item("ck-state", "data", state), item("ck-url", "pathname", pathname), item("ck-url", "href", "http://localhost:8050" + pathname + "?s=old"), item("ck-sparse", "checked", follow)]
+    response = dispatch(app, key, [item("ck-copy", "n_clicks", 1)], states, [item("ck-copy", "content", out=True), item("ck-link", "href", out=True)], ["ck-copy.n_clicks"])
+    return response["ck-copy"]["content"]
+
+
+def test_a_link_round_trip_gives_the_same_state(two):
+    app, start, backends = two
+    url = _link(app, start)
+    golden = (GOLDEN / "two_series_link.txt").read_text().strip()
+    assert url == "http://localhost:8050/walk-1" + golden
+    search = "?" + urllib.parse.urlsplit(url).query
+    response = Browser(app).hydrate(search)
+    assert response["ck-state"]["data"] == pin(start, backends) and response["ck-url"]["pathname"] == "/walk-1"
+    # the same link again: the same token
+    assert _link(app, response["ck-state"]["data"]) == url
+    # sparse: shorter, the same values in force
+    sparse = _link(app, start, follow=True)
+    found, _, _ = decode_link("?" + urllib.parse.urlsplit(sparse).query)
+    assert len(sparse) < len(url)
+    for node in ("walk-2", "walk-4", "walk-5", "walk-7"):
+        assert resolve(found, node, backends)[0] == resolve(start, node, backends)[0]
+
+
+def test_a_link_that_cannot_be_read_opens_the_start_with_a_note(two):
+    app, start, backends = two
+    response = Browser(app).hydrate("?s=@@not-a-token")
+    assert response["ck-state"]["data"] == start and response["ck-notes"]["children"].startswith("Link:")
+
+
+def test_an_unknown_backend_in_a_link_draws_a_note(two):
+    app, start, _ = two
+    state = copy.deepcopy(start)
+    state["nodes"].append({"id": "gone-1", "backend": "gone", "view": "x", "values": {"a": 1}})
+    browser = Browser(app)
+    _, held = _drawn(browser, state)
+    body = to_json(browser.tile(state, "gone-1", held["gone-1"]))
+    assert "Not available" in json.dumps(body) and "ck-note" in json.dumps(body)
+
+
+def test_a_failing_view_draws_a_note_and_logs(example, caplog):
+    def broken(values, context):
+        raise ZeroDivisionError("hidden")
+
+    backend = {**example.BACKEND, "views": {**example.BACKEND["views"], "broken": {"label": "Broken", "run": broken}}}
+    app = dash_cockpit.build(backend, title="T")
+    browser = Browser(app)
+    state = browser.hydrate("")["ck-state"]["data"]
+    broken_id = next(n["id"] for n in state["nodes"] if n.get("view") == "broken")
+    with caplog.at_level(logging.ERROR, logger="dash_cockpit"):
+        body = json.dumps(to_json(browser.tile(state, broken_id)))
+    assert "could not be computed" in body and "hidden" not in body
+    assert "ZeroDivisionError: hidden" in caplog.text
+
+
+def test_a_backend_that_cannot_be_read_is_named_and_the_rest_runs(example):
+    app = dash_cockpit.build([example.BACKEND, {"id": "bad id"}], title="T")
+    layout = json.dumps(to_json(app.layout))
+    assert "Not available: bad id" in layout
+
+
+def test_settings_and_own(two):
+    app, start, _ = two
+    key = key_of(app, "..ck-drawer.opened")
+    menus = [cid(n, "menu", "settings") for n in ("walk-2", "walk-4", "walk-3")]
+    inputs = [[item(m, "n_clicks", 1 if m["node"] == "walk-4" else 0) for m in menus]]
+    outputs = [item("ck-drawer", "opened", out=True), item("ck-drawer", "title", out=True), item("ck-drawer-body", "children", out=True), item("ck-open", "data", out=True)]
+    response = dispatch(app, key, inputs, [item("ck-state", "data", start)], outputs, [pid(menus[1]) + ".n_clicks"])
+    assert response["ck-drawer"]["opened"] is True and response["ck-open"]["data"] == "walk-4"
+    body = response["ck-drawer-body"]["children"]
+    assert [i["key"] for i in ids_in(body, "control")] == ["log"]
+    assert [i["key"] for i in ids_in(body, "own")] == ["seed", "months", "trend", "noise"]
+    # Own on: the tile copies the inherited value (seed 2 from walk-3) and shows its control
+    own_key = Browser(app).by_input("own")
+    switches = [cid("walk-4", "own", k) for k in ("seed", "months", "trend", "noise")]
+    response = dispatch(
+        app, own_key, [[item(s, "checked", s["key"] == "seed") for s in switches]], [item("ck-state", "data", start)],
+        [item("ck-state", "data", out=True), item("ck-drawer-body", "children", out=True)], [pid(switches[0]) + ".checked"],
+    )  # fmt: skip
+    state = response["ck-state"]["data"]
+    assert next(n for n in state["nodes"] if n["id"] == "walk-4")["values"] == {"seed": 2}
+    assert ("walk-4", "seed") in [(i["node"], i["key"]) for i in ids_in(response["ck-drawer-body"]["children"], "control")]
+    # the tile's own seed now wins over its group's
+    browser = Browser(app)
+    _, held = _drawn(browser, start)
+    changed = browser.sync(state, [(_control("walk-4", "seed"), 7)], _control("walk-4", "seed"))
+    assert set(browser.router(changed, held)) == {"walk-4"}
+    # Own off: the key goes
+    response = dispatch(
+        app, own_key, [[item(s, "checked", False) for s in switches]], [item("ck-state", "data", changed)],
+        [item("ck-state", "data", out=True), item("ck-drawer-body", "children", out=True)], [pid(switches[0]) + ".checked"],
+    )  # fmt: skip
+    assert next(n for n in response["ck-state"]["data"]["nodes"] if n["id"] == "walk-4")["values"] == {}
+
+
+def test_download_is_server_side(two):
+    app, start, _ = two
+    key = key_of(app, "..ck-download.data")
+    menus = [cid(n, "menu", "download") for n in ("walk-2", "walk-6")]
+
+    def click(node: str) -> dict:
+        inputs = [[item(m, "n_clicks", 1 if m["node"] == node else 0) for m in menus]]
+        changed = [pid(cid(node, "menu", "download")) + ".n_clicks"]
+        return dispatch(app, key, inputs, [item("ck-state", "data", start)], [item("ck-download", "data", out=True), item("ck-notes", "children", out=True)], changed)
+
+    data = click("walk-2")["ck-download"]["data"]
+    assert data["filename"] == "line-walk-2-line.csv"
+    assert base64.b64decode(data["content"]).decode().startswith("month,level")
+    # two tables (summary has one; text has none): one CSV
+    data = click("walk-6")["ck-download"]["data"]
+    assert data["filename"].endswith(".csv")
+
+
+def test_renderers_add_house_style_files(example):
+    def line(values, context):
+        return [{"kind": "figure", "data": {}, "table": {"columns": ["a"], "rows": [[1]]}, "export_kind": "house", "id": "x"}]
+
+    backend = {**example.BACKEND, "views": {"line": {"label": "L", "run": line}}}
+    app = dash_cockpit.build(backend, title="T", renderers={"house": ("svg", lambda table, title: b"<svg/>")})
+    state = Browser(app).hydrate("")["ck-state"]["data"]
+    key = key_of(app, "..ck-download.data")
+    menu = cid("walk-2", "menu", "download")
+    response = dispatch(app, key, [[item(menu, "n_clicks", 1)]], [item("ck-state", "data", state)], [item("ck-download", "data", out=True), item("ck-notes", "children", out=True)], [pid(menu) + ".n_clicks"])
+    data = response["ck-download"]["data"]
+    names = zipfile.ZipFile(io.BytesIO(base64.b64decode(data["content"]))).namelist()
+    assert data["filename"] == "line-walk-2.zip" and names == ["line-walk-2-x.csv", "line-walk-2-x.svg"]
+
+
+def test_every_fixed_id_a_callback_names_is_in_the_layout(two):
+    app, _, _ = two
+    drawn = set()
+
+    def walk(node: object) -> None:
+        if isinstance(node, list):
+            for child in node:
+                walk(child)
+        elif isinstance(node, dict):
+            props = node.get("props", node)
+            if isinstance(props.get("id"), str):
+                drawn.add(props["id"])
+            for value in props.values():
+                if isinstance(value, list | dict):
+                    walk(value)
+
+    walk(to_json(app.layout))
+    named = set()
+    for callback in app.callback_map.values():
+        for spec in [*callback["inputs"], *callback["state"]]:
+            if not spec["id"].startswith("{"):  # a pattern matches what a page draws
+                named.add(spec["id"])
+    named |= {k.split(".")[0].strip(".") for k in app.callback_map if k.startswith("..")} - {""}
+    assert named <= drawn | {"ck-main"} and {"ck-state", "ck-url", "ck-drawer", "ck-download"} <= drawn
+
+
+def test_twenty_tiles_within_budget(example, capsys):
+    nodes = [{"id": "walk-1", "backend": "walk", "group": "series", "values": {}}]
+    views = ["line", "growth", "summary"]
+    nodes += [{"id": f"walk-{i + 2}", "backend": "walk", "view": views[i % 3], "parent": "walk-1", "values": {}} for i in range(20)]
+    start = {"v": 1, "nodes": nodes}
+    app = dash_cockpit.build(example.BACKEND, title="T", start=start)
+    browser = Browser(app)
+    began = time.perf_counter()
+    state = browser.hydrate("")["ck-state"]["data"]
+    _, held = _drawn(browser, state)
+    first = [browser.tile(state, n, held[n]) for n in held]
+    first_render = time.perf_counter() - began
+    began = time.perf_counter()
+    changed = browser.sync(state, [(_control("walk-1", "noise"), 2.5)], _control("walk-1", "noise"))
+    updated = browser.router(changed, held)
+    bodies = [browser.tile(changed, n, updated[n]) for n in updated]
+    per_change = time.perf_counter() - began
+    size = len(json.dumps(changed))
+    payload = sum(len(json.dumps(to_json(b))) for b in bodies)
+    with capsys.disabled():
+        print(f"\n20 tiles: first render {first_render * 1000:.0f} ms (hydrate, page, 20 tiles); per change {per_change * 1000:.0f} ms "
+              f"(sync, 1 router request, {len(updated)} tile requests); ck-state {size} bytes; tile bodies {payload // 1024} kB")  # fmt: skip
+    assert len(first) == 20 and len(updated) == 20 and size < 50_000
