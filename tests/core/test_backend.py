@@ -2,7 +2,14 @@
 
 import pytest
 
-from dash_cockpit.core.backend import Backend, View, as_backend, check_backend
+from dash_cockpit.core.backend import (
+    Backend,
+    Lazy,
+    View,
+    as_backend,
+    as_lazy,
+    check_backend,
+)
 from dash_cockpit.core.controls import Control
 from dash_cockpit.core.elements import check_element, table
 
@@ -60,6 +67,18 @@ def test_ownable_is_read_and_checked():
     assert read.views["v"].ownable == ("k",) and read.views["w"].ownable is None and check_backend(read) == []
     wrong = as_backend({**spec, "views": {"v": {"run": _text, "ownable": ["k", "nope"]}}})
     assert check_backend(wrong) == ["view 'v': 'ownable' names keys no group declares: ['nope']"]
+
+
+def test_lazy_backends_are_read_without_loading():
+    def load():
+        raise AssertionError("not loaded when read")
+
+    assert as_lazy({"id": "b", "load": load, "title": "B"}) == Lazy("b", load, "B") == as_lazy(Lazy("b", load, "B"))
+    assert as_lazy({"id": "b", "views": {}}) is None
+    with pytest.raises(ValueError, match="does not match"):
+        as_lazy({"id": "a b", "load": load})
+    with pytest.raises(ValueError, match="not callable"):
+        as_lazy({"id": "b", "load": 1})
 
 
 def test_elements():

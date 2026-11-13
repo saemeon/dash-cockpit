@@ -438,3 +438,76 @@ def test_controls_are_drawn_by_section(example):
     tile = next(n["id"] for n in state["nodes"] if n.get("view") == "line")
     drawer = settings.body(state, tile, {"walk": as_backend(backend)})
     assert [i["key"] for i in ids_in(drawer, "section")] == ["from:Length", "from:Shape", "from:Extra"]
+
+
+def test_a_lazy_backend_loads_once_on_the_first_visit_of_its_page(example, caplog):
+
+    from dash_cockpit.core.backend import Lazy
+
+    calls = []
+
+    def load():
+        calls.append(1)
+        time.sleep(0.05)
+        return example.BACKEND
+
+    def broken():
+        raise RuntimeError("secret detail")
+
+    start = {"v": 1, "nodes": [
+        {"id": "walk-1", "backend": "walk", "group": "series", "values": {}},
+        {"id": "walk-2", "backend": "walk", "view": "line", "parent": "walk-1", "values": {}},
+        {"id": "gone-1", "backend": "gone", "group": "g", "values": {}},
+        {"id": "gone-2", "backend": "gone", "view": "v", "parent": "gone-1", "values": {}},
+    ]}  # fmt: skip
+    lazy = [Lazy("walk", load, "Random walk"), {"id": "gone", "load": broken, "title": "Gone"}]
+    app = dash_cockpit.build(lazy, title="T", start=start)
+    browser = Browser(app)
+    state = browser.hydrate("")["ck-state"]["data"]
+    assert calls == []
+    # the first visit loads its page's backend only; the links name the other by its lazy title
+    page = browser.page(state, "/walk-1")
+    assert calls == [1] and "Gone" in json.dumps(page["ck-nav"]["children"])
+    assert [i["key"] for i in ids_in(page["ck-navbar"]["children"], "control")] == ["seed", "months", "trend", "noise"]
+    assert ids_in(browser.tile(state, "walk-2"), "el") == [cid("walk-2", "el", "line")]
+    # a backend that fails to load: a note on its page and in its tiles, the reason in the log
+    with caplog.at_level(logging.ERROR, logger="dash_cockpit"):
+        failed = browser.page(state, "/gone-1")
+    text = json.dumps(failed["ck-main"]["children"])
+    assert "Gone: could not be loaded (see the log)." in text and "secret detail" not in text
+    assert "secret detail" in caplog.text
+    assert "Not available" in json.dumps(browser.tile(state, "gone-2"))
+
+
+def test_a_lazy_backend_is_loaded_once_under_concurrent_lookups(example):
+    import threading
+
+    from dash_cockpit.core.backend import Lazy
+    from dash_cockpit.shell.app import load
+
+    calls = []
+
+    def slow():
+        calls.append(1)
+        time.sleep(0.05)
+        return example.BACKEND
+
+    found, failures = load([Lazy("walk", slow)])
+    assert failures == {} and "walk" in found and found.pending("walk") and calls == []
+    threads = [threading.Thread(target=found.get, args=("walk",)) for _ in range(8)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert calls == [1] and not found.pending("walk") and found["walk"].id == "walk"
+    # another id than its own is a failure, once
+    wrong, _ = load([Lazy("other", lambda: example.BACKEND)])
+    assert wrong.get("other") is None and "not 'other'" in wrong.failure("other") and wrong.get("other") is None
+
+
+def test_without_a_start_the_lazy_backends_load_at_build(example):
+    from dash_cockpit.core.backend import Lazy
+
+    app = dash_cockpit.build([Lazy("walk", lambda: example.BACKEND)], title="T")
+    state = Browser(app).hydrate("")["ck-state"]["data"]
+    assert [n["id"] for n in state["nodes"]] == ["walk-1", "walk-2", "walk-3", "walk-4"]

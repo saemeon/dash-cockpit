@@ -103,6 +103,44 @@ class Backend:
     version: int = 1
 
 
+@dataclass(frozen=True)
+class Lazy:
+    """A backend made on first use: ``load()`` returns it (a ``Backend`` or a mapping).
+
+    The id is given here, since the state and links name a backend by its id before it
+    is made.
+
+    Parameters
+    ----------
+    id
+        The id of the backend ``load`` returns (``ID``).
+    load
+        A function without arguments; may be slow, may raise.
+    title
+        Its name on screen until it is loaded. Empty: the id.
+    """
+
+    id: str
+    load: Callable[[], "Backend | Mapping"]
+    title: str = ""
+
+
+def as_lazy(obj: object) -> Lazy | None:
+    """Return a ``Lazy`` from a ``Lazy`` or a mapping with its keys (``id``, ``load``, ``title``); None for anything without ``load`` (a backend).
+
+    Raises ``ValueError`` on an invalid id or a ``load`` that is not callable.
+    """
+    load = _get(obj, "load")
+    if load is None:
+        return None
+    lazy_id = _get(obj, "id")
+    if not isinstance(lazy_id, str) or not ID.match(lazy_id):
+        raise ValueError(f"backend id {lazy_id!r} does not match {ID.pattern}")
+    if not callable(load):
+        raise ValueError(f"backend {lazy_id!r}: 'load' is not callable")
+    return Lazy(id=lazy_id, load=load, title=str(_get(obj, "title", "") or ""))
+
+
 def _get(obj: object, name: str, fallback: object = None) -> object:
     if isinstance(obj, Mapping):
         return obj.get(name, fallback)

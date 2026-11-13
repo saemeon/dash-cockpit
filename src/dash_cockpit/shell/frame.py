@@ -71,6 +71,9 @@ def title(node: Mapping, backends: Mapping[str, Backend]) -> str:
     """Return a node's title: its own, else its group's or view's label."""
     if node.get("title"):
         return node["title"]
+    pending = getattr(backends, "pending", None)
+    if pending is not None and pending(node.get("backend")):
+        return backends.title(node["backend"])  # not loaded for a title
     backend = backends.get(node.get("backend"))
     if backend is None:
         return f"{node.get('backend')} (not available)"
@@ -117,12 +120,26 @@ def band(state: State, node: Mapping, backends: Mapping[str, Backend]) -> dmc.Pa
     return dmc.Paper([head, *group_body(state, node["id"], backends)], withBorder=True, radius="md", p="sm", mt="md", bg="var(--mantine-color-gray-0)")
 
 
+def failures(state: State, node_ids: list[str], backends: Mapping[str, Backend]) -> list:
+    """Return a note per lazy backend of these nodes that could not be loaded."""
+    failure = getattr(backends, "failure", None)
+    if failure is None:
+        return []
+    nodes = index(state)
+    found = dict.fromkeys(nodes[i].get("backend") for i in node_ids if i in nodes)
+    notes = [f"{backends.title(b)}: could not be loaded (see the log)." for b in found if b in backends and failure(b)]
+    return [dmc.Alert(n, color="red", mb="md") for n in notes]
+
+
 def main(state: State, page: str | None, backends: Mapping[str, Backend]) -> list:
-    """Return a page's main area: the page group's tiles and bands; on the first page also the loose tiles."""
+    """Return a page's main area: the page group's tiles and bands; on the first page also the loose tiles; a note per backend that could not be loaded."""
     if page is None:
-        return _grid([tile(state, n, backends) for n in loose(state)]) or [dmc.Text("Nothing to show.", c="dimmed")]
+        drawn = _grid([tile(state, n, backends) for n in loose(state)]) or [dmc.Text("Nothing to show.", c="dimmed")]
+        return [*failures(state, [n["id"] for n in loose(state)], backends), *drawn]
     extra = loose(state) if page == page_of(state, None) else []
-    return group_body(state, page, backends, extra=extra)
+    # drawing a page loads its lazy backends: the first visit
+    drawn = group_body(state, page, backends, extra=extra)
+    return [*failures(state, on_page(state, page), backends), *drawn]
 
 
 def section_style(shown: bool) -> dict:

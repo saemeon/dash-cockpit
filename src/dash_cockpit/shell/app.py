@@ -6,10 +6,11 @@ from collections.abc import Mapping, Sequence
 import dash_mantine_components as dmc
 from dash import Dash, _dash_renderer, dcc, html
 
-from dash_cockpit.core.backend import Backend, as_backend
+from dash_cockpit.core.backend import Backend, Lazy, as_backend, as_lazy
 from dash_cockpit.core.saved import read_state
 from dash_cockpit.core.state import start_state
 from dash_cockpit.shell import callbacks
+from dash_cockpit.shell.backends import Backends
 from dash_cockpit.shell.export import Renderers
 
 logger = logging.getLogger("dash_cockpit")
@@ -18,26 +19,27 @@ logger = logging.getLogger("dash_cockpit")
 REACT_VERSION = "19.2.4"
 
 
-def load(backends: object) -> tuple[dict[str, Backend], dict[str, str]]:
-    """Return the backends that could be read, by id, and a message per one that could not (by its position or id).
+def load(backends: object) -> tuple[Backends, dict[str, str]]:
+    """Return the backends that could be read, by id (the lazy ones not loaded yet), and a message per one that could not (by its position or id).
 
     Raises ``ValueError`` on two backends with the same id.
     """
     items = backends if isinstance(backends, Sequence) and not isinstance(backends, str | Mapping) else [backends]
     found: dict[str, Backend] = {}
+    lazy: dict[str, Lazy] = {}
     failures: dict[str, str] = {}
     for i, item in enumerate(items):
         try:
-            backend = as_backend(item)
+            entry = as_lazy(item) or as_backend(item)
         except Exception as error:  # noqa: BLE001 - one backend must not stop the app
             name = item.get("id") if isinstance(item, Mapping) else getattr(item, "id", None)
             failures[str(name or i)] = f"{type(error).__name__}: {error}"
             logger.exception("backend %s could not be read", name or i)
             continue
-        if backend.id in found:
-            raise ValueError(f"two backends with the id {backend.id!r}")
-        found[backend.id] = backend
-    return found, failures
+        if entry.id in found or entry.id in lazy:
+            raise ValueError(f"two backends with the id {entry.id!r}")
+        (lazy if isinstance(entry, Lazy) else found)[entry.id] = entry
+    return Backends(found, lazy), failures
 
 
 def layout(title: str, failures: Mapping[str, str]) -> dmc.MantineProvider:
@@ -91,24 +93,26 @@ def build(backends: object, *, title: str, start: dict | None = None, renderers:
     ----------
     backends
         A backend (a ``Backend`` or a mapping with the same keys), or a list of them.
-        One that cannot be read is named in the header; the rest runs.
+        One that cannot be read is named in the header; the rest runs. A ``Lazy`` (or a
+        mapping with ``id``, ``load`` and ``title``) is made on the first visit of a
+        page that needs it; one that fails there draws a note.
     title
         The app's title.
     start
         The state the app opens with when the address carries no link (read with the
         limits of saved states). None: per backend, a node of its first group with one
-        tile per view.
+        tile per view (which loads the lazy backends here).
     renderers
         House-style files for downloads: ``export_kind -> (extension, function(table,
         title) -> bytes)``.
     """
     found, failures = load(backends)
-    initial = start_state(found)
-    if start is not None:
-        read, notes = read_state(start)
-        if read is None:
+    if start is None:
+        initial = start_state(found.loaded())
+    else:
+        initial, notes = read_state(start)
+        if initial is None:
             raise ValueError(f"start is not a state: {notes}")
-        initial = read
     # Mantine 9 (dash-mantine-components 3) runs on React 19
     _dash_renderer._set_react_version(REACT_VERSION)
     app = Dash(__name__, title=title, suppress_callback_exceptions=True)

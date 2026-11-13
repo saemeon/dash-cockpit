@@ -57,6 +57,11 @@ Without a start state, each backend opens as one node of its first group with on
 view. `build([a, b], title=...)` takes several backends; `start=` a state; `renderers=`
 house-style files for downloads.
 
+A backend that is slow to make can be lazy: `dash_cockpit.Lazy("amounts", make, "Amounts")`
+(or `{"id": ..., "load": make, "title": ...}`) in place of the backend. `make()` is called
+once, on the first visit of a page that needs it (copying a pinned link loads every
+backend, and so does building without `start=`); one that raises draws a note on its page.
+
 A backend's tests call `dash_cockpit.check_backend(dash_cockpit.as_backend(BACKEND))`.
 
 The example: `examples/random_walk/` (`uv run python app.py`, or `two_series.py` for two
