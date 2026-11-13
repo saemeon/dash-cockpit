@@ -57,7 +57,9 @@ def render(element: object, node: str, index: int, *, renderers: Mapping[str, Ca
     if not isinstance(element, dict) or element.get("kind") not in renderers:
         kind = element.get("kind") if isinstance(element, dict) else type(element).__name__
         return _note({"kind": "note", "data": f"Cannot show an element of kind {kind!r}."}, cid(node, "el", str(index)))
-    id_ = cid(node, "el", str(element.get("id", index)))
+    # a figure's id has the role "el" (its clicks and selections are events); other elements "item"
+    role = "el" if element["kind"] == "figure" else "item"
+    id_ = cid(node, role, str(element.get("id", index)))
     try:
         component = renderers[element["kind"]](element, id_)
     except Exception:  # noqa: BLE001 - one element must not break its tile

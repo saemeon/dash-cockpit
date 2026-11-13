@@ -76,6 +76,7 @@ def layout(title: str, failures: Mapping[str, str]) -> dmc.MantineProvider:
         dcc.Location(id="ck-url", refresh=False),
         dcc.Store(id="ck-state"),
         dcc.Store(id="ck-open"),
+        dcc.Store(id="ck-rev", data=0),
         dcc.Store(id="ck-drawn"),
         dcc.Download(id="ck-download"),
     ]

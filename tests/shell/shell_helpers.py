@@ -107,10 +107,31 @@ class Browser:
     def sync(self, state: dict, present: list[tuple[dict, object]], changed: dict) -> dict | None:
         key = self.by_input("control")
         inputs = [[item(i, "value", v) for i, v in present]]
-        response = dispatch(self.app, key, inputs, [item("ck-state", "data", state)], item("ck-state", "data", out=True), [pid(changed) + ".value"])
+        states = [item("ck-state", "data", state), item("ck-rev", "data", 0)]
+        outputs = [item("ck-state", "data", out=True), item("ck-rev", "data", out=True)]
+        response = dispatch(self.app, key, inputs, states, outputs, [pid(changed) + ".value"])
+        self.rev = response.get("ck-rev", {}).get("data")
         return response.get("ck-state", {}).get("data")
 
+    def event(self, state: dict, figures: list[tuple[dict, object]], actions: list[tuple[dict, object]], changed: str) -> tuple[dict | None, int | None]:
+        """Return the state and revision after a figure's click (``(id, clickData)``) or an action's click (``(id, n_clicks)``)."""
+        key = self.by_input("action")
+        inputs = [[item(i, "clickData", v) for i, v in figures], [item(i, "selectedData", None) for i, _ in figures], [item(i, "n_clicks", v) for i, v in actions]]
+        states = [item("ck-state", "data", state), item("ck-rev", "data", 0)]
+        outputs = [item("ck-state", "data", out=True), item("ck-rev", "data", out=True)]
+        response = dispatch(self.app, key, inputs, states, outputs, [changed])
+        return response.get("ck-state", {}).get("data"), response.get("ck-rev", {}).get("data")
+
+    def follow(self, state: dict, drawn: list[tuple[dict, object]]) -> dict[tuple[str, str], object]:
+        """Return the new values of the drawn controls ``(id, value)`` after a revision, by ``(node, key)``."""
+        key = self.by_input("rev")
+        response = dispatch(
+            self.app, key, [item("ck-rev", "data", 1)], [item("ck-state", "data", state), [item(i, "value", v) for i, v in drawn]],
+            [item(i, "value", out=True) for i, _ in drawn], ["ck-rev.data"],
+        )  # fmt: skip
+        return {(json.loads(k)["node"], json.loads(k)["key"]): v["value"] for k, v in response.items()}
+
     def by_input(self, role: str, key: str = "") -> str:
-        found = [k for k, v in self.app.callback_map.items() if any(f'"role":"{role}"' in i["id"] and (not key or f'"key":"{key}"' in i["id"]) for i in v["inputs"])]
+        found = [k for k, v in self.app.callback_map.items() if any((f'"role":"{role}"' in i["id"] or i["id"] == f"ck-{role}") and (not key or f'"key":"{key}"' in i["id"]) for i in v["inputs"])]
         assert len(found) == 1, (role, key, found)
         return found[0]

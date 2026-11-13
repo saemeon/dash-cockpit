@@ -51,7 +51,7 @@ def test_a_control_round_trips_through_its_component(control):
 
 def test_hidden_control_and_switch_label():
     box = control_box(CONTROLS[4], "n1", False, shown=False)
-    assert box.style == {"display": "none"} and len(box.children) == 1
+    assert box.style == {"display": "none"} and len(box.children) == 1 and box.id == cid("n1", "box", "w")
     assert isinstance(box.children[0], dcc.Checklist) and box.children[0].value == []
 
 
@@ -69,7 +69,7 @@ def test_every_element_kind_renders():
     assert isinstance(graph, dcc.Graph) and graph.id == cid("walk-2", "el", "line")
     assert graph.figure["layout"]["uirevision"] == "walk-2" and FIGURE["data"]["layout"] == {}
     table = render({"kind": "table", "data": {"columns": ["a", "b"], "rows": [[1.23456, None]]}}, "n", 0)
-    assert isinstance(table.children[0], html.Table)
+    assert isinstance(table.children[0], html.Table) and table.children[0].id == cid("n", "item", "0")
     assert json.loads(json.dumps(table.to_plotly_json(), default=lambda o: o.to_plotly_json()))
     assert isinstance(render({"kind": "text", "data": "hi"}, "n", 1).children[0], html.P)
     assert render({"kind": "note", "data": "x"}, "n", 2).children[0].className == "ck-note"

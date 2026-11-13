@@ -4,8 +4,12 @@
 2. page: the main area, navbar and page links, redrawn only when the page's nodes change;
 3. router: each tile's ``resolved`` store, updated only where its hash changed;
 4. tile (``MATCH``): a tile's body from ``run_node``, one request per changed tile;
-5. sync: a control's change into the node it belongs to;
-6. events: postponed (write-back, ``on_event``);
+5. sync: a control's change into the node it belongs to, then its ``on_event``
+   (``"change"``);
+6. events: a figure's click or selection, an action button: the node's ``on_event``,
+   its changes written into the nearest declaring node; follow: after a change made
+   elsewhere than in a control (``ck-rev``), the drawn controls take the stored values;
+   shown: each control's box shown while its ``when`` holds;
 7. settings: the drawer with a node's controls; own: an "Own" switch copies or drops a key;
 8. download: a tile's export, server-side;
 9. link: the pinned (or sparse) link into the clipboard.
@@ -18,10 +22,12 @@ from collections.abc import Mapping
 from dash import MATCH, Dash, Input, Output, State, ctx, no_update
 
 from dash_cockpit.core.backend import Backend
-from dash_cockpit.core.controls import coerce_one
+from dash_cockpit.core.controls import coerce_one, visible
 from dash_cockpit.core.saved import decode_link, encode_link
 from dash_cockpit.core.state import State as CockpitState
 from dash_cockpit.core.state import (
+    handle_event,
+    hook,
     index,
     inherited,
     pages,
@@ -29,7 +35,7 @@ from dash_cockpit.core.state import (
     run_node,
     set_values,
 )
-from dash_cockpit.kit.components import from_component
+from dash_cockpit.kit.components import box_style, from_component, to_component
 from dash_cockpit.kit.ids import pattern
 from dash_cockpit.kit.renderers import render_elements
 from dash_cockpit.shell import export, frame, settings
@@ -42,6 +48,11 @@ def _triggered(kind: str) -> list[tuple[dict, object]]:
     ids = [i for i in ctx.triggered_prop_ids.values() if isinstance(i, dict) and i.get("role") == kind]
     values = {json.dumps(item["id"], sort_keys=True): item.get("value") for group in ctx.inputs_list for item in (group if isinstance(group, list) else [group])}
     return [(i, values.get(json.dumps(dict(i), sort_keys=True))) for i in ids]
+
+
+def _log(notes: list[str]) -> None:
+    for note in notes:
+        logger.warning("write-back: %s", note)
 
 
 def register(app: Dash, backends: Mapping[str, Backend], start: CockpitState, *, renderers: export.Renderers) -> None:
@@ -116,14 +127,16 @@ def register(app: Dash, backends: Mapping[str, Backend], start: CockpitState, *,
 
     @app.callback(
         Output("ck-state", "data", allow_duplicate=True),
+        Output("ck-rev", "data", allow_duplicate=True),
         Input(pattern("control"), "value"),
         State("ck-state", "data"),
+        State("ck-rev", "data"),
         prevent_initial_call=True,
     )
-    def sync(_: list, state: dict | None) -> dict:
+    def sync(_: list, state: dict | None, rev: int | None) -> tuple:
         if state is None:
-            return no_update
-        changed = state
+            return no_update, no_update
+        changed, moved = state, False
         for id_, raw in _triggered("control"):
             node_id, key = id_["node"], id_["key"]
             control = settings.settable(changed, node_id, backends).get(key)
@@ -135,7 +148,86 @@ def register(app: Dash, backends: Mapping[str, Backend], start: CockpitState, *,
             if resolve(changed, node_id, backends)[0].get(key) == value:
                 continue
             changed = set_values(changed, node_id, {key: value})
-        return no_update if changed is state else changed
+            node = index(changed)[node_id]
+            if hook(node, backends) is not None:
+                event = {"type": "change", "source": key, "data": value}
+                after, notes = handle_event(changed, node_id, event, backends)
+                _log(notes)
+                # the hook changed more than this control: the drawn controls follow
+                moved = moved or after != changed
+                changed = after
+        if changed is state:
+            return no_update, no_update
+        return changed, ((rev or 0) + 1) if moved else no_update
+
+    @app.callback(
+        Output("ck-state", "data", allow_duplicate=True),
+        Output("ck-rev", "data", allow_duplicate=True),
+        Input(pattern("el"), "clickData"),
+        Input(pattern("el"), "selectedData"),
+        Input(pattern("action"), "n_clicks"),
+        State("ck-state", "data"),
+        State("ck-rev", "data"),
+        prevent_initial_call=True,
+    )
+    def events(_: list, __: list, ___: list, state: dict | None, rev: int | None) -> tuple:
+        if state is None:
+            return no_update, no_update
+        changed = state
+        kinds = {"clickData": "click", "selectedData": "select", "n_clicks": "action"}
+        for prop_id, id_ in ctx.triggered_prop_ids.items():
+            value = next((t["value"] for t in ctx.triggered if t["prop_id"] == prop_id), None)
+            if not isinstance(id_, dict) or not value or id_["node"] not in index(changed):
+                continue
+            kind = kinds[prop_id.rsplit(".", 1)[-1]]
+            event = {"type": kind, "source": id_["key"], "data": value}
+            changed, notes = handle_event(changed, id_["node"], event, backends)
+            _log(notes)
+        if changed == state:
+            return no_update, no_update
+        return changed, (rev or 0) + 1
+
+    @app.callback(
+        Output(pattern("control"), "value"),
+        Input("ck-rev", "data"),
+        State("ck-state", "data"),
+        State(pattern("control"), "value"),
+        prevent_initial_call=True,
+    )
+    def follow(_: int, state: dict | None, drawn: list) -> list:
+        outputs = ctx.outputs_list
+        if state is None:
+            return [no_update] * len(outputs)
+        found = []
+        for output, present in zip(outputs, drawn, strict=True):
+            node_id, key = output["id"]["node"], output["id"]["key"]
+            control = settings.settable(state, node_id, backends).get(key)
+            if control is None:
+                found.append(no_update)
+                continue
+            value = to_component(control, resolve(state, node_id, backends)[0].get(key))
+            found.append(no_update if value == present else value)
+        return found
+
+    @app.callback(
+        Output(pattern("box"), "style"),
+        Input("ck-state", "data"),
+        State(pattern("box"), "style"),
+    )
+    def shown(state: dict | None, styles: list) -> list:
+        outputs = ctx.outputs_list
+        if state is None:
+            return [no_update] * len(outputs)
+        cache: dict[str, dict] = {}
+        found = []
+        for output, before in zip(outputs, styles, strict=True):
+            node_id, key = output["id"]["node"], output["id"]["key"]
+            if node_id not in cache:
+                controls = list(settings.settable(state, node_id, backends).values())
+                cache[node_id] = visible(controls, resolve(state, node_id, backends)[0])
+            style = box_style(cache[node_id].get(key, True))
+            found.append(no_update if style == before else style)
+        return found
 
     @app.callback(
         Output("ck-drawer", "opened"),

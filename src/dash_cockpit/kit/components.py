@@ -95,6 +95,11 @@ def from_component(control: Control, value: object) -> object:
     return value
 
 
+def box_style(shown: bool) -> dict:
+    """Return the style of a control's box, shown or hidden."""
+    return {"marginBottom": "12px"} if shown else {"display": "none"}
+
+
 def control_box(control: Control, node: str, value: Value = None, *, shown: bool = True, components: Mapping[str, Callable] = COMPONENTS) -> html.Div:
     """Return a control with its label (a switch and an action are their own), at a value (None: its default).
 
@@ -109,5 +114,5 @@ def control_box(control: Control, node: str, value: Value = None, *, shown: bool
     role = "action" if control.kind == "action" else "control"
     component = components[control.kind](control, cid(node, role, control.key), to_component(control, value))
     label = [] if control.kind in ("switch", "action") else [html.Label(control.label, className="ck-label")]
-    style = {"marginBottom": "12px"} if shown else {"display": "none"}
-    return html.Div([*label, component], className="ck-control", style=style)
+    style = box_style(shown)
+    return html.Div([*label, component], id=cid(node, "box", control.key), className="ck-control", style=style)
