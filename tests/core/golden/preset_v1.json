@@ -1,0 +1,62 @@
+{
+ "group": "team",
+ "kind": "preset",
+ "name": "Seed one and two",
+ "state": {
+  "nodes": [
+   {
+    "backend": "walk",
+    "group": "series",
+    "id": "walk-1",
+    "title": "Seed 1",
+    "v": 1,
+    "values": {
+     "months": 60,
+     "noise": 1.0,
+     "seed": 1,
+     "trend": 0.2
+    }
+   },
+   {
+    "backend": "walk",
+    "id": "walk-2",
+    "parent": "walk-1",
+    "v": 1,
+    "values": {
+     "log": false
+    },
+    "view": "line"
+   },
+   {
+    "backend": "walk",
+    "group": "series",
+    "id": "walk-3",
+    "parent": "walk-1",
+    "title": "Seed 2",
+    "v": 1,
+    "values": {
+     "seed": 2
+    }
+   },
+   {
+    "backend": "walk",
+    "id": "walk-4",
+    "parent": "walk-3",
+    "v": 1,
+    "values": {
+     "bins": 30
+    },
+    "view": "growth"
+   },
+   {
+    "backend": "walk",
+    "id": "walk-5",
+    "v": 1,
+    "values": {},
+    "view": "summary"
+   }
+  ],
+  "v": 1
+ },
+ "v": 1
+}

@@ -1,0 +1,206 @@
+"""Backends: views (values to elements) and groups (shared controls), read by their names.
+
+A backend imports nothing of dash-cockpit: a ``Backend`` or a plain mapping with the
+same keys, read by ``as_backend``. ``check_backend`` is the conformance check a
+backend's tests call.
+"""
+
+import re
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import TypedDict
+
+from dash_cockpit.core.controls import (
+    Control,
+    Value,
+    coerce_one,
+    conditions,
+    controls_of,
+    defaults,
+)
+from dash_cockpit.core.elements import Element, check_element
+
+Values = dict[str, Value]
+Context = Mapping[str, object]
+#: The ids of backends and nodes.
+ID = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
+
+
+class Event(TypedDict):
+    """A click, a selection, a control change or an action, given to ``on_event``.
+
+    - ``type``: ``"click"``, ``"select"`` (from an element), ``"change"`` (a control),
+      ``"action"`` (a button);
+    - ``source``: the element id, or the control key;
+    - ``data``: the Dash payload (points, the new value, the number of clicks).
+    """
+
+    type: str
+    source: str
+    data: object
+
+
+@dataclass(frozen=True)
+class View:
+    """A function from values to elements, with the tile's own controls.
+
+    Parameters
+    ----------
+    label
+        Its name in menus and as the tile's title.
+    run
+        ``run(values, context) -> list[Element]``; may raise (the tile shows a note).
+    controls
+        The tile's own controls.
+    on_event
+        ``on_event(values, event, context) -> changes``: the keys to change, with their
+        new values. None: element events are ignored.
+    export
+        ``export(values, context) -> list[Element]``: what a download uses instead of
+        ``run``. None: ``run``.
+    """
+
+    label: str
+    run: Callable[[Values, Context], list[Element]]
+    controls: Sequence[Control] = ()
+    on_event: Callable[[Values, Event, Context], Values] | None = None
+    export: Callable[[Values, Context], list[Element]] | None = None
+
+
+@dataclass(frozen=True)
+class Group:
+    """A set of controls shared by the nodes that sit in a group node of this kind."""
+
+    label: str
+    controls: Sequence[Control] = ()
+    on_event: Callable[[Values, Event, Context], Values] | None = None
+
+
+@dataclass(frozen=True)
+class Backend:
+    """A provider of views and groups.
+
+    Parameters
+    ----------
+    id
+        Its id in the state (``ID``).
+    title
+        Its name on screen.
+    views, groups
+        By key.
+    version
+        Recorded with saved values; raise it when a saved value's meaning changes.
+    """
+
+    id: str
+    title: str
+    views: Mapping[str, View]
+    groups: Mapping[str, Group] = field(default_factory=dict)
+    version: int = 1
+
+
+def _get(obj: object, name: str, fallback: object = None) -> object:
+    if isinstance(obj, Mapping):
+        return obj.get(name, fallback)
+    return getattr(obj, name, fallback)
+
+
+def _view(key: str, obj: object) -> View:
+    run = _get(obj, "run")
+    if not callable(run):
+        raise ValueError(f"view {key!r}: 'run' is not callable")
+    return View(
+        label=str(_get(obj, "label", key)),
+        run=run,
+        controls=tuple(controls_of(_get(obj, "controls", ()) or ())),
+        on_event=_get(obj, "on_event"),
+        export=_get(obj, "export"),
+    )
+
+
+def _group(key: str, obj: object) -> Group:
+    return Group(
+        label=str(_get(obj, "label", key)),
+        controls=tuple(controls_of(_get(obj, "controls", ()) or ())),
+        on_event=_get(obj, "on_event"),
+    )
+
+
+def as_backend(obj: "Backend | Mapping") -> Backend:
+    """Return a backend from a ``Backend`` or a mapping with the same keys (views, groups and controls as mappings too).
+
+    Raises ``ValueError`` on a backend that cannot be read (an invalid id, a view
+    without ``run``, an unknown control field or kind).
+    """
+    backend_id = _get(obj, "id")
+    if not isinstance(backend_id, str) or not ID.match(backend_id):
+        raise ValueError(f"backend id {backend_id!r} does not match {ID.pattern}")
+    views = _get(obj, "views", {})
+    groups = _get(obj, "groups", {})
+    groups = {} if groups is None else groups
+    if not isinstance(views, Mapping) or not isinstance(groups, Mapping):
+        raise ValueError(f"backend {backend_id!r}: views and groups are mappings")
+    version = _get(obj, "version", 1)
+    if isinstance(version, bool) or not isinstance(version, int):
+        raise ValueError(f"backend {backend_id!r}: version is an integer")
+    return Backend(
+        id=backend_id,
+        title=str(_get(obj, "title", backend_id)),
+        views={str(k): _view(str(k), v) for k, v in views.items()},
+        groups={str(k): _group(str(k), g) for k, g in groups.items()},
+        version=version,
+    )
+
+
+def group_defaults(backend: Backend) -> Values:
+    """Return the defaults of every group's controls (the first group declaring a key wins): what a view sees for a key no group in its chain declares."""
+    found: Values = {}
+    for group in backend.groups.values():
+        for key, value in defaults(group.controls).items():
+            found.setdefault(key, value)
+    return found
+
+
+def check_backend(backend: Backend) -> list[str]:
+    """Return the problems of a backend; empty when it conforms.
+
+    - every control's default coerces without a note;
+    - every ``when`` names a declared key (a view's: its own or a group's);
+    - no group and view share a key with a different kind;
+    - every view's ``run`` with default values returns a list of elements of known
+      kinds whose payloads pass ``json.dumps``.
+    """
+    problems = []
+    group_keys = {c.key: c.kind for g in backend.groups.values() for c in g.controls}
+    for owner, controls, scope in _owners(backend, group_keys):
+        for control in controls:
+            _, note = coerce_one(control, control.default)
+            if note:
+                problems.append(f"{owner}: default of {control.key!r}: {note}")
+            for other, _ in conditions(control.when):
+                names = other if isinstance(other, frozenset) else {other}
+                if missing := sorted(set(names) - scope):
+                    problems.append(f"{owner}: 'when' of {control.key!r} names undeclared {missing}")
+            kind = group_keys.get(control.key)
+            if kind is not None and kind != control.kind:
+                problems.append(f"{owner}: {control.key!r} is a {control.kind} here and a {kind} in a group")
+    shared = group_defaults(backend)
+    for key, view in backend.views.items():
+        values = {**shared, **defaults(view.controls)}
+        try:
+            elements = view.run(values, {"node": "check"})
+        except Exception as error:  # noqa: BLE001 - every failure is a problem to report
+            problems.append(f"view {key!r}: run raised {type(error).__name__}: {error}")
+            continue
+        if not isinstance(elements, list):
+            problems.append(f"view {key!r}: run returned {type(elements).__name__}, not a list")
+            continue
+        problems += [f"view {key!r}, element {i}: {p}" for i, e in enumerate(elements) for p in check_element(e)]
+    return problems
+
+
+def _owners(backend: Backend, group_keys: Mapping[str, str]) -> list[tuple[str, Sequence[Control], set[str]]]:
+    owners = [(f"group {k!r}", g.controls, {c.key for c in g.controls}) for k, g in backend.groups.items()]
+    owners += [(f"view {k!r}", v.controls, {c.key for c in v.controls} | set(group_keys)) for k, v in backend.views.items()]
+    return owners
+

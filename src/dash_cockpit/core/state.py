@@ -1,0 +1,261 @@
+"""The state: a flat list of nodes (tiles and groups), each with its own values and an optional parent.
+
+A tile's values in force (``resolve``) are its own over those of the groups it sits in,
+nearest first, coerced against the controls the chain declares. ``run_node`` is the one
+path from a node to its elements, for the screen, downloads and reports.
+"""
+
+import copy
+import logging
+import time
+from collections.abc import Mapping
+from typing import TypedDict
+
+from dash_cockpit.core.backend import ID, Backend, Values, group_defaults
+from dash_cockpit.core.controls import Control, coerce
+from dash_cockpit.core.elements import Element, note
+
+logger = logging.getLogger("dash_cockpit")
+
+#: The longest chain of parents followed; deeper ones are cut.
+MAX_DEPTH = 8
+
+
+class _NodeRequired(TypedDict):
+    id: str
+    backend: str
+    values: Values
+
+
+class Node(_NodeRequired, total=False):
+    """One entry of the state.
+
+    - ``id``: assigned once (``new_id``), never derived from values;
+    - ``backend``; ``view`` (a tile) or ``group`` (a group node);
+    - ``parent``: a group node's id, or absent: shares nothing;
+    - ``values``: only the keys set at this node;
+    - ``title``; ``v``: the backend version the values were written under.
+    """
+
+    view: str
+    group: str
+    parent: str | None
+    title: str
+    v: int
+
+
+class _StateRequired(TypedDict):
+    v: int
+    nodes: list[Node]
+
+
+class State(_StateRequired, total=False):
+    """The nodes in reading order, and grid positions (node id -> ``[x, y, w, h]``) when a grid is used."""
+
+    layout: dict[str, list[int]]
+
+
+def index(state: State) -> dict[str, Node]:
+    """Return the nodes by id."""
+    return {n["id"]: n for n in state.get("nodes", [])}
+
+
+def is_group(node: Mapping) -> bool:
+    """Return whether a node is a group node (else a tile)."""
+    return "group" in node and "view" not in node
+
+
+def chain(state: State, node_id: str) -> tuple[list[Node], list[str]]:
+    """Return the node's chain, root first and the node last, and notes.
+
+    A missing parent, a parent that is not a group, a cycle or a depth over
+    ``MAX_DEPTH`` cuts the chain, with a note.
+    """
+    nodes = index(state)
+    if node_id not in nodes:
+        return [], [f"no node {node_id!r}"]
+    found, notes, seen = [nodes[node_id]], [], {node_id}
+    parent = nodes[node_id].get("parent")
+    while parent:
+        if parent in seen:
+            notes.append(f"{node_id}: a cycle at {parent!r} cut")
+            break
+        if len(found) > MAX_DEPTH:
+            notes.append(f"{node_id}: groups nested deeper than {MAX_DEPTH} cut")
+            break
+        if parent not in nodes:
+            notes.append(f"{node_id}: parent {parent!r} not found")
+            break
+        if not is_group(nodes[parent]):
+            notes.append(f"{node_id}: parent {parent!r} is not a group")
+            break
+        seen.add(parent)
+        found.append(nodes[parent])
+        parent = nodes[parent].get("parent")
+    return found[::-1], notes
+
+
+def own_controls(node: Mapping, backends: Mapping[str, Backend]) -> list[Control]:
+    """Return the controls a node declares itself: its view's, or its group's (none if unknown)."""
+    backend = backends.get(node.get("backend"))
+    if backend is None:
+        return []
+    if is_group(node):
+        group = backend.groups.get(node.get("group"))
+        return list(group.controls) if group else []
+    view = backend.views.get(node.get("view"))
+    return list(view.controls) if view else []
+
+
+def _chain_of_backend(state: State, node_id: str) -> tuple[list[Node], list[str]]:
+    """Return the chain without the nodes of another backend than the node's, and notes."""
+    nodes, notes = chain(state, node_id)
+    if not nodes:
+        return [], notes
+    backend = nodes[-1].get("backend")
+    kept = []
+    for node in nodes:
+        if node.get("backend") == backend:
+            kept.append(node)
+        else:
+            notes.append(f"{node_id}: group {node['id']!r} is of another backend, skipped")
+    return kept, notes
+
+
+def declared(state: State, node_id: str, backends: Mapping[str, Backend]) -> tuple[dict[str, Control], list[str]]:
+    """Return the controls in force at a node by key (the chain's groups', then its own; nearest wins), and notes.
+
+    A node of another backend in the chain is skipped with a note.
+    """
+    nodes, notes = _chain_of_backend(state, node_id)
+    found: dict[str, Control] = {}
+    for node in nodes:
+        found.update({c.key: c for c in own_controls(node, backends)})
+    return found, notes
+
+
+def inherited(state: State, node_id: str, backends: Mapping[str, Backend]) -> list[Control]:
+    """Return the controls a node inherits from the groups above it (each key once, nearest), which it may set itself ("Own")."""
+    nodes, _ = _chain_of_backend(state, node_id)
+    if not nodes:
+        return []
+    found: dict[str, Control] = {}
+    for node in nodes[:-1]:
+        found.update({c.key: c for c in own_controls(node, backends)})
+    own = {c.key for c in own_controls(nodes[-1], backends)}
+    return [c for k, c in found.items() if k not in own]
+
+
+def resolve(state: State, node_id: str, backends: Mapping[str, Backend]) -> tuple[Values, list[str]]:
+    """Return a node's values in force and notes.
+
+    The chain's values are merged root first (the nearest node wins), then coerced
+    against the declared controls: undeclared keys never reach a view. A key that a
+    group of the backend declares but no group in the chain does takes that group
+    control's default.
+    """
+    nodes, notes = _chain_of_backend(state, node_id)
+    if not nodes:
+        return {}, notes
+    backend = backends.get(nodes[-1].get("backend"))
+    if backend is None:
+        return {}, [*notes, f"{node_id}: unknown backend {nodes[-1].get('backend')!r}"]
+    controls: dict[str, Control] = {}
+    merged: dict[str, object] = {}
+    for node in nodes:
+        controls.update({c.key: c for c in own_controls(node, backends)})
+        values = node.get("values")
+        merged.update(values if isinstance(values, Mapping) else {})
+    coerced, coerce_notes = coerce(list(controls.values()), merged)
+    fallback = {k: v for k, v in group_defaults(backend).items() if k not in controls}
+    return {**fallback, **coerced}, notes + coerce_notes
+
+
+def run_node(state: State, node_id: str, backends: Mapping[str, Backend], *, export: bool = False) -> list[Element]:
+    """Return a node's elements: resolve, then its view's ``export`` (if ``export`` and the view has one) or ``run``.
+
+    Never raises: an unknown node, backend or view, or a view that raises, gives a
+    ``note`` element (the traceback goes to the log); notes from resolving are added
+    as a last ``note``.
+    """
+    node = index(state).get(node_id)
+    if node is None:
+        return [note(f"No node {node_id!r}.")]
+    backend = backends.get(node.get("backend"))
+    if backend is None:
+        return [note(f"Not available: backend {node.get('backend')!r}.")]
+    if is_group(node):
+        return [note("A group shows no elements.")]
+    view = backend.views.get(node.get("view"))
+    if view is None:
+        return [note(f"Not available: view {node.get('view')!r} of {backend.title}.")]
+    values, notes = resolve(state, node_id, backends)
+    func = view.export if export and view.export else view.run
+    try:
+        elements = func(values, {"node": node_id})
+    except Exception:  # noqa: BLE001 - a failing view must not break the app
+        logger.exception("view failed: node=%s backend=%s view=%s time=%s", node_id, backend.id, node.get("view"), time.strftime("%Y-%m-%dT%H:%M:%S"))
+        return [note(f"{view.label}: could not be computed (see the log).")]
+    if not isinstance(elements, list):
+        logger.error("view returned %s, not a list: node=%s view=%s", type(elements).__name__, node_id, node.get("view"))
+        return [note(f"{view.label}: returned no elements.")]
+    return elements + ([note("; ".join(notes))] if notes else [])
+
+
+def new_id(state: State, backend: str) -> str:
+    """Return a free id ``<backend>-<n>``, ``n`` the next integer after the largest in use."""
+    used = set(index(state))
+    numbers = [0]
+    for node_id in used:
+        head, _, tail = node_id.rpartition("-")
+        if tail.isdigit() and backend.startswith(head):
+            numbers.append(int(tail))
+    n = max(numbers) + 1
+    while True:
+        suffix = f"-{n}"
+        candidate = backend[: 32 - len(suffix)] + suffix
+        if candidate not in used and ID.match(candidate):
+            return candidate
+        n += 1
+
+
+def set_values(state: State, node_id: str, changes: Mapping[str, object]) -> State:
+    """Return a copy of the state with keys set at one node (a value None removes the key)."""
+    new = copy.deepcopy(state)
+    for node in new["nodes"]:
+        if node["id"] == node_id:
+            values = dict(node.get("values") or {})
+            for key, value in changes.items():
+                if value is None:
+                    values.pop(key, None)
+                else:
+                    values[key] = value
+            node["values"] = values
+    return new
+
+
+def start_state(backends: Mapping[str, Backend]) -> State:
+    """Return the default state: per backend a node of its first group with one tile per view (no group: tiles alone)."""
+    state: State = {"v": 1, "nodes": []}
+    for backend in backends.values():
+        parent = None
+        if backend.groups:
+            parent = new_id(state, backend.id)
+            group = next(iter(backend.groups))
+            state["nodes"].append({"id": parent, "backend": backend.id, "group": group, "values": {}, "title": backend.title})
+        for view in backend.views:
+            tile: Node = {"id": new_id(state, backend.id), "backend": backend.id, "view": view, "values": {}}
+            if parent:
+                tile["parent"] = parent
+            state["nodes"].append(tile)
+    return state
+
+
+def children(state: State, node_id: str | None) -> list[Node]:
+    """Return the nodes whose parent is ``node_id`` (None: the nodes without a parent), in order."""
+    return [n for n in state.get("nodes", []) if (n.get("parent") or None) == node_id]
+
+
+def pages(state: State) -> list[Node]:
+    """Return the pages: the group nodes without a parent, in order."""
+    return [n for n in children(state, None) if is_group(n)]

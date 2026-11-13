@@ -1,0 +1,60 @@
+"""Backends read by their names, and the conformance check."""
+
+import pytest
+
+from dash_cockpit.core.backend import Backend, View, as_backend, check_backend
+from dash_cockpit.core.controls import Control
+from dash_cockpit.core.elements import check_element, table
+
+
+def _text(values, context):
+    return [{"kind": "text", "data": "ok"}]
+
+
+def test_a_dataclass_and_a_mapping_read_alike():
+    made = Backend("b", "B", {"v": View("V", _text, (Control("k", "K", "switch"),))})
+    read = as_backend({"id": "b", "title": "B", "views": {"v": {"label": "V", "run": _text, "controls": [{"key": "k", "label": "K", "kind": "switch"}]}}})
+    assert as_backend(made) == read and check_backend(read) == []
+
+
+@pytest.mark.parametrize(
+    ("spec", "match"),
+    [
+        ({"id": "a b", "views": {}}, "does not match"),
+        ({"id": "b", "views": {"v": {"label": "V"}}}, "not callable"),
+        ({"id": "b", "views": [], "groups": {}}, "mappings"),
+        ({"id": "b", "views": {}, "version": "1"}, "integer"),
+    ],
+)
+def test_as_backend_refuses_what_it_cannot_read(spec, match):
+    with pytest.raises(ValueError, match=match):
+        as_backend(spec)
+
+
+def test_check_backend_reports_every_problem():
+    def bad(values, context):
+        return [{"kind": "chart", "data": object()}, {"kind": "figure", "data": [1]}]
+
+    def raises(values, context):
+        raise KeyError("x")
+
+    backend = as_backend({
+        "id": "b",
+        "groups": {"g": {"label": "G", "controls": [{"key": "k", "label": "K", "kind": "number", "default": 99, "max": 10}]}},
+        "views": {
+            "bad": {"label": "Bad", "run": bad, "controls": [{"key": "k", "label": "K", "kind": "switch", "when": ["nope", [1]]}]},
+            "raises": {"label": "R", "run": raises},
+            "nolist": {"label": "N", "run": lambda v, c: {"kind": "text"}},
+        },
+    })  # fmt: skip
+    problems = check_backend(backend)
+    text = "\n".join(problems)
+    for expected in ("default of 'k'", "undeclared ['nope']", "is a switch here and a number", "unknown element kind 'chart'", "not JSON", "not a dict", "run raised KeyError", "not a list"):
+        assert expected in text, expected
+
+
+def test_elements():
+    assert check_element({"kind": "table", "data": table(["a"], [[float("nan")]])}) == []
+    assert check_element({"kind": "table", "data": {"columns": ["a"], "rows": [[1, 2]]}}) == ["table: a row's length differs from the columns'"]
+    assert check_element({"kind": "figure", "data": {}, "table": {"columns": []}}) == ["table: needs 'columns' and 'rows' lists"]
+    assert check_element("x") == ["not an element: str"]
