@@ -75,12 +75,32 @@ click or selection, an `action` button, or a control's change. Each changed key 
 written into the nearest node of the tile's chain that declares it; the drawn controls
 follow.
 
+## Reports
+
+`pip install dash-cockpit[report]` (dash-reportbuilder, python-docx, python-pptx,
+kaleido). A recipe names tiles in order with the pinned state they need; each tile runs
+through `run_node(..., export=True)`, and its elements become report elements (figure:
+an image, from the project renderer of its `export_kind` or kaleido; table; text; note:
+a caption). A tile that cannot be shown is listed in a note at the end. Headless:
+
+```python
+from dash_cockpit import report
+
+recipe = report.recipe(state, backends, page="walk-1", title="Monthly note")
+data = report.build_report(recipe, backends, fmt="docx")  # or "pptx", "html", "pdf"
+```
+
+`report.read` reads a recipe from a file's JSON or a link token, with the limits of the
+saved formats; `build_report` always reads its recipe that way. In the app, the header's
+"Report" picks tiles (the page's, in order) and a format and downloads the file.
+
 ## Packages
 
 - `dash_cockpit.core`: controls, backends, elements, state, saved formats; standard
   library only.
 - `dash_cockpit.kit`: control and element components in Dash core components, no Mantine.
 - `dash_cockpit.shell`: the Mantine app (`build`).
+- `dash_cockpit.report`: reports from recipes, no Dash (extra `report`).
 
 Design: the compute cockpit blueprint (v2) and the migration plan, kept outside this
 repository; the earlier card-based design's notes are in `docs/archive/`.

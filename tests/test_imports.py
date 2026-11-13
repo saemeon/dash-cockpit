@@ -23,6 +23,17 @@ def test_the_core_is_dash_free():
     assert _loaded_after("import dash_cockpit.core, dash_cockpit.core.saved") == []
 
 
+def test_the_report_is_dash_free():
+    pytest.importorskip("dash_reportbuilder")
+    assert _loaded_after("import dash_cockpit.report; dash_cockpit.build_report") == []
+
+
+def test_the_report_imports_the_core_and_reportbuilder_only():
+    allowed = set(sys.stdlib_module_names) | {"dash_reportbuilder"}
+    outside = {m for m in _imports(SRC / "report.py") if m.split(".")[0] not in allowed and not m.startswith("dash_cockpit.core")}
+    assert outside == set()
+
+
 def test_the_root_is_lazy():
     assert _loaded_after("import dash_cockpit; dash_cockpit.Backend; dash_cockpit.__version__") == []
     assert "dash_mantine_components" in _loaded_after("import dash_cockpit; dash_cockpit.build")

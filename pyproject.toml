@@ -26,6 +26,10 @@ dependencies = [
     "dash-snap-grid>=0.4.0",
 ]
 
+[project.optional-dependencies]
+# dash_cockpit.report: Word, PowerPoint, HTML and PDF reports, headless
+report = ["dash-reportbuilder[docx,pptx,figures]"]
+
 [project.urls]
 Homepage = "https://github.com/saemeon/dash-cockpit"
 Repository = "https://github.com/saemeon/dash-cockpit"
@@ -42,7 +46,11 @@ dev = [
     { include-group = "test" },
     { include-group = "doc" },
     { include-group = "demo" },
+    "dash-reportbuilder[docx,pptx,figures]",
 ]
+
+[tool.uv.sources]
+dash-reportbuilder = { path = "../dash-reportbuilder", editable = true }
 
 [build-system]
 requires = ["setuptools>=61.0", "wheel", "setuptools-scm>=8.0"]

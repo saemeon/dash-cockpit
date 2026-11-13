@@ -6,7 +6,8 @@ The root is lazy (PEP 562): a name is imported on first use, so
 - ``dash_cockpit.core``: controls, backends, elements, state and saved formats
   (standard library only);
 - ``dash_cockpit.kit``: Dash components without Mantine;
-- ``dash_cockpit.shell``: the Mantine app, ``build``.
+- ``dash_cockpit.shell``: the Mantine app, ``build``;
+- ``dash_cockpit.report``: reports from recipes, headless (extra ``report``).
 """
 
 import importlib as _importlib
@@ -21,6 +22,7 @@ _NAMES = {
     "Group": "dash_cockpit.core.backend",
     "Lazy": "dash_cockpit.core.backend",
     "Control": "dash_cockpit.core.controls",
+    "build_report": "dash_cockpit.report",
 }
 
 __all__ = sorted([*_NAMES, "__version__"])
