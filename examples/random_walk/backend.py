@@ -1,0 +1,81 @@
+"""A synthetic backend: a random walk, one group of shared controls and three views.
+
+Plain mappings, the standard library and plotly only; it imports nothing of dash-cockpit.
+"""
+
+import json
+import random
+import statistics
+
+import plotly.graph_objects as go
+
+# the group: shared by the tiles that sit in it
+SERIES = [
+    {"key": "seed", "label": "Seed", "kind": "number", "default": 1, "min": 0, "max": 999, "step": 1},
+    {"key": "months", "label": "Months", "kind": "slider", "default": 60, "min": 12, "max": 240, "step": 12},
+    {"key": "trend", "label": "Trend per month (%)", "kind": "slider", "default": 0.2, "min": -1.0, "max": 1.0, "step": 0.1},
+    {"key": "noise", "label": "Noise (%)", "kind": "slider", "default": 1.0, "min": 0.0, "max": 5.0, "step": 0.5},
+]
+LINE = [{"key": "log", "label": "Log scale", "kind": "switch", "default": False}]
+GROWTH = [{"key": "bins", "label": "Bins", "kind": "slider", "default": 20, "min": 5, "max": 60, "step": 5}]
+
+
+def simulate(seed: int, months: int, trend: float, noise: float) -> list[float]:
+    """Return a level per month: 100 compounded by the trend and Gaussian noise (both in percent)."""
+    rng, level, out = random.Random(seed), 100.0, []
+    for _ in range(months):
+        level *= 1 + trend / 100 + rng.gauss(0, noise / 100)
+        out.append(level)
+    return out
+
+
+def _series(values: dict) -> list[float]:
+    return simulate(values["seed"], values["months"], values["trend"], values["noise"])
+
+
+def _growth(levels: list[float]) -> list[float]:
+    return [b / a - 1 for a, b in zip(levels, levels[1:], strict=False)]
+
+
+def line(values: dict, context: dict) -> list[dict]:
+    """The level over time."""
+    y = _series(values)
+    fig = go.Figure(go.Scatter(x=list(range(1, len(y) + 1)), y=y, mode="lines"))
+    fig.update_yaxes(type="log" if values["log"] else "linear")
+    fig.update_layout(margin={"l": 40, "r": 10, "t": 10, "b": 30})
+    table = {"columns": ["month", "level"], "rows": [[i + 1, v] for i, v in enumerate(y)]}
+    return [{"kind": "figure", "id": "line", "data": json.loads(fig.to_json()), "title": "Level", "table": table}]
+
+
+def growth(values: dict, context: dict) -> list[dict]:
+    """The distribution of month-on-month growth."""
+    g = _growth(_series(values))
+    fig = go.Figure(go.Histogram(x=g, nbinsx=values["bins"]))
+    fig.update_layout(margin={"l": 40, "r": 10, "t": 10, "b": 30})
+    table = {"columns": ["month", "growth"], "rows": [[i + 2, v] for i, v in enumerate(g)]}
+    figure = {"kind": "figure", "id": "growth", "data": json.loads(fig.to_json()), "title": "Month-on-month growth", "table": table}
+    return [figure]
+
+
+def summary(values: dict, context: dict) -> list[dict]:
+    """The last level and the mean and spread of growth."""
+    y = _series(values)
+    g = _growth(y)
+    rows = [["last level", y[-1]], ["mean growth", statistics.fmean(g)], ["sd of growth", statistics.stdev(g)]]
+    return [
+        {"kind": "table", "data": {"columns": ["measure", "value"], "rows": rows}, "title": "Summary"},
+        {"kind": "text", "data": f"{values['months']} months, seed {values['seed']}."},
+    ]
+
+
+BACKEND = {
+    "id": "walk",
+    "title": "Random walk",
+    "version": 1,
+    "groups": {"series": {"label": "Series", "controls": SERIES}},
+    "views": {
+        "line": {"label": "Level", "run": line, "controls": LINE},
+        "growth": {"label": "Growth", "run": growth, "controls": GROWTH},
+        "summary": {"label": "Summary", "run": summary},
+    },
+}
