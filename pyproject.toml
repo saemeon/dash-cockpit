@@ -1,7 +1,7 @@
 [project]
 name = "dash-cockpit"
 dynamic = ["version"]
-description = "Cards-first executive analytics cockpit framework for Plotly Dash."
+description = "A cockpit for compute backends on Plotly Dash: controls as data, groups of shared settings, pinned links."
 keywords = ["plotly", "dash", "visualization", "dashboard", "cockpit"]
 classifiers = [
     "Programming Language :: Python :: 3.10",
@@ -22,7 +22,7 @@ maintainers = [
 requires-python = ">=3.10"
 dependencies = [
     "dash>=4.0.0",
-    "dash-mantine-components>=2.6",
+    "dash-mantine-components>=3,<4",
     "dash-snap-grid>=0.4.0",
 ]
 
