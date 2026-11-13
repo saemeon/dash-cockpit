@@ -62,13 +62,15 @@ def growth(values: dict, context: dict) -> list[dict]:
 
 
 def summary(values: dict, context: dict) -> list[dict]:
-    """The last level and the mean and spread of growth."""
+    """The last level and the mean and spread of growth; the tile's width, as the cockpit measured it."""
     y = _series(values)
     g = _growth(y)
     rows = [["last level", y[-1]], ["mean growth", statistics.fmean(g)], ["sd of growth", statistics.stdev(g)]]
+    width = context.get("width_px")
+    tile = f"Tile: span {context.get('span', 1)}, " + (f"about {width} px wide." if width else "width not measured.")
     return [
         {"kind": "table", "data": {"columns": ["measure", "value"], "rows": rows}, "title": "Summary"},
-        {"kind": "text", "data": f"{values['months']} months, seed {values['seed']}."},
+        {"kind": "text", "data": f"{values['months']} months, seed {values['seed']}.", "caption": tile},
     ]
 
 

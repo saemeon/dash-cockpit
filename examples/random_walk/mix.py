@@ -3,7 +3,8 @@
 The weights and locks sit in the group, so every tile follows: the rows (a whole row
 wide; the element ``rows``, with the locks also as ``chips``, drawn by ``elements.py``),
 the mix over time, the shares. A weight set moves the free others, in their old
-proportions, so the weights add up to 100; a locked weight stays.
+proportions, so the weights add up to 100; a locked weight stays. The walk set last is
+a hidden control: held in the group and in links, shown only in the shares' caption.
 
 Plain mappings, the standard library and plotly only; it imports nothing of dash-cockpit.
 """
@@ -19,6 +20,8 @@ WEIGHTS = [
     *({"key": f"w_{k}", "label": f"Weight of {label}", "kind": "slider", "default": d, "min": 0, "max": 100, "step": 1} for (k, (label, _)), d in zip(WALKS.items(), (50, 30, 20), strict=True)),
     {"key": "locked", "label": "Locked", "kind": "checklist", "options": [(k, label) for k, (label, _) in WALKS.items()]},
     {"key": "live", "label": "Rows follow while a slider moves", "kind": "switch", "default": False},
+    # the walk whose weight was set last: written by the rows' events, never drawn
+    {"key": "last", "label": "Set last", "kind": "select", "options": ["", *WALKS], "default": "", "hidden": True},
 ]
 
 
@@ -77,7 +80,8 @@ def shares(values: dict, context: dict) -> list[dict]:
     """The weights and each walk's share of the mix's last level."""
     weights, found = _weights(values), _shares(values, _walks())
     table = {"columns": ["walk", "weight", "share"], "rows": [[WALKS[k][0], weights[k], round(found[k], 4)] for k in WALKS]}
-    return [{"kind": "table", "data": table, "title": "Shares"}]
+    last = f"Set last: {WALKS[values['last']][0]}." if values["last"] else "No weight set yet."
+    return [{"kind": "table", "data": table, "title": "Shares", "caption": last}]
 
 
 def rebalance(weights: dict[str, int], locked: set[str], target: str, value: float) -> dict[str, int]:
@@ -103,7 +107,7 @@ def rows_event(values: dict, event: dict, context: dict) -> dict:
     if target not in WALKS:
         return {}
     if action == "set" and target not in locked and isinstance(data["value"], int | float):
-        return {f"w_{k}": w for k, w in rebalance(_weights(values), set(locked), target, data["value"]).items()}
+        return {**{f"w_{k}": w for k, w in rebalance(_weights(values), set(locked), target, data["value"]).items()}, "last": target}
     if action == "lock" and target not in locked:
         return {"locked": [*locked, target]}
     if action in ("unlock", "remove"):

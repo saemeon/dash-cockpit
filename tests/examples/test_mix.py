@@ -53,16 +53,18 @@ def test_a_slider_sets_on_release_the_tiles_follow_and_a_lock_toggles(modules):
     browser = Browser(app)
     state = browser.hydrate("")["ck-state"]["data"]
     assert [n["id"] for n in state["nodes"] if n["backend"] == "mix"] == ["mix-1", "mix-2", "mix-3", "mix-4"]
-    _, resolved = _page(browser, state)
+    page, resolved = _page(browser, state)
     assert set(resolved) == {"mix-2", "mix-3", "mix-4"}
+    # the walk set last is hidden: held, not drawn
+    assert "last" not in [i["key"] for i in ids_in(page["ck-navbar"]["children"], "box")]
     slider = _part(browser, state, "release", "a")
     found, rev, _ = browser.events(state, pid(slider) + ".value", releases=[(slider, 80)])
-    assert _group(found) == {"w_a": 80, "w_b": 12, "w_c": 8} and rev == 1
+    assert _group(found) == {"w_a": 80, "w_b": 12, "w_c": 8, "last": "a"} and rev == 1
     # every tile of the group follows: the router redraws them all
     after = browser.router(found, {n: resolved[n] for n in resolved})
     assert set(after) == {"mix-2", "mix-3", "mix-4"}
     shares = browser.tile(found, "mix-4")
-    assert "80" in str(shares)
+    assert "80" in str(shares) and "Set last: Walk A." in str(shares)
     # the lock: locked, the row's slider disabled and its action "unlock"; a chip removes it
     lock = _part(browser, found, "click", "a")
     locked, _, _ = browser.events(found, pid(lock) + ".n_clicks", clicks=[(lock, 1)])
