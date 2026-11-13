@@ -14,7 +14,9 @@
 7. settings: the drawer with a node's controls; own: an "Own" switch copies or drops a key;
 8. download: a tile's export, server-side;
 9. link: the pinned (or sparse) link into the clipboard; one too long is refused with a
-   note.
+   note;
+10. report (with dash-reportbuilder): the dialog opened with every tile, the page's
+    checked; its "Download" builds the report server-side.
 """
 
 import json
@@ -41,7 +43,7 @@ from dash_cockpit.core.state import (
 from dash_cockpit.kit.components import box_style, from_component, to_component
 from dash_cockpit.kit.ids import pattern
 from dash_cockpit.kit.renderers import render_elements
-from dash_cockpit.shell import export, frame, settings
+from dash_cockpit.shell import export, frame, reports, settings
 
 logger = logging.getLogger("dash_cockpit")
 
@@ -58,8 +60,45 @@ def _log(notes: list[str]) -> None:
         logger.warning("write-back: %s", note)
 
 
-def register(app: Dash, backends: Mapping[str, Backend], start: CockpitState, *, renderers: export.Renderers) -> None:
-    """Register the shell's callbacks on an app whose layout is ``shell.app.layout``."""
+def _register_reports(app: Dash, backends: Mapping[str, Backend], renderers: export.Renderers) -> None:
+    @app.callback(
+        Output("ck-report-modal", "opened"),
+        Output("ck-report-tiles", "children"),
+        Output("ck-report-tiles", "value"),
+        Output("ck-report-title", "value"),
+        Input("ck-report", "n_clicks"),
+        State("ck-state", "data"),
+        State("ck-url", "pathname"),
+        prevent_initial_call=True,
+    )
+    def open_report(n: int | None, state: dict | None, pathname: str | None) -> tuple:
+        if not n or state is None:
+            return no_update, no_update, no_update, no_update
+        page = frame.page_of(state, pathname)
+        node = index(state).get(page) if page else None
+        title = frame.title(node, backends) if node else "Report"
+        return True, reports.checkboxes(state, backends), reports.page_tiles(state, page), title
+
+    @app.callback(
+        Output("ck-report-file", "data"),
+        Output("ck-notes", "children", allow_duplicate=True),
+        Output("ck-report-modal", "opened", allow_duplicate=True),
+        Input("ck-report-go", "n_clicks"),
+        State("ck-state", "data"),
+        State("ck-report-tiles", "value"),
+        State("ck-report-fmt", "value"),
+        State("ck-report-title", "value"),
+        prevent_initial_call=True,
+    )
+    def build_report(n: int | None, state: dict | None, chosen: list | None, fmt: str | None, title: str | None) -> tuple:
+        if not n or state is None or not fmt:
+            return no_update, no_update, no_update
+        found, note_ = reports.download(state, chosen or [], fmt, (title or "")[:200], backends, renderers)
+        return (found if found is not None else no_update), note_, found is None
+
+
+def register(app: Dash, backends: Mapping[str, Backend], start: CockpitState, *, renderers: export.Renderers, report_dialog: bool = False) -> None:
+    """Register the shell's callbacks on an app whose layout is ``shell.app.layout`` (with the report dialog if ``report_dialog``)."""
 
     @app.callback(
         Output("ck-state", "data"),
@@ -336,3 +375,6 @@ def register(app: Dash, backends: Mapping[str, Backend], start: CockpitState, *,
             return "", "", f"No link: {problem}. Save a preset instead."
         base = (href or "").split("?")[0].split("#")[0]
         return base + query, base + query, ""
+
+    if report_dialog:
+        _register_reports(app, backends, renderers)

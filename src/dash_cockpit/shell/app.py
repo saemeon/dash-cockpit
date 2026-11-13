@@ -9,7 +9,7 @@ from dash import Dash, _dash_renderer, dcc, html
 from dash_cockpit.core.backend import Backend, Lazy, as_backend, as_lazy
 from dash_cockpit.core.saved import read_state
 from dash_cockpit.core.state import start_state
-from dash_cockpit.shell import callbacks
+from dash_cockpit.shell import callbacks, reports
 from dash_cockpit.shell.backends import Backends
 from dash_cockpit.shell.export import Renderers
 
@@ -42,8 +42,8 @@ def load(backends: object) -> tuple[Backends, dict[str, str]]:
     return Backends(found, lazy), failures
 
 
-def layout(title: str, failures: Mapping[str, str]) -> dmc.MantineProvider:
-    """Return the app's layout: the stores at the root, the AppShell (header, navbar, main) and the settings drawer."""
+def layout(title: str, failures: Mapping[str, str], *, report_formats: Mapping[str, str] | None = None) -> dmc.MantineProvider:
+    """Return the app's layout: the stores at the root, the AppShell (header, navbar, main), the settings drawer, and the report dialog when ``report_formats`` is given."""
     unavailable = "; ".join(f"Not available: {k}" for k in failures)
     header = dmc.Group(
         [
@@ -52,6 +52,7 @@ def layout(title: str, failures: Mapping[str, str]) -> dmc.MantineProvider:
                 [
                     dmc.Text(unavailable, id="ck-failures", c="red", size="sm"),
                     dmc.Text(id="ck-notes", c="dimmed", size="sm"),
+                    *([reports.button()] if report_formats is not None else []),
                     dmc.Switch(id="ck-sparse", label="Follow the defaults", size="xs", checked=False),
                     dcc.Clipboard(id="ck-copy", title="Copy link", style={"cursor": "pointer", "fontSize": "18px"}),
                     html.A("link", id="ck-link", href="", style={"fontSize": "12px"}),
@@ -83,7 +84,10 @@ def layout(title: str, failures: Mapping[str, str]) -> dmc.MantineProvider:
         dcc.Store(id="ck-drawn"),
         dcc.Download(id="ck-download"),
     ]
-    return dmc.MantineProvider([*stores, shell, drawer])
+    if report_formats is not None:
+        stores.append(dcc.Download(id="ck-report-file"))
+        drawer = [drawer, reports.dialog(report_formats)]
+    return dmc.MantineProvider([*stores, shell, *(drawer if isinstance(drawer, list) else [drawer])])
 
 
 def build(backends: object, *, title: str, start: dict | None = None, renderers: Renderers | None = None) -> Dash:
@@ -104,7 +108,8 @@ def build(backends: object, *, title: str, start: dict | None = None, renderers:
         tile per view (which loads the lazy backends here).
     renderers
         House-style files for downloads: ``export_kind -> (extension, function(table,
-        title) -> bytes)``.
+        title) -> bytes)``; one whose extension is an image (png, jpg, svg) also draws
+        the figures of reports.
     """
     found, failures = load(backends)
     if start is None:
@@ -116,6 +121,8 @@ def build(backends: object, *, title: str, start: dict | None = None, renderers:
     # Mantine 9 (dash-mantine-components 3) runs on React 19
     _dash_renderer._set_react_version(REACT_VERSION)
     app = Dash(__name__, title=title, suppress_callback_exceptions=True)
-    app.layout = layout(title, failures)
-    callbacks.register(app, found, initial, renderers=renderers or {})
+    # the "Report" action, when dash-reportbuilder is installed (extra "report")
+    report_formats = reports.available()
+    app.layout = layout(title, failures, report_formats=report_formats)
+    callbacks.register(app, found, initial, renderers=renderers or {}, report_dialog=report_formats is not None)
     return app
