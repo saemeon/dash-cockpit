@@ -13,7 +13,8 @@
    its controls is;
 7. settings: the drawer with a node's controls; own: an "Own" switch copies or drops a key;
 8. download: a tile's export, server-side;
-9. link: the pinned (or sparse) link into the clipboard.
+9. link: the pinned (or sparse) link into the clipboard; one too long is refused with a
+   note.
 """
 
 import json
@@ -24,7 +25,7 @@ from dash import MATCH, Dash, Input, Output, State, ctx, no_update
 
 from dash_cockpit.core.backend import Backend
 from dash_cockpit.core.controls import coerce_one, visible
-from dash_cockpit.core.saved import decode_link, encode_link
+from dash_cockpit.core.saved import decode_link, encode_link, too_long
 from dash_cockpit.core.state import State as CockpitState
 from dash_cockpit.core.state import (
     handle_event,
@@ -317,6 +318,7 @@ def register(app: Dash, backends: Mapping[str, Backend], start: CockpitState, *,
     @app.callback(
         Output("ck-copy", "content"),
         Output("ck-link", "href"),
+        Output("ck-notes", "children", allow_duplicate=True),
         Input("ck-copy", "n_clicks"),
         State("ck-state", "data"),
         State("ck-url", "pathname"),
@@ -326,8 +328,11 @@ def register(app: Dash, backends: Mapping[str, Backend], start: CockpitState, *,
     )
     def link(_: int, state: dict | None, pathname: str | None, href: str | None, follow: bool) -> tuple:
         if state is None:
-            return no_update, no_update
+            return no_update, no_update, no_update
         page = frame.page_of(state, pathname)
         query = encode_link(state, backends, page=page, follow_defaults=bool(follow))
+        # pinned stays pinned: a link too long is refused, never written sparse instead
+        if problem := too_long(query):
+            return "", "", f"No link: {problem}. Save a preset instead."
         base = (href or "").split("?")[0].split("#")[0]
-        return base + query, base + query
+        return base + query, base + query, ""

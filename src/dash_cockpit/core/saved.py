@@ -4,13 +4,15 @@ Every format is read by one tolerant reader with limits (``read_state``): what c
 read gives None or is dropped, with notes, and nothing raises. Writers pin the values
 (every key a node declares that no ancestor declares, and the backend version), so a
 saved state reproduces after defaults change; a sparse link keeps only values that
-differ from the defaults.
+differ from the defaults. A link token is the JSON in URL-safe base64, or, when that is
+shorter, the JSON compressed (zlib) with the prefix ``z.``.
 """
 
 import base64
 import binascii
 import json
 import urllib.parse
+import zlib
 from collections.abc import Mapping
 
 from dash_cockpit.core.backend import ID, Backend
@@ -19,8 +21,12 @@ from dash_cockpit.core.state import Node, State, chain, new_id, own_controls
 
 #: The version of every saved format written here.
 VERSION = 1
-#: The longest link token read.
+#: The longest link token read (and written: a longer link is refused, never shortened).
 MAX_TOKEN = 16_000
+#: The longest JSON a compressed token may hold, in bytes (a guard against zip bombs).
+MAX_JSON = 1_000_000
+#: The prefix of a compressed token.
+COMPRESSED = "z."
 #: The most nodes a saved state holds.
 MAX_NODES = 200
 #: The longest title (and preset name) kept.
@@ -77,14 +83,31 @@ def sparse(state: State, backends: Mapping[str, Backend]) -> State:
     return {**state, "nodes": [_written(state, n, backends, sparse=True) for n in state["nodes"]]}
 
 
-def encode_token(obj: object) -> str:
-    """Return an object as a link token: JSON (sorted keys, compact), URL-safe base64 without padding."""
-    text = json.dumps(obj, sort_keys=True, separators=(",", ":"))
-    return base64.urlsafe_b64encode(text.encode()).decode().rstrip("=")
+def _b64(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).decode().rstrip("=")
+
+
+def encode_token(obj: object, *, compress: bool | None = None) -> str:
+    """Return an object as a link token: JSON (sorted keys, compact) in URL-safe base64 without padding, or compressed (zlib) with the prefix ``z.``.
+
+    Parameters
+    ----------
+    compress
+        True: compressed; False: plain; None: the shorter of the two (plain on a tie).
+    """
+    text = json.dumps(obj, sort_keys=True, separators=(",", ":")).encode()
+    plain = _b64(text) if compress is not True else None
+    packed = COMPRESSED + _b64(zlib.compress(text, 9)) if compress is not False else None
+    if plain is None or packed is None:
+        return plain or packed
+    return packed if len(packed) < len(plain) else plain
 
 
 def encode_link(state: State, backends: Mapping[str, Backend], *, page: str | None = None, follow_defaults: bool = False) -> str:
-    """Return the query of a link to a state (``?s=<token>``): pinned, or sparse with ``follow_defaults``.
+    """Return the query of a link to a state (``?s=<token>``): pinned, or sparse with ``follow_defaults``; the token compressed when that is shorter.
+
+    A token over ``MAX_TOKEN`` characters is written all the same, and refused by the
+    reader: ``too_long`` tells.
 
     Parameters
     ----------
@@ -100,6 +123,14 @@ def encode_link(state: State, backends: Mapping[str, Backend], *, page: str | No
     if written.get("layout"):
         link["layout"] = written["layout"]
     return "?s=" + encode_token(link)
+
+
+def too_long(query: str) -> str | None:
+    """Return why a link's query (``?s=<token>``) cannot be read back because of its length, or None."""
+    token = query.removeprefix("?s=")
+    if len(token) <= MAX_TOKEN:
+        return None
+    return f"link too long ({len(token)} characters, at most {MAX_TOKEN})"
 
 
 def write_preset(state: State, backends: Mapping[str, Backend], *, group: str, name: str) -> dict:
@@ -121,10 +152,19 @@ def decode_token(token: str) -> tuple[object, list[str]]:
         return None, []
     if len(token) > MAX_TOKEN:
         return None, [f"link too long ({len(token)} characters, at most {MAX_TOKEN})"]
+    packed = token.startswith(COMPRESSED)
+    body = token.removeprefix(COMPRESSED) if packed else token
     try:
-        text = base64.urlsafe_b64decode(token + "=" * (-len(token) % 4)).decode()
-        return json.loads(text), []
-    except (binascii.Error, ValueError, UnicodeDecodeError, RecursionError):
+        data = base64.urlsafe_b64decode(body + "=" * (-len(body) % 4))
+        if packed:
+            inflate = zlib.decompressobj()
+            data = inflate.decompress(data, MAX_JSON)
+            if inflate.unconsumed_tail:
+                return None, [f"link too large (over {MAX_JSON} bytes unpacked)"]
+            if not inflate.eof:
+                return None, ["link could not be read"]
+        return json.loads(data.decode()), []
+    except (binascii.Error, ValueError, UnicodeDecodeError, RecursionError, zlib.error):
         return None, ["link could not be read"]
 
 

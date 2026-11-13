@@ -2,6 +2,8 @@
 
 import base64
 import json
+import random
+import zlib
 from pathlib import Path
 
 import pytest
@@ -21,8 +23,29 @@ def test_golden_link_v1(state, backends):
     expected = json.loads((GOLDEN / "link_v1.json").read_text())
     found, page, notes = saved.decode_link("?s=" + token)
     assert notes == [] and page == "walk-1" and found == {"v": 1, "nodes": expected["nodes"]}
-    # the writer still writes the same token for the same state
-    assert saved.encode_link(state, backends, page="walk-1") == "?s=" + token
+    # the writer still writes the same plain token for the same state
+    assert saved.encode_token(expected, compress=False) == token
+    # a compressed token of the same link reads the same
+    packed = (GOLDEN / "link_v1_z.txt").read_text().strip()
+    assert packed.startswith("z.") and saved.decode_link("?s=" + packed) == (found, page, [])
+    # the writer writes the shorter: here the compressed
+    query = saved.encode_link(state, backends, page="walk-1")
+    assert query.startswith("?s=z.") and len(query) < len(token) and saved.decode_link(query) == (found, page, [])
+
+
+def test_compressed_tokens_are_read_with_limits():
+    small = {"v": 1, "nodes": []}
+    assert saved.encode_token(small) == saved.encode_token(small, compress=False)  # plain is shorter
+    bomb = "z." + base64.urlsafe_b64encode(zlib.compress(b" " * (saved.MAX_JSON + 1), 9)).decode()
+    assert len(bomb) < 2_000 and saved.decode_token(bomb) == (None, [f"link too large (over {saved.MAX_JSON} bytes unpacked)"])
+    cut = saved.encode_token({"v": 1, "nodes": [], "pad": "x" * 500}, compress=True)[:-8]
+    for token in ("z.", "z.@@@", "z." + base64.urlsafe_b64encode(b"not zlib").decode(), cut):
+        assert saved.decode_token(token) == (None, ["link could not be read"]), token
+    rng = random.Random(0)
+    huge = {"v": 1, "nodes": [{"id": "gone-1", "backend": "gone", "view": "x", "values": {"pad": [format(rng.getrandbits(64), "x") for _ in range(3_000)]}}]}
+    query = saved.encode_link(huge, {})
+    assert saved.too_long(query) is not None and saved.decode_link(query)[0] is None
+    assert saved.too_long("?s=" + saved.encode_token(small)) is None
 
 
 def test_golden_preset_and_recipe_v1(state):

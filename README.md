@@ -24,7 +24,7 @@ keeps the state in one store and writes it into a link that reproduces the view.
 | group | shared controls; a tile inherits from the groups it sits in, nearest first |
 | node | one entry of the state: a tile (a view) or a group, with its own values and an optional `parent` |
 | element | `{"kind": "figure" \| "table" \| "text" \| "note", "data": ...}` |
-| link | `?s=<token>`: the state, pinned (every value and the backend version) or sparse ("follow the defaults") |
+| link | `?s=<token>`: the state, pinned (every value and the backend version) or sparse ("follow the defaults"); the token compressed (`z.` prefix) when that is shorter; a link over 16,000 characters is refused with a note, never shortened |
 
 Nothing is shared unless a tile sits in a group. A tile may set an inherited key itself ("Own").
 

@@ -6,6 +6,7 @@ import dataclasses
 import io
 import json
 import logging
+import random
 import time
 import urllib.parse
 import zipfile
@@ -114,19 +115,35 @@ def test_a_control_being_drawn_writes_nothing(two):
     assert state["nodes"][0]["values"]["months"] == 240
 
 
-def _link(app: object, state: dict, *, pathname: str = "/walk-1", follow: bool = False) -> str:
+def _link(app: object, state: dict, *, pathname: str = "/walk-1", follow: bool = False, notes: bool = False) -> str | tuple[str, str]:
     key = key_of(app, "..ck-copy.content")
     states = [item("ck-state", "data", state), item("ck-url", "pathname", pathname), item("ck-url", "href", "http://localhost:8050" + pathname + "?s=old"), item("ck-sparse", "checked", follow)]
-    response = dispatch(app, key, [item("ck-copy", "n_clicks", 1)], states, [item("ck-copy", "content", out=True), item("ck-link", "href", out=True)], ["ck-copy.n_clicks"])
+    outputs = [item("ck-copy", "content", out=True), item("ck-link", "href", out=True), item("ck-notes", "children", out=True)]
+    response = dispatch(app, key, [item("ck-copy", "n_clicks", 1)], states, outputs, ["ck-copy.n_clicks"])
+    if notes:
+        return response["ck-copy"]["content"], response["ck-notes"]["children"]
     return response["ck-copy"]["content"]
+
+
+def test_a_link_too_long_is_refused_with_a_note(two):
+    app, start, _ = two
+    long = copy.deepcopy(start)
+    # values no control declares travel unchanged, and do not compress
+    rng = random.Random(0)
+    long["nodes"][0]["values"]["pad"] = [format(rng.getrandbits(64), "x") for _ in range(3000)]
+    url, note = _link(app, long, notes=True)
+    assert url == "" and note.startswith("No link: link too long") and "preset" in note
+    # the same state in a sparse link is too long too: never a silent fallback
+    assert _link(app, long, follow=True, notes=True)[0] == ""
 
 
 def test_a_link_round_trip_gives_the_same_state(two):
     app, start, backends = two
     url = _link(app, start)
     golden = (GOLDEN / "two_series_link.txt").read_text().strip()
-    assert url == "http://localhost:8050/walk-1" + golden
     search = "?" + urllib.parse.urlsplit(url).query
+    # the link holds what the golden (plain) link holds, compressed
+    assert url.startswith("http://localhost:8050/walk-1?s=z.") and decode_link(search) == decode_link(golden)
     response = Browser(app).hydrate(search)
     assert response["ck-state"]["data"] == pin(start, backends) and response["ck-url"]["pathname"] == "/walk-1"
     # the same link again: the same token
