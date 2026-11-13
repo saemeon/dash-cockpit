@@ -68,6 +68,8 @@ def test_kit_modules_import_no_mantine_and_no_shell(path):
 
 def test_the_example_depends_on_no_other_project():
     allowed = set(sys.stdlib_module_names) | {"plotly", "backend"}
-    assert {m.split(".")[0] for m in _imports(EXAMPLE / "backend.py")} <= allowed
+    # the backends import nothing of dash-cockpit or Dash
+    for name in ("backend.py", "mix.py"):
+        assert {m.split(".")[0] for m in _imports(EXAMPLE / name)} <= allowed, name
     for path in EXAMPLE.glob("*.py"):
-        assert {m.split(".")[0] for m in _imports(path)} <= allowed | {"dash_cockpit"}, path.name
+        assert {m.split(".")[0] for m in _imports(path)} <= allowed | {"dash_cockpit", "dash", "elements", "mix"}, path.name

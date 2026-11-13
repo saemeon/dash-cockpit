@@ -66,7 +66,8 @@ A backend's tests call `dash_cockpit.check_backend(dash_cockpit.as_backend(BACKE
 
 The example: `examples/random_walk/` (`uv run python app.py`, or `two_series.py` for two
 nested series). A click on the level sets the series' months; every tile of the group
-follows.
+follows. Its second page, the mix (`mix.py`, drawn with the element kinds of
+`elements.py`), has a slider and a lock per walk inside a tile a whole row wide.
 
 ## Write-back
 
