@@ -6,8 +6,10 @@
 4. tile (``MATCH``): a tile's body from ``run_node``, one request per changed tile;
 5. sync: a control's change into the node it belongs to, then its ``on_event``
    (``"change"``);
-6. events: a figure's click or selection, an action button: the node's ``on_event``,
-   its changes written into the nearest declaring node; follow: after a change made
+6. events: a figure's click, selection or zoom (those its view asks for), an action
+   button, a part of a project's element: the node's ``on_event``, its changes written
+   into the nearest declaring node; a slider part that moves holds its tile (``ck-live``:
+   the router skips it) until it is released; follow: after a change made
    elsewhere than in a control (``ck-rev``), the drawn controls take the stored values;
    shown: each control's box shown while its ``when`` holds, each section while one of
    its controls is;
@@ -41,7 +43,7 @@ from dash_cockpit.core.state import (
     set_values,
 )
 from dash_cockpit.kit.components import box_style, from_component, to_component
-from dash_cockpit.kit.ids import pattern
+from dash_cockpit.kit.ids import part_pattern, pattern, redrawn
 from dash_cockpit.kit.renderers import RENDERERS, render_elements
 from dash_cockpit.shell import export, frame, reports, settings
 
@@ -53,6 +55,74 @@ def _triggered(kind: str) -> list[tuple[dict, object]]:
     ids = [i for i in ctx.triggered_prop_ids.values() if isinstance(i, dict) and i.get("role") == kind]
     values = {json.dumps(item["id"], sort_keys=True): item.get("value") for group in ctx.inputs_list for item in (group if isinstance(group, list) else [group])}
     return [(i, values.get(json.dumps(dict(i), sort_keys=True))) for i in ids]
+
+
+#: In the browser: the triggered figure's ``relayoutData`` as ``{node, key, data, n}``,
+#: unless it is empty or only ``autosize`` (a figure being drawn).
+RELAYOUT = """
+function () {
+    const ctx = window.dash_clientside.callback_context;
+    const moved = ctx.triggered.filter(t => t.value && Object.keys(t.value).some(k => k !== "autosize"));
+    if (!moved.length) { return window.dash_clientside.no_update; }
+    const t = moved[moved.length - 1];
+    const id = JSON.parse(t.prop_id.slice(0, t.prop_id.lastIndexOf(".relayoutData")));
+    return {node: id.node, key: id.key, data: t.value, n: Date.now()};
+}
+"""
+
+
+def _figure_events(node: Mapping, backends: Mapping[str, Backend]) -> tuple[str, ...]:
+    """Return the figure events a tile's view asks for (none for a group or an unknown view)."""
+    backend = backends.get(node.get("backend"))
+    view = backend.views.get(node.get("view")) if backend is not None and "view" in node else None
+    return tuple(view.events) if view is not None else ()
+
+
+def _events(state: CockpitState, backends: Mapping[str, Backend]) -> list[tuple[str, dict, bool | None]]:
+    """Return the events of the triggered inputs of the events callback: ``(node, event, moving)``.
+
+    ``moving`` is True for a slider that moves, False for one released, None otherwise.
+    A part's value equal to the one it was drawn with is a redraw, and dropped; so are
+    figure events the view does not ask for.
+    """
+    nodes = index(state)
+    found = []
+    for prop_id, id_ in ctx.triggered_prop_ids.items():
+        value = next((t["value"] for t in ctx.triggered if t["prop_id"] == prop_id), None)
+        prop = prop_id.rsplit(".", 1)[-1]
+        if id_ == "ck-relayout":
+            node = nodes.get((value or {}).get("node"))
+            if node is not None and "relayout" in _figure_events(node, backends):
+                found.append((node["id"], {"type": "relayout", "source": value.get("key", ""), "data": value.get("data")}, None))
+            continue
+        if not isinstance(id_, dict) or id_.get("node") not in nodes:
+            continue
+        node = nodes[id_["node"]]
+        if "on" in id_:  # a part of an element
+            on = id_["on"]
+            if on == "drag" and prop == "value":
+                moving = False  # released: the tile is redrawn, whatever the value
+            else:
+                moving = True if on == "drag" else None
+            if on == "click" and not value:
+                continue
+            data = {"target": id_["target"], "action": id_["action"], "value": None if on == "click" else value}
+            event = {"type": "element", "source": id_["key"], "data": data}
+            if on != "click" and (value is None or redrawn(id_, value)):
+                if moving is False:
+                    found.append((node["id"], None, False))
+                continue
+            found.append((node["id"], event, moving))
+            continue
+        if not value:
+            continue
+        kind = {"clickData": "click", "selectedData": "select", "n_clicks": "action"}[prop]
+        if kind != "action" and kind not in _figure_events(node, backends):
+            continue
+        found.append((node["id"], {"type": kind, "source": id_["key"], "data": value}, None))
+    # a release after its moves: last, so the tile is redrawn at the end
+    found.sort(key=lambda item: item[2] is False)
+    return found
 
 
 def _log(notes: list[str]) -> None:
@@ -154,9 +224,10 @@ def register(
     @app.callback(
         Output(pattern("resolved", key=""), "data"),
         Input("ck-state", "data"),
+        Input("ck-live", "data"),
         State(pattern("resolved", key=""), "data"),
     )
-    def router(state: dict | None, held: list) -> list:
+    def router(state: dict | None, live: str | None, held: list) -> list:
         outputs = ctx.outputs_list
         if state is None:
             return [no_update] * len(outputs)
@@ -164,7 +235,8 @@ def register(
         found = []
         for output, before in zip(outputs, held, strict=True):
             node_id = output["id"]["node"]
-            if node_id not in nodes:
+            # a tile whose slider is held is not redrawn under the hand; on release it is
+            if node_id not in nodes or node_id == live:
                 found.append(no_update)
                 continue
             now = frame.resolved(state, node_id, backends)
@@ -217,32 +289,50 @@ def register(
             return no_update, no_update
         return changed, ((rev or 0) + 1) if moved else no_update
 
+    # a figure's zoom or pan, in the browser: the drawing's own (autosize) and a redraw's
+    # (none) are dropped there, so a figure costs no request until the user moves it
+    app.clientside_callback(
+        RELAYOUT,
+        Output("ck-relayout", "data"),
+        Input(pattern("el"), "relayoutData"),
+        prevent_initial_call=True,
+    )
+
     @app.callback(
         Output("ck-state", "data", allow_duplicate=True),
         Output("ck-rev", "data", allow_duplicate=True),
+        Output("ck-live", "data"),
         Input(pattern("el"), "clickData"),
         Input(pattern("el"), "selectedData"),
         Input(pattern("action"), "n_clicks"),
+        Input(part_pattern("click"), "n_clicks"),
+        Input(part_pattern("release"), "value"),
+        Input(part_pattern("drag"), "drag_value"),
+        Input(part_pattern("drag"), "value"),
+        Input("ck-relayout", "data"),
         State("ck-state", "data"),
         State("ck-rev", "data"),
+        State("ck-live", "data"),
         prevent_initial_call=True,
     )
-    def events(_: list, __: list, ___: list, state: dict | None, rev: int | None) -> tuple:
+    def events(*args: object) -> tuple:
+        state, rev, live = args[-3:]
         if state is None:
-            return no_update, no_update
-        changed = state
-        kinds = {"clickData": "click", "selectedData": "select", "n_clicks": "action"}
-        for prop_id, id_ in ctx.triggered_prop_ids.items():
-            value = next((t["value"] for t in ctx.triggered if t["prop_id"] == prop_id), None)
-            if not isinstance(id_, dict) or not value or id_["node"] not in index(changed):
+            return no_update, no_update, no_update
+        changed, held = state, live
+        for node_id, event, moving in _events(state, backends):
+            if moving:
+                held = node_id
+            elif moving is False and held == node_id:
+                held = None
+            if event is None or node_id not in index(changed):
                 continue
-            kind = kinds[prop_id.rsplit(".", 1)[-1]]
-            event = {"type": kind, "source": id_["key"], "data": value}
-            changed, notes = handle_event(changed, id_["node"], event, backends)
+            changed, notes = handle_event(changed, node_id, event, backends)
             _log(notes)
+        live_out = held if held != live else no_update
         if changed == state:
-            return no_update, no_update
-        return changed, (rev or 0) + 1
+            return no_update, no_update, live_out
+        return changed, (rev or 0) + 1, live_out
 
     @app.callback(
         Output(pattern("control"), "value"),

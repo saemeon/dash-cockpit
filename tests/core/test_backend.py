@@ -34,6 +34,8 @@ def test_a_dataclass_and_a_mapping_read_alike():
         ({"id": "b", "views": {"v": {"run": _text, "ownable": "k"}}}, "list of keys"),
         ({"id": "b", "views": {"v": {"run": _text, "span": 3}}}, "'span' is one of"),
         ({"id": "b", "views": {"v": {"run": _text, "span": True}}}, "'span' is one of"),
+        ({"id": "b", "views": {"v": {"run": _text, "events": "click"}}}, "'events' is a list"),
+        ({"id": "b", "views": {"v": {"run": _text, "events": ["hover"]}}}, "'events' is a list"),
     ],
 )
 def test_as_backend_refuses_what_it_cannot_read(spec, match):
@@ -99,3 +101,8 @@ def test_registered_kinds_are_checked_as_json():
     backend = as_backend({"id": "b", "views": {"v": {"run": lambda values, context: [chips]}}})
     assert check_backend(backend) == ["view 'v', element 0: unknown element kind 'chips'"]
     assert check_backend(backend, kinds=["chips"]) == []
+
+
+def test_view_events_default_to_click_and_select():
+    backend = as_backend({"id": "b", "views": {"v": {"run": _text}, "w": {"run": _text, "events": ["relayout"]}}})
+    assert backend.views["v"].events == ("click", "select") and backend.views["w"].events == ("relayout",)

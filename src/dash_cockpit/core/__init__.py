@@ -1,6 +1,7 @@
 """The core: controls, backends, elements, the state and the saved formats; the standard library only."""
 
 from dash_cockpit.core.backend import (
+    FIGURE_EVENTS,
     ID,
     SPANS,
     Backend,
@@ -68,6 +69,7 @@ from dash_cockpit.core.state import (
 )
 
 __all__ = [
+    "FIGURE_EVENTS",
     "ID",
     "KINDS",
     "SPANS",

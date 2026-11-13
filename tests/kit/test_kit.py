@@ -102,3 +102,16 @@ def test_registered_kinds_render_and_unknown_kinds_stay_notes():
     for bad in ({"chips": "not a function"}, {"": _chips}, {1: _chips}):
         with pytest.raises(ValueError, match="element kind"):
             with_kinds(bad)
+
+
+def test_part_ids_and_redraws():
+    from dash_cockpit.kit.ids import part, part_pattern, redrawn
+
+    id_ = part(cid("n", "item", "rows"), "a", "set", on="release", drawn=[1, 2])
+    assert id_ == {"type": "ck", "node": "n", "role": "el", "key": "rows", "target": "a", "action": "set", "on": "release", "drawn": "[1, 2]"}
+    assert set(part_pattern("drag")) == set(id_) and part_pattern("drag")["on"] == "drag"
+    assert redrawn(id_, [1, 2]) and not redrawn(id_, [2, 1])
+    number = part(cid("n", "item", "rows"), "a", "set", on="release", drawn=4)
+    assert redrawn(number, 4.0) and not redrawn(number, 4.5) and not redrawn(part(cid("n", "item", "r"), "a", "x", on="release", drawn=1), True)
+    with pytest.raises(ValueError, match="on is one of"):
+        part(id_, "a", "set", on="hover")

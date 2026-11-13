@@ -83,6 +83,9 @@ def layout(title: str, failures: Mapping[str, str], *, report_formats: Mapping[s
         dcc.Store(id="ck-open"),
         dcc.Store(id="ck-rev", data=0),
         dcc.Store(id="ck-drawn"),
+        # the last zoom or pan of a figure; the tile whose slider is held
+        dcc.Store(id="ck-relayout"),
+        dcc.Store(id="ck-live"),
         dcc.Download(id="ck-download"),
     ]
     if report_formats is not None:

@@ -86,12 +86,12 @@ class Browser:
         inputs = [item("ck-url", "pathname", pathname), item("ck-state", "data", state)]
         return dispatch(self.app, key, inputs, [item("ck-drawn", "data", drawn)], outputs, ["ck-state.data"])
 
-    def router(self, state: dict, held: dict[str, dict]) -> dict[str, dict]:
-        """Return the new ``resolved`` data by node, for the tiles present (``held``: node -> data)."""
+    def router(self, state: dict, held: dict[str, dict], live: str | None = None) -> dict[str, dict]:
+        """Return the new ``resolved`` data by node, for the tiles present (``held``: node -> data; ``live``: the tile whose slider is held)."""
         key = key_of(self.app, '"role":"resolved"')
         ids = [cid(n, "resolved") for n in held]
         response = dispatch(
-            self.app, key, [item("ck-state", "data", state)], [[item(i, "data", held[i["node"]]) for i in ids]],
+            self.app, key, [item("ck-state", "data", state), item("ck-live", "data", live)], [[item(i, "data", held[i["node"]]) for i in ids]],
             [item(i, "data", out=True) for i in ids], ["ck-state.data"],
         )  # fmt: skip
         return {json.loads(k)["node"]: v["data"] for k, v in response.items()}
@@ -115,12 +115,30 @@ class Browser:
 
     def event(self, state: dict, figures: list[tuple[dict, object]], actions: list[tuple[dict, object]], changed: str) -> tuple[dict | None, int | None]:
         """Return the state and revision after a figure's click (``(id, clickData)``) or an action's click (``(id, n_clicks)``)."""
+        state, rev, _ = self.events(state, changed, figures=figures, actions=actions)
+        return state, rev
+
+    def events(
+        self, state: dict, changed: str | list[str], *, figures: list = (), actions: list = (), clicks: list = (), releases: list = (),
+        drags: list = (), relayout: dict | None = None, live: str | None = None,
+    ) -> tuple[dict | None, int | None, object]:  # fmt: skip
+        """Return the state, revision and ``ck-live`` after the events callback (``{}`` for no update of ``ck-live``).
+
+        Each list holds ``(id, value)`` of the components present: figures (clickData),
+        actions (n_clicks), parts on click (n_clicks), on release (value), on drag
+        (``(id, drag_value, value)``).
+        """
         key = self.by_input("action")
-        inputs = [[item(i, "clickData", v) for i, v in figures], [item(i, "selectedData", None) for i, _ in figures], [item(i, "n_clicks", v) for i, v in actions]]
-        states = [item("ck-state", "data", state), item("ck-rev", "data", 0)]
-        outputs = [item("ck-state", "data", out=True), item("ck-rev", "data", out=True)]
-        response = dispatch(self.app, key, inputs, states, outputs, [changed])
-        return response.get("ck-state", {}).get("data"), response.get("ck-rev", {}).get("data")
+        inputs = [
+            [item(i, "clickData", v) for i, v in figures], [item(i, "selectedData", None) for i, _ in figures],
+            [item(i, "n_clicks", v) for i, v in actions], [item(i, "n_clicks", v) for i, v in clicks],
+            [item(i, "value", v) for i, v in releases], [item(i, "drag_value", d) for i, d, _ in drags],
+            [item(i, "value", v) for i, _, v in drags], item("ck-relayout", "data", relayout),
+        ]  # fmt: skip
+        states = [item("ck-state", "data", state), item("ck-rev", "data", 0), item("ck-live", "data", live)]
+        outputs = [item("ck-state", "data", out=True), item("ck-rev", "data", out=True), item("ck-live", "data", out=True)]
+        response = dispatch(self.app, key, inputs, states, outputs, [changed] if isinstance(changed, str) else changed)
+        return response.get("ck-state", {}).get("data"), response.get("ck-rev", {}).get("data"), response.get("ck-live", {"data": {}}).get("data")
 
     def follow(self, state: dict, drawn: list[tuple[dict, object]]) -> dict[tuple[str, str], object]:
         """Return the new values of the drawn controls ``(id, value)`` after a revision, by ``(node, key)``."""

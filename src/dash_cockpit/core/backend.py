@@ -26,15 +26,21 @@ Context = Mapping[str, object]
 ID = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
 #: The widths of a tile in the grid's columns: one, two, or the whole row.
 SPANS = (1, 2, "full")
+#: The events of a figure a view may ask for: a click on a point, a selection, a zoom
+#: or pan (``relayout``).
+FIGURE_EVENTS = ("click", "select", "relayout")
 
 
 class Event(TypedDict):
-    """A click, a selection, a control change or an action, given to ``on_event``.
+    """A click, a selection, a zoom, a control change, an action or a part of an element, given to ``on_event``.
 
-    - ``type``: ``"click"``, ``"select"`` (from an element), ``"change"`` (a control),
-      ``"action"`` (a button);
+    - ``type``: ``"click"``, ``"select"``, ``"relayout"`` (from a figure, those the
+      view's ``events`` names), ``"change"`` (a control), ``"action"`` (a button),
+      ``"element"`` (a part of a project's element);
     - ``source``: the element id, or the control key;
-    - ``data``: the Dash payload (points, the new value, the number of clicks).
+    - ``data``: the Dash payload (points, the axes' new ranges, the new value, the
+      number of clicks); an element's ``{"target", "action", "value"}`` (``value``
+      None for a click).
     """
 
     type: str
@@ -66,6 +72,9 @@ class View:
     span
         The tile's width in the grid's columns, one of ``SPANS``: ``1``, ``2`` or
         ``"full"`` (the whole row); a node's ``span`` overrides it.
+    events
+        The events of its figures that reach ``on_event``, some of ``FIGURE_EVENTS``.
+        Actions and the parts of a project's elements always do.
     """
 
     label: str
@@ -75,6 +84,7 @@ class View:
     export: Callable[[Values, Context], list[Element]] | None = None
     ownable: Sequence[str] | None = None
     span: int | str = 1
+    events: Sequence[str] = ("click", "select")
 
 
 @dataclass(frozen=True)
@@ -165,7 +175,14 @@ def _view(key: str, obj: object) -> View:
         export=_get(obj, "export"),
         ownable=_ownable(key, _get(obj, "ownable")),
         span=_span(key, _get(obj, "span", 1)),
+        events=_events(key, _get(obj, "events", ("click", "select"))),
     )
+
+
+def _events(key: str, raw: object) -> tuple[str, ...]:
+    if isinstance(raw, str) or not isinstance(raw, Sequence | set | frozenset) or not set(raw) <= set(FIGURE_EVENTS):
+        raise ValueError(f"view {key!r}: 'events' is a list of {list(FIGURE_EVENTS)}")
+    return tuple(raw)
 
 
 def is_span(value: object) -> bool:

@@ -71,9 +71,15 @@ follows.
 ## Write-back
 
 `on_event(values, event, context) -> changes` on a view or a group answers a figure's
-click or selection, an `action` button, or a control's change. Each changed key is
-written into the nearest node of the tile's chain that declares it; the drawn controls
-follow.
+click, selection or zoom, an `action` button, a control's change, or a part of a
+project's element. Each changed key is written into the nearest node of the tile's chain
+that declares it; the drawn controls follow.
+
+A view's `events` names the figure events it gets: `("click", "select")` by default;
+`("click", "select", "relayout")` adds zoom and pan as `{"type": "relayout", "source":
+<element id>, "data": <relayoutData>}` (the browser drops a figure's own `autosize`,
+so a view that does not ask costs nothing until the user zooms). Actions and element
+parts always reach `on_event`.
 
 ## Custom element kinds
 
@@ -86,6 +92,37 @@ reports. The checks take the kinds: `check_backend(backend, kinds=["rows", "chip
 `check_element(element, kinds=...)`. In reports, an element of a kind outside the
 four is written as its `table` (none: skipped with a note), unless
 `build_report(..., kinds={kind: fn(element) -> list of reportbuilder elements})` names it.
+
+### Events from a custom element
+
+One event shape for every part of a custom element:
+
+```python
+{"type": "element", "source": <element id>, "data": {"target": <sub-item>, "action": <verb>, "value": <value or None>}}
+```
+
+The renderer's contract:
+
+- a part that emits carries the id `dash_cockpit.kit.part(id, target, action, *, on, drawn)`:
+  the element's node and key, role `"el"`, and `target`, `action`, `on`, `drawn`;
+- `on="click"`: a clickable component with `n_clicks=0` (`html.Button`, `html.Div`,
+  ...); the event's `value` is None. `kit.button(id, target, action, children)`;
+- `on="release"`: a component with a `value` (a slider with `updatemode="mouseup"`, a
+  checklist, an input with `debounce=True`); `drawn` is the value it is drawn with
+  (JSON-plain): the shell sends the event only when the value differs from it, so a
+  redraw never echoes a `set` back;
+- `on="drag"`: a `dcc.Slider` with `updatemode="mouseup"`; its `drag_value` sends events
+  while it moves, its `value` one on release. While it is held, its tile is not redrawn
+  (the shell keeps the tile in `ck-live` and the router skips it), so a re-render never
+  fights the hand; the other tiles follow at once; on release the tile is redrawn with
+  the backend's values. `kit.slider(id, target, value, min, max, step, *, action="set",
+  updatemode="mouseup" | "drag")` builds either;
+- the action names what a click does now (a lock that is locked: `"unlock"`); the
+  backend answers with the changes, the tile redraws with the new values;
+- `tip` text and the like stay in the browser (a `title` attribute); no event.
+
+Rows of controls inside a tile (a slider and a lock per row) are such an element: see
+`examples/random_walk/elements.py`.
 
 ## Reports
 
