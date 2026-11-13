@@ -1,5 +1,8 @@
 """A synthetic backend: a random walk, one group of shared controls and three views.
 
+A click on the level sets the months of the series (every tile of the group follows);
+the group's Reset button sets its defaults.
+
 Plain mappings, the standard library and plotly only; it imports nothing of dash-cockpit.
 """
 
@@ -15,6 +18,7 @@ SERIES = [
     {"key": "months", "label": "Months", "kind": "slider", "default": 60, "min": 12, "max": 240, "step": 12},
     {"key": "trend", "label": "Trend per month (%)", "kind": "slider", "default": 0.2, "min": -1.0, "max": 1.0, "step": 0.1},
     {"key": "noise", "label": "Noise (%)", "kind": "slider", "default": 1.0, "min": 0.0, "max": 5.0, "step": 0.5},
+    {"key": "reset", "label": "Reset", "kind": "action"},
 ]
 LINE = [{"key": "log", "label": "Log scale", "kind": "switch", "default": False}]
 GROWTH = [{"key": "bins", "label": "Bins", "kind": "slider", "default": 20, "min": 5, "max": 60, "step": 5}]
@@ -68,13 +72,31 @@ def summary(values: dict, context: dict) -> list[dict]:
     ]
 
 
+def line_event(values: dict, event: dict, context: dict) -> dict:
+    """A click on a point of the level: the series ends at that month (a whole year, at least one)."""
+    if event["type"] != "click":
+        return {}
+    points = (event.get("data") or {}).get("points") or []
+    month = points[0].get("x") if points else None
+    if not isinstance(month, int | float):
+        return {}
+    return {"months": max(12, round(month / 12) * 12)}
+
+
+def series_event(values: dict, event: dict, context: dict) -> dict:
+    """The Reset button: every setting of the series back to its default."""
+    if event["type"] == "action" and event["source"] == "reset":
+        return {c["key"]: c["default"] for c in SERIES if c["kind"] != "action"}
+    return {}
+
+
 BACKEND = {
     "id": "walk",
     "title": "Random walk",
     "version": 1,
-    "groups": {"series": {"label": "Series", "controls": SERIES}},
+    "groups": {"series": {"label": "Series", "controls": SERIES, "on_event": series_event}},
     "views": {
-        "line": {"label": "Level", "run": line, "controls": LINE},
+        "line": {"label": "Level", "run": line, "controls": LINE, "on_event": line_event},
         "growth": {"label": "Growth", "run": growth, "controls": GROWTH},
         "summary": {"label": "Summary", "run": summary},
     },

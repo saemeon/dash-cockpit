@@ -291,3 +291,66 @@ def test_twenty_tiles_within_budget(example, capsys):
         print(f"\n20 tiles: first render {first_render * 1000:.0f} ms (hydrate, page, 20 tiles); per change {per_change * 1000:.0f} ms "
               f"(sync, 1 router request, {len(updated)} tile requests); ck-state {size} bytes; tile bodies {payload // 1024} kB")  # fmt: skip
     assert len(first) == 20 and len(updated) == 20 and size < 50_000
+
+
+def test_a_click_on_the_level_writes_months_into_the_group(two):
+    app, start, backends = two
+    browser = Browser(app)
+    _, held = _drawn(browser, start)
+    figures = [(cid("walk-2", "el", "line"), {"points": [{"x": 37, "y": 101.0}]}), (cid("walk-4", "el", "line"), None)]
+    state, rev = browser.event(start, figures, [], pid(figures[0][0]) + ".clickData")
+    # months is the root group's: every tile of both series follows; the loose tile does not
+    assert state["nodes"][0]["values"] == {"months": 36} and rev == 1
+    assert set(browser.router(state, held)) == SERIES
+    # the drawn group control takes the new value
+    drawn = [(cid("walk-1", "control", "months"), 60), (cid("walk-1", "control", "seed"), 1)]
+    assert browser.follow(state, drawn) == {("walk-1", "months"): 36}
+    # a click on the nested series' level writes into the nearest group declaring months: walk-3
+    state, _ = browser.event(start, [(cid("walk-4", "el", "line"), {"points": [{"x": 100}]})], [], pid(cid("walk-4", "el", "line")) + ".clickData")
+    assert next(n for n in state["nodes"] if n["id"] == "walk-3")["values"] == {"seed": 2, "months": 96}
+    assert set(browser.router(state, held)) == {"walk-4", "walk-7"}
+
+
+def test_an_action_fires_its_groups_hook_once(two):
+    app, start, _ = two
+    browser = Browser(app)
+    changed = copy.deepcopy(start)
+    changed["nodes"][0]["values"] = {"noise": 3.0, "months": 24}
+    button = cid("walk-1", "action", "reset")
+    state, rev = browser.event(changed, [], [(button, 1)], pid(button) + ".n_clicks")
+    assert state["nodes"][0]["values"] == {"noise": 1.0, "months": 60, "seed": 1, "trend": 0.2} and rev == 1
+    # a second click on defaults changes nothing
+    assert browser.event(state, [], [(button, 2)], pid(button) + ".n_clicks") == (None, None)
+
+
+def test_events_without_a_hook_or_value_change_nothing(two):
+    app, start, _ = two
+    browser = Browser(app)
+    growth = cid("walk-7", "el", "growth")
+    assert browser.event(start, [(growth, {"points": [{"x": 0.01}]})], [], pid(growth) + ".clickData") == (None, None)
+    line = cid("walk-2", "el", "line")
+    assert browser.event(start, [(line, None)], [], pid(line) + ".clickData") == (None, None)
+
+
+def test_when_visibility_follows_the_state(example):
+    backend = {
+        **example.BACKEND,
+        "views": {"line": {**example.BACKEND["views"]["line"], "controls": [
+            {"key": "log", "label": "Log", "kind": "switch"},
+            {"key": "base", "label": "Base", "kind": "select", "options": [10, 2], "when": ["log", [True]]},
+        ]}},
+    }  # fmt: skip
+    app = dash_cockpit.build(backend, title="T")
+    state = Browser(app).hydrate("")["ck-state"]["data"]
+    key = key_of(app, '"role":"box"')
+    boxes = [cid("walk-2", "box", "log"), cid("walk-2", "box", "base")]
+
+    def styles(state: dict, before: list) -> dict:
+        response = dispatch(app, key, [item("ck-state", "data", state)], [[item(b, "style", s) for b, s in zip(boxes, before, strict=True)]], [item(b, "style", out=True) for b in boxes], ["ck-state.data"])
+        return {json.loads(k)["key"]: v["style"] for k, v in response.items()}
+
+    shown = {"marginBottom": "12px"}
+    assert styles(state, [shown, shown]) == {"base": {"display": "none"}}
+    on = copy.deepcopy(state)
+    next(n for n in on["nodes"] if n["id"] == "walk-2")["values"]["log"] = True
+    assert styles(on, [shown, {"display": "none"}]) == {"base": shown}
