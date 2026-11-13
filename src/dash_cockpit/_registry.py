@@ -160,7 +160,7 @@ class CardRegistry:
         for name in package_names:
             try:
                 self.load_package(name)
-            except Exception as e:  # noqa: BLE001 - surface every failure uniformly
+            except Exception as e:  # noqa: BLE001, PERF203 - surface every failure uniformly
                 if strict:
                     raise
                 self._failures[name] = f"{type(e).__name__}: {e}"

@@ -279,11 +279,12 @@ def test_user_pref_stores_persist_to_local_storage(make_card):
 
     def walk(node):
         nid = getattr(node, "id", None)
-        if isinstance(nid, str) and nid in {
-            THEME_STORE_ID, SETTINGS_STYLE_STORE_ID, EDIT_MODE_STORE_ID
-        }:
-            if isinstance(node, dcc.Store):
-                found[nid] = node
+        if (
+            isinstance(nid, str)
+            and nid in {THEME_STORE_ID, SETTINGS_STYLE_STORE_ID, EDIT_MODE_STORE_ID}
+            and isinstance(node, dcc.Store)
+        ):
+            found[nid] = node
         children = getattr(node, "children", None)
         if children is None:
             return
