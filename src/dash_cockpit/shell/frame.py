@@ -179,11 +179,11 @@ def sectioned(node_id: str, controls: list[Control], drawn: Mapping[str, list], 
 
 
 def controls_panel(state: State, node_id: str, backends: Mapping[str, Backend], *, heading: bool = True) -> list:
-    """Return a node's own controls at its values in force (hidden where their ``when`` does not hold), by section."""
+    """Return a node's own controls at its values in force (hidden where their ``when`` does not hold; a ``hidden`` control not drawn), by section."""
     node = index(state).get(node_id)
     if node is None:
         return []
-    controls = own_controls(node, backends)
+    controls = [c for c in own_controls(node, backends) if not c.hidden]
     values, _ = resolve(state, node_id, backends)
     shown = visible(controls, values)
     boxes = {c.key: [control_box(c, node_id, values.get(c.key), shown=shown[c.key])] for c in controls}

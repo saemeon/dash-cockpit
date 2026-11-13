@@ -162,7 +162,12 @@ def ownable(node: Mapping, backends: Mapping[str, Backend]) -> frozenset[str] | 
 
 
 def inherited(state: State, node_id: str, backends: Mapping[str, Backend]) -> list[Control]:
-    """Return the controls a node inherits from the groups above it (each key once, nearest) that it may set itself ("Own"): a tile only those its view's ``ownable`` names."""
+    """Return the controls a node inherits from the groups above it (each key once, nearest) that it may set itself ("Own"): a tile only those its view's ``ownable`` names; none ``hidden``."""
+    return [c for c in _inherited(state, node_id, backends) if not c.hidden]
+
+
+def _inherited(state: State, node_id: str, backends: Mapping[str, Backend]) -> list[Control]:
+    """Return the inherited controls a node may hold a value of, hidden ones too."""
     nodes, _ = _chain_of_backend(state, node_id)
     if not nodes:
         return []
@@ -280,7 +285,7 @@ def write(state: State, node_id: str, changes: Mapping[str, object], backends: M
                 target = (node["id"], controls[key])
                 break
             if key in (node.get("values") or {}):
-                held = {c.key: c for c in inherited(state, node["id"], backends)}
+                held = {c.key: c for c in _inherited(state, node["id"], backends)}
                 if key in held:
                     target = (node["id"], held[key])
                     break

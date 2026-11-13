@@ -393,7 +393,7 @@ def register(
             if node is None or name.startswith(settings.FROM):
                 found.append(no_update)
                 continue
-            members = [c for c in own_controls(node, backends) if c.section == name]
+            members = [c for c in own_controls(node, backends) if c.section == name and not c.hidden]
             flags = visible(members, resolve(state, node_id, backends)[0])
             style = frame.section_style(not members or any(flags.values()))
             found.append(no_update if style == before else style)

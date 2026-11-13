@@ -58,6 +58,10 @@ class Control:
     updatemode
         A slider's or range's: one of ``UPDATEMODES``, ``mouseup`` (its value is sent
         when released) or ``drag`` (while it moves: the tiles follow the hand).
+    hidden
+        Never drawn (not in the navbar or the drawer, not offered as "Own"), but held
+        like any other value: in force, coerced, written by events, kept in links and
+        presets.
     """
 
     key: str
@@ -72,6 +76,7 @@ class Control:
     when: Condition | tuple[Condition, ...] | None = None
     section: str = ""
     updatemode: str = "mouseup"
+    hidden: bool = False
 
 
 _FIELDS = frozenset(f.name for f in fields(Control))
@@ -81,7 +86,7 @@ def controls_of(spec: Iterable["Control | Mapping"]) -> list[Control]:
     """Return controls from controls or mappings with the same keys.
 
     Options become ``(value, label)`` pairs, ``when`` a tuple. Raises ``ValueError`` on
-    an unknown field, an unknown kind or update mode, or a key used twice: a backend's controls are code,
+    an unknown field, an unknown kind or update mode, a ``hidden`` not a bool, or a key used twice: a backend's controls are code,
     checked once at set-up.
     """
     found = []
@@ -97,6 +102,8 @@ def controls_of(spec: Iterable["Control | Mapping"]) -> list[Control]:
             raise ValueError(f"control {item.key!r}: unknown kind {item.kind!r}")
         if item.updatemode not in UPDATEMODES:
             raise ValueError(f"control {item.key!r}: updatemode is one of {list(UPDATEMODES)}")
+        if not isinstance(item.hidden, bool):
+            raise ValueError(f"control {item.key!r}: hidden is True or False")
         options = None if item.options is None else tuple(_pairs(item.options))
         found.append(Control(**{**_asdict(item), "options": options, "when": _when(item.when)}))
     keys = [c.key for c in found]
