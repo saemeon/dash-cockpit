@@ -62,6 +62,7 @@ STYLE = """<style>
 .ck-tile { container-type: inline-size; }
 .ck-band { background: var(--mantine-color-gray-0); }
 [data-mantine-color-scheme="dark"] .ck-band { background: var(--mantine-color-dark-6); }
+[data-mantine-color-scheme="dark"] .ck-control > button { background: var(--mantine-color-default); color: var(--mantine-color-text); border: 1px solid var(--mantine-color-default-border); border-radius: 4px; }
 :root[data-mantine-color-scheme="dark"] {
   --Dash-Fill-Inverse-Strong: var(--mantine-color-body);
   --Dash-Text-Primary: var(--mantine-color-text);

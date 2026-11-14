@@ -47,6 +47,13 @@ default and a note. An optional `validate(value) -> problem or None` checks it f
 `on_event` like any key. Usually `hidden`; one that is not is drawn as read-only text of
 its JSON (never an editable text box).
 
+## Sidebar
+
+The burger in the header collapses and opens the sidebar (the page's controls), on
+large windows (open at first) and small ones (where it overlays the page; closed at
+first), each remembered in the browser (`localStorage`), never in links. The tiles
+widen with the room, and their measured widths (`context["width_px"]`) follow.
+
 ## Light and dark
 
 The header's switch (☀ light, ☾ dark, Auto: the system's) sets Mantine's colour

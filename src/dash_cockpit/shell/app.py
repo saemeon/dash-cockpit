@@ -45,12 +45,28 @@ def load(backends: object) -> tuple[Backends, dict[str, str]]:
     return Backends(found, lazy), failures
 
 
+def navbar(*, mobile: bool = False, desktop: bool = True) -> dict:
+    """Return the AppShell's ``navbar``: open or collapsed on small (``mobile``) and large (``desktop``) windows."""
+    return {"width": callbacks.NAVBAR_WIDTH, "breakpoint": callbacks.NAVBAR_BREAKPOINT, "collapsed": {"mobile": not mobile, "desktop": not desktop}}
+
+
 def layout(title: str, failures: Mapping[str, str], *, report_formats: Mapping[str, str] | None = None) -> dmc.MantineProvider:
     """Return the app's layout: the stores at the root, the AppShell (header, navbar, main), the settings drawer, and the report dialog when ``report_formats`` is given."""
     unavailable = "; ".join(f"Not available: {k}" for k in failures)
     header = dmc.Group(
         [
-            dmc.Group([dmc.Title(title, order=4), html.Div(id="ck-nav", style={"display": "flex", "gap": "6px"})], gap="lg"),
+            dmc.Group(
+                [
+                    # the sidebar's: one burger on small windows, one on large (each its own state)
+                    dmc.Burger(id="ck-burger-mobile", opened=False, hiddenFrom="sm", size="sm", **{"aria-label": "Sidebar"}),
+                    dmc.Burger(id="ck-burger-desktop", opened=True, visibleFrom="sm", size="sm", **{"aria-label": "Sidebar"}),
+                    dmc.Title(title, order=4),
+                    html.Div(id="ck-nav", style={"display": "flex", "gap": "6px"}),
+                ],
+                gap="lg",
+                wrap="nowrap",
+                style={"minWidth": 0, "flexShrink": 0},
+            ),
             dmc.Group(
                 [
                     dmc.Text(unavailable, id="ck-failures", c="red", size="sm"),
@@ -62,11 +78,15 @@ def layout(title: str, failures: Mapping[str, str], *, report_formats: Mapping[s
                     html.A("link", id="ck-link", href="", style={"fontSize": "12px"}),
                 ],
                 gap="sm",
+                # a narrow window scrolls the header's actions sideways, never wraps them
+                wrap="nowrap",
+                style={"minWidth": 0, "overflowX": "auto"},
             ),
         ],
         h="100%",
         px="md",
         justify="space-between",
+        wrap="nowrap",
     )
     shell = dmc.AppShell(
         [
@@ -76,8 +96,9 @@ def layout(title: str, failures: Mapping[str, str], *, report_formats: Mapping[s
             dmc.AppShellMain(html.Div(id="ck-main")),
         ],
         header={"height": 56},
-        navbar={"width": 280, "breakpoint": "sm"},
+        navbar=navbar(),
         padding="md",
+        id="ck-appshell",
     )
     drawer = dmc.Drawer(html.Div(id="ck-drawer-body"), id="ck-drawer", title="", opened=False, position="right", size="md")
     stores = [
@@ -94,6 +115,8 @@ def layout(title: str, failures: Mapping[str, str], *, report_formats: Mapping[s
         # the colour scheme chosen in this browser (None: the system's), and the one in force
         dcc.Store(id="ck-scheme", storage_type="local"),
         dcc.Store(id="ck-theme"),
+        # the sidebar open or not, on small and large windows, in this browser
+        dcc.Store(id="ck-sidebar", storage_type="local"),
         dcc.Download(id="ck-download"),
     ]
     if report_formats is not None:

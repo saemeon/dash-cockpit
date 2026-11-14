@@ -6,7 +6,8 @@
    ``ck-width``, in steps, and the colour scheme ``ck-theme``: a switch re-runs every
    tile), updated only where its hash changed; scheme: the header's choice (light, dark,
    auto) kept in ``ck-scheme`` (local), the scheme in force into Mantine and
-   ``ck-theme``, clientside;
+   ``ck-theme``, clientside; sidebar: a burger collapses or opens the navbar, kept in
+   ``ck-sidebar`` (local), clientside;
 4. tile (``MATCH``): a tile's body from ``run_node``, one request per changed tile, the
    groups' shared steps kept in one memo (``core.shared.Memo``) that the tiles share;
 5. sync: a control's change into the node it belongs to, then its ``on_event``
@@ -55,6 +56,11 @@ from dash_cockpit.kit.ids import part_pattern, pattern, redrawn
 from dash_cockpit.kit.renderers import RENDERERS, render_elements
 from dash_cockpit.shell import export, frame, reports, settings
 
+#: The sidebar's width in pixels and the window width below which it overlays the page
+#: (Mantine's breakpoint; ``shell.app.navbar``).
+NAVBAR_WIDTH = 280
+NAVBAR_BREAKPOINT = "sm"
+
 logger = logging.getLogger("dash_cockpit")
 
 
@@ -92,6 +98,23 @@ function (picked, stored) {
     const scheme = choice === "auto" ? system : choice;
     const nu = window.dash_clientside.no_update;
     return [fromControl ? choice : nu, fromControl ? nu : choice, scheme, scheme];
+}
+"""
+
+
+#: In the browser: the sidebar. A burger's click is stored in ``ck-sidebar`` (local:
+#: ``{"mobile": open, "desktop": open}``); the stored state draws the burgers and the
+#: AppShell's navbar on load.
+SIDEBAR = """
+function (mobile, desktop, stored) {
+    const trigger = (window.dash_clientside.callback_context.triggered[0] || {}).prop_id || "";
+    const fromBurger = trigger.startsWith("ck-burger");
+    let open = Object.assign({mobile: false, desktop: true}, stored || {});
+    if (trigger.startsWith("ck-burger-mobile")) { open.mobile = !!mobile; }
+    if (trigger.startsWith("ck-burger-desktop")) { open.desktop = !!desktop; }
+    const navbar = {width: WIDTH, breakpoint: "BREAKPOINT", collapsed: {mobile: !open.mobile, desktop: !open.desktop}};
+    const nu = window.dash_clientside.no_update;
+    return [fromBurger ? open : nu, open.mobile, open.desktop, navbar];
 }
 """
 
@@ -260,6 +283,18 @@ def register(
         Output("ck-theme", "data"),
         Input("ck-scheme-choice", "value"),
         Input("ck-scheme", "data"),
+    )
+
+    # the sidebar collapsed or open, per browser; the tiles' widths follow (WIDTH_SCRIPT)
+    app.clientside_callback(
+        SIDEBAR.replace("WIDTH", str(NAVBAR_WIDTH)).replace("BREAKPOINT", NAVBAR_BREAKPOINT),
+        Output("ck-sidebar", "data"),
+        Output("ck-burger-mobile", "opened"),
+        Output("ck-burger-desktop", "opened"),
+        Output("ck-appshell", "navbar"),
+        Input("ck-burger-mobile", "opened"),
+        Input("ck-burger-desktop", "opened"),
+        Input("ck-sidebar", "data"),
     )
 
     @app.callback(
