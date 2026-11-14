@@ -101,6 +101,8 @@ def layout(title: str, failures: Mapping[str, str], *, report_formats: Mapping[s
         id="ck-appshell",
     )
     drawer = dmc.Drawer(html.Div(id="ck-drawer-body"), id="ck-drawer", title="", opened=False, position="right", size="md")
+    # one dialog for every tile's "About"
+    about = dmc.Modal(html.Div(id="ck-about-body"), id="ck-about", title="", opened=False, centered=True, size="md")
     stores = [
         dcc.Location(id="ck-url", refresh=False),
         dcc.Store(id="ck-state"),
@@ -122,7 +124,7 @@ def layout(title: str, failures: Mapping[str, str], *, report_formats: Mapping[s
     if report_formats is not None:
         stores.append(dcc.Download(id="ck-report-file"))
         drawer = [drawer, reports.dialog(report_formats)]
-    return dmc.MantineProvider([*stores, shell, *(drawer if isinstance(drawer, list) else [drawer])], id="ck-provider", forceColorScheme="light")
+    return dmc.MantineProvider([*stores, shell, *(drawer if isinstance(drawer, list) else [drawer]), about], id="ck-provider", forceColorScheme="light")
 
 
 def build(

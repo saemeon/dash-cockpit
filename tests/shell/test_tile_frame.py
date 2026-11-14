@@ -60,7 +60,7 @@ def test_heights_and_a_frameless_tile():
     assert bare["type"] == "Div" and "ck-bare" in bare["props"]["className"] and "ck-tile" in bare["props"]["className"]
     assert bare["props"]["style"]["minHeight"] == 0
     assert "Headline" not in json.dumps(bare)
-    assert [i["key"] for i in ids_in(bare, "menu")] == ["settings", "refresh", "download"]
+    assert [i["key"] for i in ids_in(bare, "menu")] == ["settings", "refresh", "download", "about"]
     assert bare["props"]["children"][0]["props"]["className"] == "ck-menu"
     assert ".ck-bare:hover > .ck-menu" in frame.STYLE
 

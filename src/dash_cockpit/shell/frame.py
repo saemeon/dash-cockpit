@@ -193,8 +193,9 @@ def title(node: Mapping, backends: Mapping[str, Backend]) -> str:
 
 
 def menu(node_id: str) -> dmc.Menu:
-    """Return a tile's ``⋯`` menu: Settings, Refresh (runs the tile again) and Download."""
-    items = [dmc.MenuItem(label, id=cid(node_id, "menu", key), n_clicks=0) for key, label in (("settings", "Settings"), ("refresh", "Refresh"), ("download", "Download"))]
+    """Return a tile's ``⋯`` menu: Settings, Refresh (runs the tile again), Download and About."""
+    standard = (("settings", "Settings"), ("refresh", "Refresh"), ("download", "Download"), ("about", "About"))
+    items = [dmc.MenuItem(label, id=cid(node_id, "menu", key), n_clicks=0) for key, label in standard]
     target = dmc.ActionIcon("⋯", variant="subtle", color="gray", size="sm", **{"aria-label": "Menu"})
     return dmc.Menu([dmc.MenuTarget(target), dmc.MenuDropdown(items)], position="bottom-end", shadow="md")
 
@@ -236,6 +237,23 @@ def tile(state: State, node: Mapping, backends: Mapping[str, Backend], *, placed
 def _view(node: Mapping, backends: Mapping[str, Backend]) -> object:
     backend = backends.get(node.get("backend"))
     return backend.views.get(node.get("view")) if backend is not None and not is_group(node) else None
+
+
+def about(node: Mapping, backends: Mapping[str, Backend]) -> list:
+    """Return the "About" dialog's content for a tile: its view's description and link, its backend's title, description and link."""
+    backend = backends.get(node.get("backend"))
+    view = _view(node, backends)
+    parts = []
+    if view is not None and view.description:
+        parts.append(dmc.Text(view.description, size="sm"))
+    if view is not None and view.link:
+        parts.append(dmc.Anchor("Open the source", href=view.link, target="_blank", size="sm"))
+    if backend is not None:
+        source = [dmc.Text(["From ", html.Strong(backend.title)], size="sm", c="dimmed")]
+        source += [dmc.Text(backend.description, size="sm", c="dimmed")] if backend.description else []
+        source += [dmc.Anchor(f"Open {backend.title}", href=backend.link, target="_blank", size="sm")] if backend.link else []
+        parts += [dmc.Divider(my=4), *source] if parts else source
+    return [dmc.Stack(parts or [dmc.Text("Nothing more to say.", c="dimmed", size="sm")], gap="xs")]
 
 
 def tile_style(height: int | str, *, chrome: bool = True) -> dict:

@@ -42,6 +42,10 @@ HEIGHTS = ("auto", "tall")
 HEIGHT_PX = (80, 4000)
 #: The shortest and longest interval of a tile's auto-refresh, in seconds.
 REFRESH_S = (1, 86_400)
+#: The longest link (``View.link``, ``Backend.link``, a menu item's ``href``) and
+#: description read.
+MAX_LINK = 2000
+MAX_DESCRIPTION = 4000
 
 
 class Event(TypedDict):
@@ -106,6 +110,11 @@ class View:
         Seconds between automatic re-runs of each of its tiles, within ``REFRESH_S``
         (for data that changes while the page is open). None: re-run only when its
         values change, or on the menu's "Refresh".
+    description
+        What it shows, for the menu's "About".
+    link
+        A link to its source (an app that shows more), in "About": ``http://``,
+        ``https://`` or a path from ``/``. None: none.
     """
 
     label: str
@@ -120,6 +129,8 @@ class View:
     height: int | str = "auto"
     chrome: bool = True
     refresh: int | None = None
+    description: str = ""
+    link: str | None = None
 
 
 @dataclass(frozen=True)
@@ -173,6 +184,8 @@ class Backend:
         By key.
     version
         Recorded with saved values; raise it when a saved value's meaning changes.
+    description, link
+        As a view's, for "About": what the backend is, a link to its source.
     """
 
     id: str
@@ -180,6 +193,8 @@ class Backend:
     views: Mapping[str, View]
     groups: Mapping[str, Group] = field(default_factory=dict)
     version: int = 1
+    description: str = ""
+    link: str | None = None
 
 
 @dataclass(frozen=True)
@@ -243,7 +258,30 @@ def _view(key: str, obj: object) -> View:
         height=_height(key, _get(obj, "height", "auto")),
         chrome=_flag(key, "chrome", _get(obj, "chrome", True)),
         refresh=_refresh(key, _get(obj, "refresh")),
+        description=_description(f"view {key!r}", _get(obj, "description")),
+        link=link_of(f"view {key!r}", "link", _get(obj, "link")),
     )
+
+
+def _description(where: str, raw: object) -> str:
+    if raw is None:
+        return ""
+    if not isinstance(raw, str) or len(raw) > MAX_DESCRIPTION:
+        raise ValueError(f"{where}: 'description' is text of at most {MAX_DESCRIPTION} characters")
+    return raw
+
+
+def link_of(where: str, name: str, raw: object) -> str | None:
+    """Return a link as given: None, or ``http://``, ``https://`` or a path from ``/`` (not ``//``) of at most ``MAX_LINK`` characters.
+
+    Raises ``ValueError`` on anything else (a ``javascript:`` link among them).
+    """
+    if raw is None:
+        return None
+    safe = isinstance(raw, str) and len(raw) <= MAX_LINK and (raw.startswith(("http://", "https://")) or (raw.startswith("/") and not raw.startswith("//")))
+    if not safe:
+        raise ValueError(f"{where}: {name!r} is a link from http://, https:// or /, at most {MAX_LINK} characters")
+    return raw
 
 
 def _refresh(key: str, raw: object) -> int | None:
@@ -378,6 +416,8 @@ def as_backend(obj: "Backend | Mapping") -> Backend:
         views={str(k): _view(str(k), v) for k, v in views.items()},
         groups={str(k): _group(str(k), g) for k, g in groups.items()},
         version=version,
+        description=_description(f"backend {backend_id!r}", _get(obj, "description")),
+        link=link_of(f"backend {backend_id!r}", "link", _get(obj, "link")),
     )
 
 

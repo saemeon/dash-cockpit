@@ -9,7 +9,7 @@ TYPE = "ck"
 #: The roles: a tile's frame ``tile``, its ``resolved`` store and ``body``; a ``control``, its ``box`` (label
 #: and component) and an ``action`` button (key: the control's key); a figure's
 #: component ``el`` and any other element's ``item`` (key: the element id); a ``menu``
-#: item (key: ``settings``, ``download``, ``refresh``); a tile's auto-refresh
+#: item (key: ``settings``, ``refresh``, ``download``, ``about``); a tile's auto-refresh
 #: ``interval``; an "Own" switch ``own`` (key: the inherited
 #: control's key); a collapsible ``section`` of controls and the ``sections`` holding
 #: them (key: the section's name, prefixed ``from:`` for inherited controls). A part of

@@ -36,7 +36,7 @@ and in downloads, reports and headless runs. A tile re-runs when its width cross
 
 ## Tile menu
 
-Every tile's `⋯` menu offers Settings, Refresh and Download.
+Every tile's `⋯` menu offers Settings, Refresh, Download and About.
 
 - **Refresh** runs that tile again at its values in force (its body only; nothing else
   is redrawn). The groups' shared steps are pure and stay kept (the memo is keyed by
@@ -44,6 +44,10 @@ Every tile's `⋯` menu offers Settings, Refresh and Download.
   the page is open loads it in `run`.
 - `View.refresh` (seconds, 1 to 86,400; default None) runs each tile of the view again
   on a timer (a `dcc.Interval` per such tile; views without it get none).
+- **About** opens the app's one dialog with the tile's title, its view's
+  `description` and `link`, and its backend's title, `description` and `link` (all
+  optional; a link is `http://`, `https://` or a path from `/`, else `as_backend`
+  raises), each link opening in a new tab: a deep link to the source app.
 
 ## JSON-valued controls
 

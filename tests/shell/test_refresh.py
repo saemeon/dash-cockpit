@@ -54,7 +54,7 @@ def test_refresh_and_the_timer_run_the_tile_again_and_keep_the_shared_step():
     # a timer only for the view that asks, every 5 s
     (timer,) = ids_in(main, "interval")
     assert timer["node"] == "r-3" and '"interval": 5000' in json.dumps(to_json(main))
-    assert [i["key"] for i in ids_in(main, "menu") if i["node"] == "r-2"] == ["settings", "refresh", "download"]
+    assert [i["key"] for i in ids_in(main, "menu") if i["node"] == "r-2"] == ["settings", "refresh", "download", "about"]
     resolved = browser.router(state, {"r-2": None, "r-3": None})
     browser.tile(state, "r-2", resolved["r-2"])
     assert "run 2" in _text(_again(browser, "menu", "n_clicks", "r-2", state, resolved["r-2"]))

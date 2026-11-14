@@ -23,7 +23,8 @@
    its controls is;
 7. settings: the drawer with a node's controls; own: an "Own" switch copies or drops a key;
    layout: a group's choice of layout template into its node (the page redraws);
-8. download: a tile's export, server-side;
+8. download: a tile's export, server-side; about: a tile's view and backend in the
+   app's one dialog;
 9. link: the pinned (or sparse) link into the clipboard; one too long is refused with a
    note;
 10. report (with dash-reportbuilder): the dialog opened with every tile, the page's
@@ -586,6 +587,21 @@ def register(
         if found is None:
             return no_update, "Nothing to download for this tile."
         return found, ""
+
+    @app.callback(
+        Output("ck-about", "opened"),
+        Output("ck-about", "title"),
+        Output("ck-about-body", "children"),
+        Input(pattern("menu", key="about"), "n_clicks"),
+        State("ck-state", "data"),
+        prevent_initial_call=True,
+    )
+    def about(_: list, state: dict | None) -> tuple:
+        clicked = [i for i, n in _triggered("menu") if n]
+        node = index(state).get(clicked[0]["node"]) if clicked and state is not None else None
+        if node is None:
+            return no_update, no_update, no_update
+        return True, frame.title(node, backends), frame.about(node, backends)
 
     @app.callback(
         Output("ck-copy", "content"),
