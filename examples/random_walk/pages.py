@@ -1,7 +1,9 @@
-"""The example with app pages and a reference: the scenario's tiles on two pages (the level on both), compared with a baseline series group.
+"""The example with app pages and a reference: the scenario's tiles on three pages (the level on each), compared with a baseline series group.
 
 The baseline has no tiles: it is compared with, and its controls show in the sidebar
-under the scenario's while it is. "Compare with" (the scenario's) chooses it or none.
+under the scenario's while it is. "Compare with" (the scenario's) chooses it or none. The third page, the board, is drawn
+in the layout grid (extra ``grid``): "Edit layout" unlocks its tiles to be moved and
+resized; the copied link keeps their places.
 
 Run from this folder: ``uv run python pages.py`` (port from ``PORT``, default 8050).
 """
@@ -32,9 +34,11 @@ START = {
 PAGES = [
     {"id": "overview", "label": "Overview", "template": ["level summary"], "place": {"walk-2": "level", "walk-4": "summary"}},
     {"id": "detail", "label": "Detail", "template": ["level level", "growth summary"], "place": {"walk-2": "level", "walk-3": "growth", "walk-4": "summary"}},
+    # the template gives the board's first places; the viewer moves and resizes from there
+    {"id": "board", "label": "Board", "template": ["level growth", "summary summary"], "place": {"walk-2": "level", "walk-3": "growth", "walk-4": "summary"}},
 ]
 
-app = dash_cockpit.build(SCENARIO, title="Random walk: pages", start=START, pages=PAGES)
+app = dash_cockpit.build(SCENARIO, title="Random walk: pages", start=START, pages=PAGES, grid=["board"])
 
 if __name__ == "__main__":
     app.run(debug=False, port=int(os.environ.get("PORT", "8050")))
