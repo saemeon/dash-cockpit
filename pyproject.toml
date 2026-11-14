@@ -23,12 +23,13 @@ requires-python = ">=3.10"
 dependencies = [
     "dash>=4.0.0",
     "dash-mantine-components>=3,<4",
-    "dash-snap-grid>=0.4.0",
 ]
 
 [project.optional-dependencies]
 # dash_cockpit.report: Word, PowerPoint, HTML and PDF reports, headless
 report = ["dash-reportbuilder[docx,pptx,figures]"]
+# dash_cockpit.grid: pages whose tiles are moved and resized (build(grid=[...]))
+grid = ["dash-snap-grid>=0.4.0"]
 
 [project.urls]
 Homepage = "https://github.com/saemeon/dash-cockpit"
@@ -47,6 +48,7 @@ dev = [
     { include-group = "doc" },
     { include-group = "demo" },
     "dash-reportbuilder[docx,pptx,figures]",
+    "dash-snap-grid>=0.4.0",
 ]
 
 [tool.uv.sources]
