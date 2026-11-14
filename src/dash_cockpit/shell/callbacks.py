@@ -16,6 +16,7 @@
    shown: each control's box shown while its ``when`` holds, each section while one of
    its controls is;
 7. settings: the drawer with a node's controls; own: an "Own" switch copies or drops a key;
+   layout: a group's choice of layout template into its node (the page redraws);
 8. download: a tile's export, server-side;
 9. link: the pinned (or sparse) link into the clipboard; one too long is refused with a
    note;
@@ -43,6 +44,7 @@ from dash_cockpit.core.state import (
     pages,
     resolve,
     run_node,
+    set_layout,
     set_values,
 )
 from dash_cockpit.kit.components import box_style, from_component, to_component
@@ -223,7 +225,7 @@ def register(
             return no_update, no_update, no_update, no_update
         current = frame.page_of(state, pathname)
         drawn_ids = frame.on_page(state, current)
-        signature = [current, drawn_ids, [p["id"] for p in pages(state)], frame.spans(state, drawn_ids, backends)]
+        signature = [current, drawn_ids, [p["id"] for p in pages(state)], frame.arrangement(state, drawn_ids, backends)]
         if signature == drawn:
             return no_update, no_update, no_update, no_update
         navbar = frame.controls_panel(state, current, backends) if current else []
@@ -454,6 +456,21 @@ def register(
         if last is None:
             return no_update, no_update
         return changed, settings.body(changed, last, backends)
+
+    @app.callback(
+        Output("ck-state", "data", allow_duplicate=True),
+        Input(pattern("layout"), "value"),
+        State("ck-state", "data"),
+        prevent_initial_call=True,
+    )
+    def choose_layout(_: list, state: dict | None) -> object:
+        if state is None:
+            return no_update
+        changed = state
+        for id_, name in _triggered("layout"):
+            if isinstance(name, str):
+                changed = set_layout(changed, id_["node"], name, backends)
+        return no_update if changed is state else changed
 
     @app.callback(
         Output("ck-download", "data"),

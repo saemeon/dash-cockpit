@@ -20,9 +20,9 @@ keeps the state in one store and writes it into a link that reproduces the view.
 |---|---|
 | backend | views and groups; a `Backend` or a plain mapping with the same keys (it imports nothing of dash-cockpit) |
 | control | one settable value as data (`Control`: select, multiselect, radio, checklist, switch, slider, range, number, action); its `section` names the collapsible section it is drawn in; a slider's or range's `updatemode`: `"mouseup"` (default, sent on release) or `"drag"` (sent while it moves, the tiles follow the hand); `hidden=True`: never drawn (not in the navbar or drawer, not offered as "Own"), but held, coerced, written by events and kept in links and presets |
-| view | `run(values, context) -> list[Element]`, with the tile's own controls (`context`: `node`, `span` in force, `width_px` below); optional `on_event`, `export`, `ownable` (the group keys a tile may own; default all), `span` (the tile's width: `1`, `2` or `"full"`, the whole row; default 1) |
+| view | `run(values, context) -> list[Element]`, with the tile's own controls (`context`: `node`, `span` in force, `width_px` below); optional `on_event`, `export`, `ownable` (the group keys a tile may own; default all), `span` (the tile's width: `1`, `2` or `"full"`, the whole row; default 1), `area` (its area in a layout template; default the view's key) |
 | group | shared controls; a tile inherits from the groups it sits in, nearest first; optional `prepare(values, context) -> result`: a shared step (below) |
-| node | one entry of the state: a tile (a view) or a group, with its own values and an optional `parent`; a tile's `span` overrides its view's (kept in links) |
+| node | one entry of the state: a tile (a view) or a group, with its own values and an optional `parent`; a tile's `span` and `area` override its view's, a group's `layout` names its template (all kept in links) |
 | element | `{"kind": "figure" \| "table" \| "text" \| "note", "data": ...}` |
 | link | `?s=<token>`: the state, pinned (every value and the backend version) or sparse ("follow the defaults"); the token compressed (`z.` prefix) when that is shorter; a link over 16,000 characters is refused with a note, never shortened |
 
@@ -49,6 +49,28 @@ the tiles' parallel requests: the first computes, the others wait. One that rais
 each tile a note and is logged once. Headless, `run_node(..., memo=Memo())` shares the
 steps across calls (without a memo each call prepares); a report and the app keep one
 memo each. A tile without a group with a `prepare` gets no `shared` key.
+
+## Layout templates
+
+A group may declare layout templates: `layouts={name: rows}`, each row a list of area
+names or one string of them (CSS `grid-template-areas`; `.` an empty cell, each area a
+rectangle, at most 12 by 12):
+
+```python
+"groups": {"weights": {"label": "Weights", "layouts": {
+    "dashboard": ["rows rows", "level shares"],
+    "stacked": ["level", "shares", "rows"],
+}}}
+```
+
+A tile is placed in the area its node's `area` names, else its view's `area`, else the
+area named like its view's key; the first tile of an area takes it, the others (and the
+tiles of no area of the template) follow in the grid of spans. A group node uses its
+`layout` if its group declares that name, else the first template; a group with
+several offers a choice in its settings (the page redraws; kept in links). Without
+templates, the grid of spans as before. Below 62em (`shell.frame.TEMPLATE_BREAKPOINT`)
+a template stands in one column, in the order its areas first appear. Nested groups
+(bands) take templates too.
 
 ## Quick start
 

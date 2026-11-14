@@ -12,8 +12,9 @@ TYPE = "ck"
 #: item (key: ``settings``, ``download``); an "Own" switch ``own`` (key: the inherited
 #: control's key); a collapsible ``section`` of controls and the ``sections`` holding
 #: them (key: the section's name, prefixed ``from:`` for inherited controls). A part of
-#: an element that emits events has the role ``el`` and four more keys (``part``).
-ROLES = ("tile", "resolved", "body", "control", "box", "action", "el", "item", "menu", "own", "section", "sections")
+#: an element that emits events has the role ``el`` and four more keys (``part``). A
+#: group's choice of layout template: ``layout``.
+ROLES = ("tile", "resolved", "body", "control", "box", "action", "el", "item", "menu", "own", "section", "sections", "layout")
 
 
 def cid(node: str, role: str, key: str = "") -> dict:

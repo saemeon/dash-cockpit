@@ -29,6 +29,11 @@ SPANS = (1, 2, "full")
 #: The events of a figure a view may ask for: a click on a point, a selection, a zoom
 #: or pan (``relayout``).
 FIGURE_EVENTS = ("click", "select", "relayout")
+#: The name of an area of a layout template (a CSS grid area); ``.`` in a template is
+#: an empty cell.
+AREA = re.compile(r"^[A-Za-z_][A-Za-z0-9_-]{0,31}$")
+#: The most rows and columns of a layout template.
+MAX_TEMPLATE = 12
 
 
 class Event(TypedDict):
@@ -78,6 +83,9 @@ class View:
     events
         The events of its figures that reach ``on_event``, some of ``FIGURE_EVENTS``.
         Actions and the parts of a project's elements always do.
+    area
+        The area of its group's layout template it is placed in (``AREA``); a node's
+        ``area`` overrides it. None: the view's key.
     """
 
     label: str
@@ -88,6 +96,7 @@ class View:
     ownable: Sequence[str] | None = None
     span: int | str = 1
     events: Sequence[str] = ("click", "select")
+    area: str | None = None
 
 
 @dataclass(frozen=True)
@@ -109,12 +118,18 @@ class Group:
         A tile gets the result of the nearest group of its chain with a ``prepare``;
         a nested group's ``prepare`` sees its own values, not another group's result.
         One that raises gives the tiles a note (logged once). None: no shared step.
+    layouts
+        Layout templates of its tiles by name: rows of area names, as CSS
+        ``grid-template-areas`` (``.`` an empty cell; each area a rectangle), a row a
+        list of names or one string of names separated by spaces. A group node uses its
+        ``layout`` if named here, else the first; empty: the grid of spans.
     """
 
     label: str
     controls: Sequence[Control] = ()
     on_event: Callable[[Values, Event, Context], Values] | None = None
     prepare: Callable[[Values, Context], object] | None = None
+    layouts: Mapping[str, Sequence[Sequence[str]]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -197,7 +212,45 @@ def _view(key: str, obj: object) -> View:
         ownable=_ownable(key, _get(obj, "ownable")),
         span=_span(key, _get(obj, "span", 1)),
         events=_events(key, _get(obj, "events", ("click", "select"))),
+        area=_area(key, _get(obj, "area")),
     )
+
+
+def _area(key: str, raw: object) -> str | None:
+    if raw is not None and (not isinstance(raw, str) or not AREA.match(raw)):
+        raise ValueError(f"view {key!r}: 'area' does not match {AREA.pattern}")
+    return raw
+
+
+def layouts_of(key: str, raw: object) -> dict[str, tuple[tuple[str, ...], ...]]:
+    """Return a group's layout templates, each as a tuple of rows of area names.
+
+    Raises ``ValueError`` on a template that is not a rectangle of names, or one whose
+    area is not a rectangle.
+    """
+    if raw is None:
+        return {}
+    if not isinstance(raw, Mapping):
+        raise ValueError(f"group {key!r}: 'layouts' is a mapping of name -> rows")
+    found = {}
+    for name, rows in raw.items():
+        where = f"group {key!r}, layout {name!r}"
+        if not isinstance(name, str) or not AREA.match(name):
+            raise ValueError(f"{where}: a name matching {AREA.pattern}")
+        if isinstance(rows, str) or not isinstance(rows, Sequence) or not rows:
+            raise ValueError(f"{where}: rows of area names")
+        grid = tuple(tuple(row.split()) if isinstance(row, str) else tuple(row) for row in rows)
+        if len(grid) > MAX_TEMPLATE or not grid[0] or len(grid[0]) > MAX_TEMPLATE or any(len(row) != len(grid[0]) for row in grid):
+            raise ValueError(f"{where}: rows of the same length, at most {MAX_TEMPLATE} by {MAX_TEMPLATE}")
+        if not all(isinstance(c, str) and (c == "." or AREA.match(c)) for row in grid for c in row):
+            raise ValueError(f"{where}: cells are area names matching {AREA.pattern} or '.'")
+        for area in {c for row in grid for c in row} - {"."}:
+            cells = {(r, c) for r, row in enumerate(grid) for c, cell in enumerate(row) if cell == area}
+            rows_, cols = {r for r, _ in cells}, {c for _, c in cells}
+            if len(cells) != (max(rows_) - min(rows_) + 1) * (max(cols) - min(cols) + 1):
+                raise ValueError(f"{where}: area {area!r} is not a rectangle")
+        found[name] = grid
+    return found
 
 
 def _events(key: str, raw: object) -> tuple[str, ...]:
@@ -234,6 +287,7 @@ def _group(key: str, obj: object) -> Group:
         controls=tuple(controls_of(_get(obj, "controls", ()) or ())),
         on_event=_get(obj, "on_event"),
         prepare=prepare,
+        layouts=layouts_of(key, _get(obj, "layouts")),
     )
 
 

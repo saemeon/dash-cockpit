@@ -12,6 +12,7 @@ from collections.abc import Mapping
 from typing import TypedDict
 
 from dash_cockpit.core.backend import (
+    AREA,
     ID,
     Backend,
     Event,
@@ -43,7 +44,9 @@ class Node(_NodeRequired, total=False):
     - ``parent``: a group node's id, or absent: shares nothing;
     - ``values``: only the keys set at this node;
     - ``title``; ``v``: the backend version the values were written under;
-    - ``span``: a tile's width, over its view's (``SPANS``).
+    - ``span``: a tile's width, over its view's (``SPANS``);
+    - ``layout``: a group node's layout template, by name (its group's ``layouts``);
+    - ``area``: a tile's area in its group's template, over its view's.
     """
 
     view: str
@@ -52,6 +55,8 @@ class Node(_NodeRequired, total=False):
     title: str
     v: int
     span: int | str
+    layout: str
+    area: str
 
 
 class _StateRequired(TypedDict):
@@ -151,6 +156,37 @@ def span(node: Mapping, backends: Mapping[str, Backend]) -> int | str:
     backend = backends.get(node.get("backend"))
     view = backend.views.get(node.get("view")) if backend and not is_group(node) else None
     return view.span if view is not None else 1
+
+
+def area(node: Mapping, backends: Mapping[str, Backend]) -> str:
+    """Return a tile's area in its group's layout template: the node's ``area``, else its view's, else the view's key."""
+    if isinstance(node.get("area"), str) and AREA.match(node["area"]):
+        return node["area"]
+    backend = backends.get(node.get("backend"))
+    view = backend.views.get(node.get("view")) if backend and not is_group(node) else None
+    return (view.area if view is not None else None) or str(node.get("view") or "")
+
+
+def template(node: Mapping, backends: Mapping[str, Backend]) -> tuple[str, tuple[tuple[str, ...], ...]] | None:
+    """Return a group node's layout template as ``(name, rows)``: the node's ``layout`` if its group declares it, else the group's first; None without one."""
+    backend = backends.get(node.get("backend"))
+    group = backend.groups.get(node.get("group")) if backend and is_group(node) else None
+    if group is None or not group.layouts:
+        return None
+    name = node.get("layout") if node.get("layout") in group.layouts else next(iter(group.layouts))
+    return name, group.layouts[name]
+
+
+def set_layout(state: State, node_id: str, name: str, backends: Mapping[str, Backend]) -> State:
+    """Return the state with a group node's layout template chosen (unchanged if its group declares no template of that name)."""
+    node = index(state).get(node_id)
+    backend = backends.get(node.get("backend")) if node else None
+    group = backend.groups.get(node.get("group")) if backend and is_group(node) else None
+    if group is None or name not in group.layouts or node.get("layout") == name:
+        return state
+    new = copy.deepcopy(state)
+    index(new)[node_id]["layout"] = name
+    return new
 
 
 def ownable(node: Mapping, backends: Mapping[str, Backend]) -> frozenset[str] | None:

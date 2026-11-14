@@ -12,6 +12,7 @@ from dash_cockpit.core.backend import Backend
 from dash_cockpit.core.controls import Control, sections, visible
 from dash_cockpit.core.state import (
     State,
+    area,
     children,
     index,
     is_group,
@@ -23,6 +24,7 @@ from dash_cockpit.core.state import (
     resolve,
     shared_key,
     span,
+    template,
 )
 from dash_cockpit.kit.components import control_box
 from dash_cockpit.kit.ids import cid
@@ -30,12 +32,23 @@ from dash_cockpit.kit.ids import cid
 TILE_STYLE = {"minHeight": "280px", "display": "flex", "flexDirection": "column"}
 #: The grid's columns by window width (Mantine breakpoints: md 62em, xl 88em).
 COLUMNS = {"base": 1, "md": 2, "xl": 3}
+#: The window width from which a layout template is drawn; narrower, its tiles stand in
+#: one column, in the order of their areas.
+TEMPLATE_BREAKPOINT = "62em"
 #: The CSS of tile widths: a tile of span 2 takes two columns where the grid has two or
-#: more (one column: the whole row), a tile of span "full" the whole row.
+#: more (one column: the whole row), a tile of span "full" the whole row. A layout
+#: template: its areas (``--ck-areas``) and columns (``--ck-columns``) from the
+#: breakpoint on, each tile in its area (``--ck-area``); below, one column.
 STYLE = """<style>
 .ck-span-full { grid-column: 1 / -1; }
 @media (min-width: 62em) { .ck-span-2 { grid-column: span 2; } }
-</style>"""
+.ck-template { display: grid; gap: var(--mantine-spacing-md); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: BREAKPOINT) {
+  .ck-template { grid-template-areas: var(--ck-areas); grid-template-columns: var(--ck-columns); }
+  .ck-template > .ck-area { grid-area: var(--ck-area); }
+}
+.ck-template + .ck-grid { margin-top: var(--mantine-spacing-md); }
+</style>""".replace("BREAKPOINT", TEMPLATE_BREAKPOINT)
 #: The step of a tile's measured width in pixels: a tile is re-run when its width
 #: crosses a step, not on every pixel.
 WIDTH_STEP = 50
@@ -147,17 +160,25 @@ def menu(node_id: str, *, download: bool = True) -> dmc.Menu:
     return dmc.Menu([dmc.MenuTarget(target), dmc.MenuDropdown(items)], position="bottom-end", shadow="md")
 
 
-def tile(state: State, node: Mapping, backends: Mapping[str, Backend]) -> dmc.Paper:
-    """Return a tile's frame: title and menu, its ``resolved`` store (filled by the router) and its body (filled by the tile callback)."""
+def tile(state: State, node: Mapping, backends: Mapping[str, Backend], *, placed: str | None = None) -> dmc.Paper:
+    """Return a tile's frame: title and menu, its ``resolved`` store (filled by the router) and its body (filled by the tile callback).
+
+    Parameters
+    ----------
+    placed
+        The area of a layout template it is placed in; None: a cell of the grid of
+        spans.
+    """
     head = dmc.Group([dmc.Text(title(node, backends), fw=600, size="sm"), menu(node["id"])], justify="space-between", wrap="nowrap")
     # empty: the router fills it, which runs the tile (a store drawn full would not trigger it)
     store = dcc.Store(id=cid(node["id"], "resolved"))
     body = dcc.Loading(html.Div(id=cid(node["id"], "body"), style={"height": "100%"}), type="dot", delay_show=300)
-    width = span_class(span(node, backends))
+    width = span_class(span(node, backends)) if placed is None else "ck-area"
+    style = TILE_STYLE if placed is None else {**TILE_STYLE, "--ck-area": placed}
     # its id and class: the browser measures its width (``WIDTH_SCRIPT``)
     paper = dmc.Paper(
         [head, store, html.Div(body, style={"flex": 1})],
-        id=cid(node["id"], "tile"), withBorder=True, radius="md", p="sm", className=f"ck-tile {width}", style=TILE_STYLE,
+        id=cid(node["id"], "tile"), withBorder=True, radius="md", p="sm", className=f"ck-tile {width}", style=style,
     )  # fmt: skip
     return paper
 
@@ -172,11 +193,48 @@ def spans(state: State, node_ids: list[str], backends: Mapping[str, Backend]) ->
     return [span(nodes[i], backends) for i in node_ids if i in nodes and not is_group(nodes[i])]
 
 
+def arrangement(state: State, node_ids: list[str], backends: Mapping[str, Backend]) -> list:
+    """Return how a page's nodes are placed, in order: each tile's span and area, each group's layout template: a change redraws the page."""
+    nodes = index(state)
+    found = []
+    for node_id in node_ids:
+        node = nodes.get(node_id)
+        if node is None:
+            continue
+        if is_group(node):
+            chosen = template(node, backends)
+            found.append([node_id, chosen[0] if chosen else None])
+        else:
+            found.append([node_id, span(node, backends), area(node, backends)])
+    return found
+
+
+def _templated(rows: tuple[tuple[str, ...], ...], tiles: list[Mapping], state: State, backends: Mapping[str, Backend]) -> tuple[list, list[Mapping]]:
+    """Return a layout template with the tiles placed in their areas (in the order of the areas: the order of one column), and the tiles left over."""
+    order = list(dict.fromkeys(c for row in rows for c in row if c != "."))
+    placed: dict[str, Mapping] = {}
+    rest = []
+    for node in tiles:
+        name = area(node, backends)
+        if name in order and name not in placed:
+            placed[name] = node
+        else:
+            rest.append(node)
+    if not placed:
+        return [], rest
+    areas = " ".join('"' + " ".join(row) + '"' for row in rows)
+    style = {"--ck-areas": areas, "--ck-columns": f"repeat({len(rows[0])}, minmax(0, 1fr))"}
+    drawn = [tile(state, placed[name], backends, placed=name) for name in order if name in placed]
+    return [html.Div(drawn, className="ck-template", style=style)], rest
+
+
 def group_body(state: State, group_id: str | None, backends: Mapping[str, Backend], *, extra: list | None = None) -> list:
-    """Return a group's tiles in a grid, then its nested groups as bands."""
-    tiles = [tile(state, n, backends) for n in [*children(state, group_id), *(extra or [])] if not is_group(n)]
+    """Return a group's tiles, in its layout template (the tiles of no area of it after, in a grid) or in a grid, then its nested groups as bands."""
+    tiles = [n for n in [*children(state, group_id), *(extra or [])] if not is_group(n)]
     bands = [band(state, n, backends) for n in children(state, group_id) if is_group(n)]
-    return [*_grid(tiles), *bands]
+    chosen = template(index(state).get(group_id or "", {}), backends)
+    placed, tiles = _templated(chosen[1], tiles, state, backends) if chosen else ([], tiles)
+    return [*placed, *_grid([tile(state, n, backends) for n in tiles]), *bands]
 
 
 def band(state: State, node: Mapping, backends: Mapping[str, Backend]) -> dmc.Paper:

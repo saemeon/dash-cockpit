@@ -1,6 +1,7 @@
 """The core: controls, backends, elements, the state and the saved formats; the standard library only."""
 
 from dash_cockpit.core.backend import (
+    AREA,
     FIGURE_EVENTS,
     ID,
     SPANS,
@@ -46,6 +47,7 @@ from dash_cockpit.core.shared import Memo
 from dash_cockpit.core.state import (
     Node,
     State,
+    area,
     chain,
     children,
     declared,
@@ -65,14 +67,17 @@ from dash_cockpit.core.state import (
     prepared_group,
     resolve,
     run_node,
+    set_layout,
     set_values,
     shared_key,
     span,
     start_state,
+    template,
     write,
 )
 
 __all__ = [
+    "AREA",
     "FIGURE_EVENTS",
     "ID",
     "KINDS",
@@ -91,6 +96,7 @@ __all__ = [
     "Value",
     "Values",
     "View",
+    "area",
     "as_backend",
     "as_lazy",
     "chain",
@@ -130,12 +136,14 @@ __all__ = [
     "resolve",
     "run_node",
     "sections",
+    "set_layout",
     "set_values",
     "shared_key",
     "span",
     "sparse",
     "start_state",
     "table",
+    "template",
     "visible",
     "write",
     "write_preset",
