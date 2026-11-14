@@ -37,10 +37,12 @@ def _stem(state: State, node_id: str) -> str:
     return f"{slug(node.get('title') or node.get('view') or 'tile')}-{node_id}"
 
 
-def files(state: State, node_id: str, backends: Mapping[str, Backend], renderers: Renderers, *, memo: Memo | None = None) -> dict[str, bytes]:
-    """Return the files of a tile's download by name: each element's table as CSV, and its house-style file where a renderer of its ``export_kind`` is given."""
+def files(
+    state: State, node_id: str, backends: Mapping[str, Backend], renderers: Renderers, *, memo: Memo | None = None, deployment: Mapping[str, object] | None = None
+) -> dict[str, bytes]:
+    """Return the files of a tile's download by name: each element's table as CSV, and its house-style file where a renderer of its ``export_kind`` is given (``deployment``: as ``run_node``'s)."""
     # a container's elements, each a file of its own
-    elements = flatten(run_node(state, node_id, backends, export=True, memo=memo))
+    elements = flatten(run_node(state, node_id, backends, export=True, memo=memo, deployment=deployment))
     stem = _stem(state, node_id)
     found: dict[str, bytes] = {}
     for i, element in enumerate(elements):
@@ -60,9 +62,11 @@ def files(state: State, node_id: str, backends: Mapping[str, Backend], renderers
     return found
 
 
-def download(state: State, node_id: str, backends: Mapping[str, Backend], renderers: Renderers, *, memo: Memo | None = None) -> dict | None:
+def download(
+    state: State, node_id: str, backends: Mapping[str, Backend], renderers: Renderers, *, memo: Memo | None = None, deployment: Mapping[str, object] | None = None
+) -> dict | None:
     """Return the ``dcc.Download`` data of a tile: one file, or a zip of several; None when there is nothing to download."""
-    found = files(state, node_id, backends, renderers, memo=memo)
+    found = files(state, node_id, backends, renderers, memo=memo, deployment=deployment)
     if not found:
         return None
     if len(found) == 1:

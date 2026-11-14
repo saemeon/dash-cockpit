@@ -59,6 +59,7 @@ from dash_cockpit.kit.components import box_style, from_component, to_component
 from dash_cockpit.kit.ids import part_pattern, pattern, redrawn
 from dash_cockpit.kit.renderers import RENDERERS, render_elements
 from dash_cockpit.shell import export, frame, reports, settings
+from dash_cockpit.shell.deployment import deployment
 
 #: The sidebar's width in pixels and the window width below which it overlays the page
 #: (Mantine's breakpoint; ``shell.app.navbar``).
@@ -355,7 +356,7 @@ def register(
     def body(found: dict | None, state: dict, node_id: str) -> list:
         width = found.get("width_px") if isinstance(found, dict) else None
         scheme = found.get("theme") if isinstance(found, dict) else None
-        found_elements = run_node(state, node_id, backends, width_px=width, memo=memo, theme=scheme)
+        found_elements = run_node(state, node_id, backends, width_px=width, memo=memo, theme=scheme, deployment=deployment())
         return render_elements(found_elements, node_id, renderers=elements, theme=scheme)
 
     @app.callback(
@@ -628,7 +629,7 @@ def register(
         clicked = [i for i, n in _triggered("menu") if n]
         if not clicked or state is None:
             return no_update, no_update
-        found = export.download(state, clicked[0]["node"], backends, renderers, memo=memo)
+        found = export.download(state, clicked[0]["node"], backends, renderers, memo=memo, deployment=deployment())
         if found is None:
             return no_update, "Nothing to download for this tile."
         return found, ""

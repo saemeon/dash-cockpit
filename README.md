@@ -35,6 +35,19 @@ and in downloads, reports and headless runs. A tile re-runs when its width cross
 again once a page is drawn, so the first values arrive without a resize. The widths are UI state
 (the store `ck-width`): not in links, presets or recipes.
 
+## The request's context
+
+In the app, a view's context also carries what is known of the request (headless runs
+and reports get none of these keys; a key not known is absent, so read with `.get`):
+
+- `user`: `flask.g.cockpit_user`, set by the deployment's auth middleware (a
+  `before_request` hook on `app.server`);
+- `locale`: the best language of the `Accept-Language` header (`"de-CH"`);
+- `request_id`: the `X-Request-ID` header, else `flask.g.cockpit_request_id`.
+
+Downloads get them too; the groups' shared steps do not (they are kept by values, for
+every viewer). Headless: `run_node(..., deployment={"locale": "fr"})`.
+
 ## Tile menu
 
 Every tile's `⋯` menu offers its view's own items, then Settings, Refresh, Download

@@ -47,6 +47,7 @@ from dash_cockpit.core.saved import (
 )
 from dash_cockpit.core.shared import Memo
 from dash_cockpit.core.state import (
+    DEPLOYMENT,
     Node,
     State,
     area,
@@ -81,6 +82,7 @@ from dash_cockpit.core.theme import PALETTES, SCHEMES, theme
 
 __all__ = [
     "AREA",
+    "DEPLOYMENT",
     "FIGURE_EVENTS",
     "HEIGHTS",
     "ID",

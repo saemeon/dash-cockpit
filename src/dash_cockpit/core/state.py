@@ -30,6 +30,9 @@ logger = logging.getLogger("dash_cockpit")
 
 #: The longest chain of parents followed; deeper ones are cut.
 MAX_DEPTH = 8
+#: The keys of the deployment a view's context may carry: the signed-in user, the
+#: viewer's language, the request's id.
+DEPLOYMENT = ("user", "locale", "request_id")
 
 
 class _NodeRequired(TypedDict):
@@ -314,6 +317,7 @@ def run_node(
     width_px: int | None = None,
     memo: Memo | None = None,
     theme: str | None = None,
+    deployment: Mapping[str, object] | None = None,
 ) -> list[Element]:
     """Return a node's elements: resolve, then its view's ``export`` (if ``export`` and the view has one) or ``run``.
 
@@ -335,6 +339,10 @@ def run_node(
         Where shared steps are kept (``prepare``); None: each run computes its own.
     theme
         The colour scheme, ``"light"`` or ``"dark"``; None: light.
+    deployment
+        What the app knows of the request: ``user``, ``locale``, ``request_id``
+        (``DEPLOYMENT``; other keys and None values left out), added to the context.
+        None: none (headless, reports).
     """
     node = index(state).get(node_id)
     if node is None:
@@ -349,6 +357,7 @@ def run_node(
         return [note(f"Not available: view {node.get('view')!r} of {backend.title}.")]
     values, notes = resolve(state, node_id, backends)
     context: dict[str, object] = {"node": node_id, "span": span(node, backends), "width_px": width_px, "theme": theme_of(theme)}
+    context.update({k: v for k, v in (deployment or {}).items() if k in DEPLOYMENT and v is not None})
     group = prepared_group(state, node_id, backends)
     if group is not None:
         ok, context["shared"] = prepare(state, group["id"], backends, memo=memo)
