@@ -152,6 +152,17 @@ class Browser:
         )  # fmt: skip
         return {(json.loads(k)["node"], json.loads(k)["key"]): v["value"] for k, v in response.items()}
 
+    def settings(self, state: dict, node: str, menus: list[str] | None = None, place: str | None = None) -> dict:
+        """Return the response of the settings callback after a click on a node's Settings (``menus``: the nodes whose Settings are drawn; ``place``: ``ck-place``)."""
+        from dash_cockpit.shell.callbacks import PANEL
+
+        # open_settings: the one callback writing the drawer and ck-open
+        key = next(k for k in self.app.callback_map if k.startswith("..ck-drawer.opened") and "ck-open.data" in k)
+        ids = [cid(n, "menu", "settings") for n in (menus or [node])]
+        inputs = [[item(m, "n_clicks", 1 if m["node"] == node else 0) for m in ids]]
+        outputs = [*(item(i, p, out=True) for i, p in PANEL), item("ck-open", "data", out=True)]
+        return dispatch(self.app, key, inputs, [item("ck-state", "data", state), item("ck-place", "data", place)], outputs, [pid(cid(node, "menu", "settings")) + ".n_clicks"])
+
     def by_input(self, role: str, key: str = "") -> str:
         found = [k for k, v in self.app.callback_map.items() if any((f'"role":"{role}"' in i["id"] or i["id"] == f"ck-{role}") and (not key or f'"key":"{key}"' in i["id"]) for i in v["inputs"])]
         assert len(found) == 1, (role, key, found)

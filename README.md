@@ -89,6 +89,13 @@ large windows (open at first) and small ones (where it overlays the page; closed
 first), each remembered in the browser (`localStorage`), never in links. The tiles
 widen with the room, and their measured widths (`context["width_px"]`) follow.
 
+## Settings panel
+
+A tile's (or a nested group's) settings open in a drawer over the page, or docked
+beside it (the AppShell's aside, 360 px; the page narrows and the tiles' widths
+follow), as the header's "Drawer | Docked" says. The choice is kept in the browser
+(`localStorage`), never in links; switching it while settings are open moves them.
+
 ## Light and dark
 
 The header's switch (☀ light, ☾ dark, Auto: the system's) sets Mantine's colour

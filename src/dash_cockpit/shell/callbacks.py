@@ -22,7 +22,9 @@
    elsewhere than in a control (``ck-rev``), the drawn controls take the stored values;
    shown: each control's box shown while its ``when`` holds, each section while one of
    its controls is;
-7. settings: the drawer with a node's controls; own: an "Own" switch copies or drops a key;
+7. settings: a node's controls in the drawer or docked beside the page (the AppShell's
+   aside), as the viewer chose (``ck-place``, local; the header's control, clientside;
+   a switch moves open settings); own: an "Own" switch copies or drops a key;
    layout: a group's choice of layout template into its node (the page redraws);
 8. download: a tile's export, server-side; about: a tile's view and backend in the
    app's one dialog;
@@ -65,6 +67,24 @@ from dash_cockpit.shell.deployment import deployment
 #: (Mantine's breakpoint; ``shell.app.navbar``).
 NAVBAR_WIDTH = 280
 NAVBAR_BREAKPOINT = "sm"
+#: The docked settings' width in pixels (the AppShell's aside).
+ASIDE_WIDTH = 360
+
+
+def aside(opened: bool) -> dict:
+    """Return the AppShell's ``aside``: the docked settings, open or collapsed."""
+    return {"width": ASIDE_WIDTH, "breakpoint": NAVBAR_BREAKPOINT, "collapsed": {"mobile": not opened, "desktop": not opened}}
+
+
+def panel(place: str | None, title: object, body: object) -> tuple:
+    """Return a node's settings shown where the viewer chose (``ck-place``): the drawer's ``opened``, ``title`` and body, the aside's title and body and the AppShell's ``aside``; the other place emptied, so no control is drawn twice."""
+    if place == "docked":
+        return False, no_update, [], title, body, aside(True)
+    return True, title, body, no_update, [], aside(False)
+
+
+#: The outputs of ``panel``.
+PANEL = (("ck-drawer", "opened"), ("ck-drawer", "title"), ("ck-drawer-body", "children"), ("ck-aside-title", "children"), ("ck-aside-body", "children"), ("ck-appshell", "aside"))
 
 logger = logging.getLogger("dash_cockpit")
 
@@ -119,6 +139,20 @@ function (drawn) {
             done(Object.keys(found).length ? found : nu);
         }, DELAY);
     });
+}
+"""
+
+
+#: In the browser: where a tile's settings open. The header's choice (drawer, docked)
+#: is stored in ``ck-place`` (local); the stored choice draws the control on load.
+PLACE = """
+function (picked, stored) {
+    const trigger = (window.dash_clientside.callback_context.triggered[0] || {}).prop_id || "";
+    const fromControl = trigger.startsWith("ck-place-choice");
+    let choice = fromControl ? picked : stored;
+    if (choice !== "docked") { choice = "drawer"; }
+    const nu = window.dash_clientside.no_update;
+    return [fromControl ? choice : nu, fromControl ? nu : choice];
 }
 """
 
@@ -559,35 +593,71 @@ def register(
             found.append(no_update if style == before else style)
         return found
 
+    # where the settings open: the browser's choice, kept in ck-place (local)
+    app.clientside_callback(
+        PLACE,
+        Output("ck-place", "data"),
+        Output("ck-place-choice", "value"),
+        Input("ck-place-choice", "value"),
+        Input("ck-place", "data"),
+    )
+
     @app.callback(
-        Output("ck-drawer", "opened"),
-        Output("ck-drawer", "title"),
-        Output("ck-drawer-body", "children"),
+        *(Output(i, p, allow_duplicate=True) for i, p in PANEL),
         Output("ck-open", "data"),
         Input(pattern("menu", key="settings"), "n_clicks"),
         State("ck-state", "data"),
+        State("ck-place", "data"),
         prevent_initial_call=True,
     )
-    def open_settings(_: list, state: dict | None) -> tuple:
+    def open_settings(_: list, state: dict | None, place: str | None) -> tuple:
         clicked = [i for i, n in _triggered("menu") if n]
-        if not clicked or state is None:
-            return no_update, no_update, no_update, no_update
-        node_id = clicked[0]["node"]
-        node = index(state).get(node_id)
+        node = index(state).get(clicked[0]["node"]) if clicked and state is not None else None
         if node is None:
-            return no_update, no_update, no_update, no_update
-        return True, frame.title(node, backends), settings.body(state, node_id, backends), node_id
+            return (no_update,) * (len(PANEL) + 1)
+        return *panel(place, frame.title(node, backends), settings.body(state, node["id"], backends)), node["id"]
+
+    # the place switched while the settings are open: they move
+    @app.callback(
+        *(Output(i, p, allow_duplicate=True) for i, p in PANEL),
+        Input("ck-place", "data"),
+        State("ck-open", "data"),
+        State("ck-state", "data"),
+        State("ck-drawer", "opened"),
+        State("ck-appshell", "aside"),
+        prevent_initial_call=True,
+    )
+    def move_settings(place: str | None, open_id: str | None, state: dict | None, drawer: bool | None, docked: dict | None) -> tuple:
+        node = index(state).get(open_id) if state is not None and open_id else None
+        showing = bool(drawer) or not ((docked or {}).get("collapsed") or {}).get("desktop", True)
+        if node is None or not showing:
+            return (no_update,) * len(PANEL)
+        return panel(place, frame.title(node, backends), settings.body(state, node["id"], backends))
+
+    @app.callback(
+        Output("ck-appshell", "aside", allow_duplicate=True),
+        Output("ck-aside-body", "children", allow_duplicate=True),
+        Output("ck-open", "data", allow_duplicate=True),
+        Input("ck-aside-close", "n_clicks"),
+        prevent_initial_call=True,
+    )
+    def close_settings(n: int | None) -> tuple:
+        if not n:
+            return no_update, no_update, no_update
+        return aside(False), [], None
 
     @app.callback(
         Output("ck-state", "data", allow_duplicate=True),
         Output("ck-drawer-body", "children", allow_duplicate=True),
+        Output("ck-aside-body", "children", allow_duplicate=True),
         Input(pattern("own"), "checked"),
         State("ck-state", "data"),
+        State("ck-place", "data"),
         prevent_initial_call=True,
     )
-    def own(_: list, state: dict | None) -> tuple:
+    def own(_: list, state: dict | None, place: str | None) -> tuple:
         if state is None:
-            return no_update, no_update
+            return no_update, no_update, no_update
         changed, last = state, None
         for id_, checked in _triggered("own"):
             node_id, key = id_["node"], id_["key"]
@@ -600,8 +670,9 @@ def register(
             value = resolve(changed, node_id, backends)[0].get(key) if checked else None
             changed, last = set_values(changed, node_id, {key: value}), node_id
         if last is None:
-            return no_update, no_update
-        return changed, settings.body(changed, last, backends)
+            return no_update, no_update, no_update
+        drawn = settings.body(changed, last, backends)
+        return (changed, no_update, drawn) if place == "docked" else (changed, drawn, no_update)
 
     @app.callback(
         Output("ck-state", "data", allow_duplicate=True),

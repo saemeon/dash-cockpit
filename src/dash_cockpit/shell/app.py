@@ -18,6 +18,9 @@ logger = logging.getLogger("dash_cockpit")
 
 #: The React version Mantine (dash-mantine-components 3) needs.
 REACT_VERSION = "19.2.4"
+#: The header's choice of where a tile's settings open: a drawer over the page, or
+#: docked beside it (the AppShell's aside).
+PLACE_CHOICES = [{"value": "drawer", "label": "Drawer"}, {"value": "docked", "label": "Docked"}]
 #: The header's choice of colour scheme: light, dark, or the system's.
 SCHEME_CHOICES = [{"value": "light", "label": "☀"}, {"value": "dark", "label": "☾"}, {"value": "auto", "label": "Auto"}]
 
@@ -86,6 +89,7 @@ def layout(title: str, failures: Mapping[str, str], *, report_formats: Mapping[s
                     dmc.Text(id="ck-notes", c="dimmed", size="sm"),
                     *([reports.button()] if report_formats is not None else []),
                     dmc.Switch(id="ck-sparse", label="Follow the defaults", size="xs", checked=False),
+                    dmc.SegmentedControl(id="ck-place-choice", data=PLACE_CHOICES, value="drawer", size="xs", **{"aria-label": "Settings panel"}),
                     dmc.SegmentedControl(id="ck-scheme-choice", data=SCHEME_CHOICES, value="auto", size="xs", **{"aria-label": "Colour scheme"}),
                     dcc.Clipboard(id="ck-copy", title="Copy link", style={"cursor": "pointer", "fontSize": "18px"}),
                     html.A("link", id="ck-link", href="", style={"fontSize": "12px"}),
@@ -107,9 +111,21 @@ def layout(title: str, failures: Mapping[str, str], *, report_formats: Mapping[s
             # the navbar scrolls: a group's controls may be longer than the window
             dmc.AppShellNavbar(html.Div(id="ck-navbar"), p="md", style={"overflowY": "auto"}),
             dmc.AppShellMain(html.Div(id="ck-main", style=content_style(max_width))),
+            # the settings docked beside the page (``ck-place``: "docked"), collapsed until opened
+            dmc.AppShellAside(
+                [
+                    dmc.Group(
+                        [dmc.Text(id="ck-aside-title", fw=600), dmc.ActionIcon("✕", id="ck-aside-close", n_clicks=0, variant="subtle", color="gray", size="sm", **{"aria-label": "Close settings"})],
+                        justify="space-between", wrap="nowrap", mb="sm",
+                    ),
+                    html.Div(id="ck-aside-body"),
+                ],
+                p="md", style={"overflowY": "auto"},
+            ),  # fmt: skip
         ],
         header={"height": 56},
         navbar=navbar(),
+        aside=callbacks.aside(False),
         padding="md",
         id="ck-appshell",
     )
@@ -132,6 +148,8 @@ def layout(title: str, failures: Mapping[str, str], *, report_formats: Mapping[s
         dcc.Store(id="ck-theme"),
         # the sidebar open or not, on small and large windows, in this browser
         dcc.Store(id="ck-sidebar", storage_type="local"),
+        # where a tile's settings open in this browser: "drawer" (None) or "docked"
+        dcc.Store(id="ck-place", storage_type="local"),
         dcc.Download(id="ck-download"),
     ]
     if report_formats is not None:

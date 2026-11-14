@@ -195,11 +195,7 @@ def test_a_backend_that_cannot_be_read_is_named_and_the_rest_runs(example):
 
 def test_settings_and_own(two):
     app, start, _ = two
-    key = key_of(app, "..ck-drawer.opened")
-    menus = [cid(n, "menu", "settings") for n in ("walk-2", "walk-4", "walk-3")]
-    inputs = [[item(m, "n_clicks", 1 if m["node"] == "walk-4" else 0) for m in menus]]
-    outputs = [item("ck-drawer", "opened", out=True), item("ck-drawer", "title", out=True), item("ck-drawer-body", "children", out=True), item("ck-open", "data", out=True)]
-    response = dispatch(app, key, inputs, [item("ck-state", "data", start)], outputs, [pid(menus[1]) + ".n_clicks"])
+    response = Browser(app).settings(start, "walk-4", ["walk-2", "walk-4", "walk-3"])
     assert response["ck-drawer"]["opened"] is True and response["ck-open"]["data"] == "walk-4"
     body = response["ck-drawer-body"]["children"]
     assert [i["key"] for i in ids_in(body, "control")] == ["log"]
@@ -208,8 +204,8 @@ def test_settings_and_own(two):
     own_key = Browser(app).by_input("own")
     switches = [cid("walk-4", "own", k) for k in ("seed", "months", "trend", "noise")]
     response = dispatch(
-        app, own_key, [[item(s, "checked", s["key"] == "seed") for s in switches]], [item("ck-state", "data", start)],
-        [item("ck-state", "data", out=True), item("ck-drawer-body", "children", out=True)], [pid(switches[0]) + ".checked"],
+        app, own_key, [[item(s, "checked", s["key"] == "seed") for s in switches]], [item("ck-state", "data", start), item("ck-place", "data", None)],
+        [item("ck-state", "data", out=True), item("ck-drawer-body", "children", out=True), item("ck-aside-body", "children", out=True)], [pid(switches[0]) + ".checked"],
     )  # fmt: skip
     state = response["ck-state"]["data"]
     assert next(n for n in state["nodes"] if n["id"] == "walk-4")["values"] == {"seed": 2}
@@ -221,8 +217,8 @@ def test_settings_and_own(two):
     assert set(browser.router(changed, held)) == {"walk-4"}
     # Own off: the key goes
     response = dispatch(
-        app, own_key, [[item(s, "checked", False) for s in switches]], [item("ck-state", "data", changed)],
-        [item("ck-state", "data", out=True), item("ck-drawer-body", "children", out=True)], [pid(switches[0]) + ".checked"],
+        app, own_key, [[item(s, "checked", False) for s in switches]], [item("ck-state", "data", changed), item("ck-place", "data", None)],
+        [item("ck-state", "data", out=True), item("ck-drawer-body", "children", out=True), item("ck-aside-body", "children", out=True)], [pid(switches[0]) + ".checked"],
     )  # fmt: skip
     assert next(n for n in response["ck-state"]["data"]["nodes"] if n["id"] == "walk-4")["values"] == {}
 

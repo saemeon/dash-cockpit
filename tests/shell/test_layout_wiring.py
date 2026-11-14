@@ -65,10 +65,7 @@ def test_the_drawer_chooses_the_template_the_page_redraws_and_a_link_keeps_it():
     browser = Browser(app)
     state = browser.hydrate("")["ck-state"]["data"]
     drawn = browser.page(state)["ck-drawn"]["data"]
-    key = key_of(app, "..ck-drawer.opened...ck-drawer.title")
-    outputs = [item(i, p, out=True) for i, p in (("ck-drawer", "opened"), ("ck-drawer", "title"), ("ck-drawer-body", "children"), ("ck-open", "data"))]
-    gear = cid("t-1", "menu", "settings")
-    body = dispatch(app, key, [[item(gear, "n_clicks", 1)]], [item("ck-state", "data", state)], outputs, [json.dumps(gear, sort_keys=True, separators=(",", ":")) + ".n_clicks"])
+    body = browser.settings(state, "t-1")
     (choice,) = ids_in(body["ck-drawer-body"]["children"], "layout")
     assert choice == cid("t-1", "layout")
     layout_key = browser.by_input("layout")
