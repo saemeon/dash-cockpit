@@ -11,7 +11,7 @@ from dash_cockpit.core.pages import as_pages, check_pages
 from dash_cockpit.core.saved import read_state
 from dash_cockpit.core.state import start_state
 from dash_cockpit.kit.renderers import with_kinds
-from dash_cockpit.shell import callbacks, frame, reports
+from dash_cockpit.shell import callbacks, frame, grid_hook, reports
 from dash_cockpit.shell.backends import Backends
 from dash_cockpit.shell.export import Renderers
 
@@ -168,6 +168,7 @@ def build(
     elements: Mapping[str, Callable] | None = None,
     max_width: int | None = 1600,
     pages: object = None,
+    grid: Sequence[str] = (),
 ) -> Dash:
     """Return a cockpit: a Dash app showing the backends' views, each tile's values from the groups it sits in.
 
@@ -201,10 +202,16 @@ def build(
         ``label``, ``template``, ``place``), in order: each a layout template and the
         tiles of the start state placed in its areas; the path ``/<id>`` and a link's
         ``page`` name one. None: the start state's top-level groups.
+    grid
+        The pages drawn in the optional layout grid (extra ``grid``): app page ids, or
+        with no ``pages`` top-level group node ids. Their tiles are moved and resized
+        after "Edit layout", their places kept in links (the tiles' ``pos``); without
+        the plug-in, drawn as usual under a note.
 
     Raises ``ValueError`` on an element kind that is not a name with a function, a
     ``max_width`` that is neither None nor a number of pixels, or pages that cannot be
-    read or place a node the start state lacks (or a group).
+    read or place a node the start state lacks (or a group), or a ``grid`` that names
+    no app page.
     """
     if max_width is not None and (isinstance(max_width, bool) or not isinstance(max_width, int) or max_width < 320):
         raise ValueError(f"max_width is None or pixels, at least 320, not {max_width!r}")
@@ -219,13 +226,21 @@ def build(
     app_pages = as_pages(pages) if pages is not None else ()
     if problems := check_pages(app_pages, initial):
         raise ValueError(f"pages: {problems}")
+    if isinstance(grid, str) or not all(isinstance(g, str) for g in grid):
+        raise ValueError(f"grid is a list of page ids, not {grid!r}")
+    if app_pages and (unknown := set(grid) - {p.id for p in app_pages}):
+        raise ValueError(f"grid: no page {sorted(unknown)}")
+    plugin = grid_hook.plugin() if grid else None
     # Mantine 9 (dash-mantine-components 3) runs on React 19
     _dash_renderer._set_react_version(REACT_VERSION)
     app = Dash(__name__, title=title, suppress_callback_exceptions=True)
     # the tile widths (``span``): column spans of the grid; the tiles' measured widths
-    app.index_string = app.index_string.replace("</head>", frame.STYLE + frame.WIDTH_SCRIPT + "</head>")
+    head = frame.STYLE + frame.WIDTH_SCRIPT + (plugin.draw.STYLE if plugin else "")
+    app.index_string = app.index_string.replace("</head>", head + "</head>")
     # the "Report" action, when dash-reportbuilder is installed (extra "report")
     report_formats = reports.available()
     app.layout = layout(title, failures, report_formats=report_formats, max_width=max_width)
-    callbacks.register(app, found, initial, renderers=renderers or {}, elements=kinds, report_dialog=report_formats is not None, pages=app_pages)
+    callbacks.register(app, found, initial, renderers=renderers or {}, elements=kinds, report_dialog=report_formats is not None, pages=app_pages, grid=frozenset(grid))
+    if plugin is not None:
+        plugin.draw.register(app)
     return app

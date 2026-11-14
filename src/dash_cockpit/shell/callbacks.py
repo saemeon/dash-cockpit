@@ -287,6 +287,7 @@ def register(
     report_dialog: bool = False,
     memo: Memo | None = None,
     pages: tuple[Page, ...] = (),
+    grid: frozenset[str] = frozenset(),
 ) -> None:
     """Register the shell's callbacks on an app whose layout is ``shell.app.layout`` (with the report dialog if ``report_dialog``).
 
@@ -299,6 +300,9 @@ def register(
         new one.
     pages
         The app's pages (``core.pages``); empty: the state's top-level groups.
+    grid
+        The pages (app page ids, or top-level group node ids) drawn in the optional
+        layout grid (``shell.grid_hook``).
     """
     memo = Memo() if memo is None else memo
     # a tile's elements by node, run inputs and request: a tile on two pages runs once
@@ -346,7 +350,7 @@ def register(
             return no_update, no_update, no_update, no_update
         if pages:
             shown = app_page_of(pages, pathname)
-            main, navbar, drawn_ids = frame.app_page(state, shown, list(pages), backends)
+            main, navbar, drawn_ids = frame.app_page(state, shown, list(pages), backends, grid=shown.id in grid)
             signature = [shown.id, drawn_ids, [p.id for p in pages], frame.arrangement(state, drawn_ids, backends)]
             if signature == drawn:
                 return no_update, no_update, no_update, no_update
@@ -358,7 +362,7 @@ def register(
             return no_update, no_update, no_update, no_update
         # the page group's controls, after its choice of layout template (several declared)
         navbar = [*settings.layout_choice(state, current, backends), *frame.controls_panel(state, current, backends)] if current else []
-        return frame.main(state, current, backends), navbar, frame.nav(state, current, backends), signature
+        return frame.main(state, current, backends, grid=current in grid), navbar, frame.nav(state, current, backends), signature
 
     # the colour scheme: the browser's choice, else the system's, into Mantine and ck-theme
     app.clientside_callback(

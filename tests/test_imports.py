@@ -73,3 +73,38 @@ def test_the_example_depends_on_no_other_project():
         assert {m.split(".")[0] for m in _imports(EXAMPLE / name)} <= allowed, name
     for path in EXAMPLE.glob("*.py"):
         assert {m.split(".")[0] for m in _imports(path)} <= allowed | {"dash_cockpit", "dash", "elements", "mix"}, path.name
+
+
+_BACKEND = "{'id': 'b', 'title': 'B', 'groups': {'g': {'label': 'G'}}, 'views': {'v': {'label': 'V', 'run': lambda v, c: []}}}"
+
+
+def test_the_shell_loads_no_grid_without_grid_pages():
+    assert "dash_snap_grid" not in _loaded_after(f"import dash_cockpit; dash_cockpit.build({_BACKEND}, title='T')")
+
+
+def test_the_shell_and_core_run_without_the_grid_package():
+    code = (
+        "import sys; sys.modules['dash_snap_grid'] = None\n"  # as if not installed: its import fails
+        "import json, dash_cockpit\n"
+        "from dash_cockpit.core.saved import decode_link, encode_link\n"
+        "from dash_cockpit.shell import frame, grid_hook\n"
+        f"app = dash_cockpit.build({_BACKEND}, title='T', grid=['b-1'])\n"
+        "state = {'v': 1, 'nodes': [{'id': 'b-1', 'backend': 'b', 'group': 'g', 'values': {}}, {'id': 'b-2', 'backend': 'b', 'view': 'v', 'parent': 'b-1', 'values': {}, 'pos': [0, 0, 6, 4]}]}\n"
+        "backends = {'b': dash_cockpit.as_backend(" + _BACKEND + ")}\n"
+        "found, _, notes = decode_link(encode_link(state, backends))\n"
+        "assert found['nodes'][1]['pos'] == [0, 0, 6, 4] and notes == []\n"
+        "main = json.dumps(frame.main(state, 'b-1', backends, grid=True), default=lambda o: o.to_plotly_json())\n"
+        "assert grid_hook.MISSING in main and 'ck-tile' in main\n"
+        "print('ok')\n"
+    )
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert out.returncode == 0 and out.stdout.strip().endswith("ok"), out.stderr[-2000:]
+
+
+def test_only_the_grid_and_its_hook_import_the_grid():
+    hook = {SRC / "shell" / "grid_hook.py"}
+    for path in SRC.rglob("*.py"):
+        if "grid" in path.relative_to(SRC).parts[:1] or path in hook or "_legacy" in path.parts:
+            continue
+        found = {m for m in _imports(path) if m.startswith(("dash_cockpit.grid", "dash_snap_grid"))}
+        assert found == set(), path

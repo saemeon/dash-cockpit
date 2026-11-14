@@ -33,6 +33,7 @@ from dash_cockpit.core.state import (
 )
 from dash_cockpit.kit.components import control_box
 from dash_cockpit.kit.ids import cid
+from dash_cockpit.shell import grid_hook
 
 TILE_STYLE = {"minHeight": "280px", "display": "flex", "flexDirection": "column"}
 #: The least height of a ``"tall"`` tile.
@@ -341,11 +342,24 @@ def _templated(rows: tuple[tuple[str, ...], ...], tiles: list[Mapping], state: S
     return [html.Div(drawn, className="ck-template", style=style)], rest
 
 
-def group_body(state: State, group_id: str | None, backends: Mapping[str, Backend], *, extra: list | None = None) -> list:
-    """Return a group's tiles, in its layout template (the tiles of no area of it after, in a grid) or in a grid, then its nested groups as bands."""
+def group_body(state: State, group_id: str | None, backends: Mapping[str, Backend], *, extra: list | None = None, grid: bool = False) -> list:
+    """Return a group's tiles, in its layout template (the tiles of no area of it after, in a grid) or in a grid, then its nested groups as bands.
+
+    Parameters
+    ----------
+    grid
+        Draw the tiles in the optional layout grid (``grid_hook``), placed first as
+        the template says; without the plug-in, as usual under a note.
+    """
     tiles = [n for n in [*children(state, group_id), *(extra or [])] if not is_group(n)]
     bands = [band(state, n, backends) for n in children(state, group_id) if is_group(n)]
     chosen = template(index(state).get(group_id or "", {}), backends)
+    if grid and tiles:
+        areas = {n["id"]: area(n, backends) for n in tiles}
+        drawn = grid_hook.draw(state, [n["id"] for n in tiles], backends, tile=tile, template=chosen[1] if chosen else None, areas=areas)
+        if drawn is not None:
+            return [*drawn, *bands]
+        return [*grid_hook.missing(), *group_body(state, group_id, backends, extra=extra)]
     placed, tiles = _templated(chosen[1], tiles, state, backends) if chosen else ([], tiles)
     return [*placed, *_grid([tile(state, n, backends) for n in tiles]), *bands]
 
@@ -368,22 +382,34 @@ def failures(state: State, node_ids: list[str], backends: Mapping[str, Backend])
     return [dmc.Alert(n, color="red", mb="md") for n in notes]
 
 
-def main(state: State, page: str | None, backends: Mapping[str, Backend]) -> list:
-    """Return a page's main area: the page group's tiles and bands; on the first page also the loose tiles; a note per backend that could not be loaded."""
+def main(state: State, page: str | None, backends: Mapping[str, Backend], *, grid: bool = False) -> list:
+    """Return a page's main area: the page group's tiles and bands; on the first page also the loose tiles; a note per backend that could not be loaded.
+
+    Parameters
+    ----------
+    grid
+        Draw the page group's tiles in the optional layout grid (``group_body``).
+    """
     if page is None:
         drawn = _grid([tile(state, n, backends) for n in loose(state)]) or [dmc.Text("Nothing to show.", c="dimmed")]
         return [*failures(state, [n["id"] for n in loose(state)], backends), *drawn]
     extra = loose(state) if page == page_of(state, None) else []
     # drawing a page loads its lazy backends: the first visit
-    drawn = group_body(state, page, backends, extra=extra)
+    drawn = group_body(state, page, backends, extra=extra, grid=grid)
     return [*failures(state, on_page(state, page), backends), *drawn]
 
 
-def app_page(state: State, page: Page, pages: list[Page], backends: Mapping[str, Backend]) -> tuple[list, list, list[str]]:
+def app_page(state: State, page: Page, pages: list[Page], backends: Mapping[str, Backend], *, grid: bool = False) -> tuple[list, list, list[str]]:
     """Return an app page (``build(pages=...)``): its main area (the tiles in the areas of its template), its navbar (the controls of every group its tiles sit in, each once, in reading order) and the ids of the nodes it draws.
 
     A placed node the state lacks is named in a note; on the first page, so are the
     tiles no page places.
+
+    Parameters
+    ----------
+    grid
+        Draw the tiles in the optional layout grid (``grid_hook``), placed first as
+        the template says; without the plug-in, in the template under a note.
     """
     nodes = index(state)
     tiles = placed(page, state)
@@ -394,7 +420,10 @@ def app_page(state: State, page: Page, pages: list[Page], backends: Mapping[str,
     if page.id == pages[0].id and (rest := unplaced(pages, state)):
         notes.append("Not on any page: " + ", ".join(title(nodes[n], backends) for n in rest) + ".")
     drawn = []
-    if tiles:
+    if tiles and grid:
+        drawn = grid_hook.draw(state, [n for n, _ in tiles], backends, tile=tile, template=page.template, areas=dict(tiles)) or []
+        notes += [] if drawn else [grid_hook.MISSING]
+    if tiles and not drawn:
         rows = page.template
         areas = " ".join('"' + " ".join(row) + '"' for row in rows)
         style = {"--ck-areas": areas, "--ck-columns": f"repeat({len(rows[0])}, minmax(0, 1fr))"}
