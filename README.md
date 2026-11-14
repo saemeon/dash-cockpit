@@ -37,7 +37,13 @@ again once a page is drawn, so the first values arrive without a resize. The wid
 
 ## Tile menu
 
-Every tile's `⋯` menu offers Settings, Refresh, Download and About.
+Every tile's `⋯` menu offers its view's own items, then Settings, Refresh, Download
+and About.
+
+- `View.menu`: items `{"id": ..., "label": ..., "href": ...}` (or `MenuItem`; `id`
+  matches `ID`, `href` optional). An item with `href` opens the link in a new tab; one
+  without reaches the view's `on_event` as `{"type": "menu", "source": <id>, "data":
+  None}`, its changes written as any event's.
 
 - **Refresh** runs that tile again at its values in force (its body only; nothing else
   is redrawn). The groups' shared steps are pure and stay kept (the memo is keyed by

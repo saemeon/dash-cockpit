@@ -75,7 +75,9 @@ def summary(values: dict, context: dict) -> list[dict]:
 
 
 def line_event(values: dict, event: dict, context: dict) -> dict:
-    """A click on a point of the level: the series ends at that month (a whole year, at least one)."""
+    """A click on a point of the level: the series ends at that month (a whole year, at least one); the menu's "Show 20 years": 240 months."""
+    if event["type"] == "menu" and event["source"] == "all":
+        return {"months": 240}
     if event["type"] != "click":
         return {}
     points = (event.get("data") or {}).get("points") or []
@@ -95,10 +97,15 @@ def series_event(values: dict, event: dict, context: dict) -> dict:
 BACKEND = {
     "id": "walk",
     "title": "Random walk",
+    "description": "A synthetic random walk: a level compounded by a trend and Gaussian noise.",
     "version": 1,
     "groups": {"series": {"label": "Series", "controls": SERIES, "on_event": series_event}},
     "views": {
-        "line": {"label": "Level", "run": line, "controls": LINE, "on_event": line_event},
+        "line": {
+            "label": "Level", "run": line, "controls": LINE, "on_event": line_event,
+            "description": "The level over time; a click on a point ends the series at that month.",
+            "menu": [{"id": "all", "label": "Show 20 years"}, {"id": "plotly", "label": "About plotly", "href": "https://plotly.com/python/"}],
+        },
         "growth": {"label": "Growth", "run": growth, "controls": GROWTH},
         "summary": {"label": "Summary", "run": summary},
     },

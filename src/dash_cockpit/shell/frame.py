@@ -209,10 +209,16 @@ def title(node: Mapping, backends: Mapping[str, Backend]) -> str:
     return view.label if view else f"{node.get('view')} (not available)"
 
 
-def menu(node_id: str) -> dmc.Menu:
-    """Return a tile's ``⋯`` menu: Settings, Refresh (runs the tile again), Download and About."""
+def menu(node_id: str, view: object = None) -> dmc.Menu:
+    """Return a tile's ``⋯`` menu: its view's own items (``View.menu``: a link, or an event), then Settings, Refresh (runs the tile again), Download and About."""
+    own = []
+    for entry in getattr(view, "menu", ()):
+        if entry.href:
+            own.append(dmc.MenuItem(entry.label, href=entry.href, target="_blank"))
+        else:
+            own.append(dmc.MenuItem(entry.label, id=cid(node_id, "custom", entry.id), n_clicks=0))
     standard = (("settings", "Settings"), ("refresh", "Refresh"), ("download", "Download"), ("about", "About"))
-    items = [dmc.MenuItem(label, id=cid(node_id, "menu", key), n_clicks=0) for key, label in standard]
+    items = [*own, *([dmc.MenuDivider()] if own else []), *(dmc.MenuItem(label, id=cid(node_id, "menu", key), n_clicks=0) for key, label in standard)]
     target = dmc.ActionIcon("⋯", variant="subtle", color="gray", size="sm", **{"aria-label": "Menu"})
     return dmc.Menu([dmc.MenuTarget(target), dmc.MenuDropdown(items)], position="bottom-end", shadow="md")
 
@@ -241,9 +247,9 @@ def tile(state: State, node: Mapping, backends: Mapping[str, Backend], *, placed
     inner = html.Div(body, style={"flex": 1, **scroll})
     # its id and class: the browser measures its width (``WIDTH_SCRIPT``)
     if not chrome:
-        bare = html.Div([html.Div(menu(node["id"]), className="ck-menu"), store, inner], id=cid(node["id"], "tile"), className=f"ck-tile ck-bare {width}", style=style)
+        bare = html.Div([html.Div(menu(node["id"], view), className="ck-menu"), store, inner], id=cid(node["id"], "tile"), className=f"ck-tile ck-bare {width}", style=style)
         return bare
-    head = dmc.Group([dmc.Text(title(node, backends), fw=600, size="sm"), menu(node["id"])], justify="space-between", wrap="nowrap")
+    head = dmc.Group([dmc.Text(title(node, backends), fw=600, size="sm"), menu(node["id"], view)], justify="space-between", wrap="nowrap")
     paper = dmc.Paper(
         [head, store, inner],
         id=cid(node["id"], "tile"), withBorder=True, radius="md", p="sm", className=f"ck-tile {width}", style=style,

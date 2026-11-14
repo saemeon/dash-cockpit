@@ -14,7 +14,8 @@
    the tile again at its ``resolved`` values (its group's shared step stays kept);
 5. sync: a control's change into the node it belongs to, then its ``on_event``
    (``"change"``);
-6. events: a figure's click, selection or zoom (those its view asks for), an action
+6. menu item: an item of a view's own menu (``View.menu``) as an event of type
+   ``"menu"``; events: a figure's click, selection or zoom (those its view asks for), an action
    button, a part of a project's element: the node's ``on_event``, its changes written
    into the nearest declaring node; a slider part that moves holds its tile (``ck-live``:
    the router skips it) until it is released; follow: after a change made
@@ -471,6 +472,26 @@ def register(
         if changed == state:
             return no_update, no_update, live_out
         return changed, (rev or 0) + 1, live_out
+
+    # an item of a view's own menu: an event of type "menu" for the tile's on_event
+    @app.callback(
+        Output("ck-state", "data", allow_duplicate=True),
+        Output("ck-rev", "data", allow_duplicate=True),
+        Input(pattern("custom"), "n_clicks"),
+        State("ck-state", "data"),
+        State("ck-rev", "data"),
+        prevent_initial_call=True,
+    )
+    def menu_item(_: list, state: dict | None, rev: int | None) -> tuple:
+        clicked = [i for i, n in _triggered("custom") if n]
+        if not clicked or state is None or clicked[0]["node"] not in index(state):
+            return no_update, no_update
+        event = {"type": "menu", "source": clicked[0]["key"], "data": None}
+        changed, notes = handle_event(state, clicked[0]["node"], event, backends)
+        _log(notes)
+        if changed == state:
+            return no_update, no_update
+        return changed, (rev or 0) + 1
 
     @app.callback(
         Output(pattern("control"), "value"),

@@ -53,16 +53,37 @@ class Event(TypedDict):
 
     - ``type``: ``"click"``, ``"select"``, ``"relayout"`` (from a figure, those the
       view's ``events`` names), ``"change"`` (a control), ``"action"`` (a button),
-      ``"element"`` (a part of a project's element);
-    - ``source``: the element id, or the control key;
+      ``"element"`` (a part of a project's element), ``"menu"`` (an item of the tile's
+      menu, ``View.menu``);
+    - ``source``: the element id, the control key, or the menu item's id;
     - ``data``: the Dash payload (points, the axes' new ranges, the new value, the
       number of clicks); an element's ``{"target", "action", "value"}`` (``value``
-      None for a click).
+      None for a click); None for a menu item.
     """
 
     type: str
     source: str
     data: object
+
+
+@dataclass(frozen=True)
+class MenuItem:
+    """An item of a tile's ``⋯`` menu.
+
+    Parameters
+    ----------
+    id
+        Its id (``ID``), the event's ``source``.
+    label
+        Its text.
+    href
+        A link it opens in a new tab (``http://``, ``https://`` or a path from ``/``);
+        None: a click reaches ``on_event`` as an event of type ``"menu"``.
+    """
+
+    id: str
+    label: str
+    href: str | None = None
 
 
 @dataclass(frozen=True)
@@ -115,6 +136,9 @@ class View:
     link
         A link to its source (an app that shows more), in "About": ``http://``,
         ``https://`` or a path from ``/``. None: none.
+    menu
+        Items of its own in each tile's ``⋯`` menu, before the standard ones
+        (``MenuItem`` or mappings with its keys).
     """
 
     label: str
@@ -131,6 +155,7 @@ class View:
     refresh: int | None = None
     description: str = ""
     link: str | None = None
+    menu: Sequence[MenuItem] = ()
 
 
 @dataclass(frozen=True)
@@ -260,7 +285,25 @@ def _view(key: str, obj: object) -> View:
         refresh=_refresh(key, _get(obj, "refresh")),
         description=_description(f"view {key!r}", _get(obj, "description")),
         link=link_of(f"view {key!r}", "link", _get(obj, "link")),
+        menu=_menu(key, _get(obj, "menu")),
     )
+
+
+def _menu(key: str, raw: object) -> tuple[MenuItem, ...]:
+    if raw is None:
+        return ()
+    if isinstance(raw, str) or not isinstance(raw, Sequence):
+        raise ValueError(f"view {key!r}: 'menu' is a list of items (id, label, href)")
+    found = []
+    for item in raw:
+        item_id, label = _get(item, "id"), _get(item, "label")
+        if not isinstance(item_id, str) or not ID.match(item_id) or not isinstance(label, str) or not label:
+            raise ValueError(f"view {key!r}: a menu item needs an id matching {ID.pattern} and a label")
+        found.append(MenuItem(id=item_id, label=label, href=link_of(f"view {key!r}, menu item {item_id!r}", "href", _get(item, "href"))))
+    ids = [i.id for i in found]
+    if len(set(ids)) < len(ids):
+        raise ValueError(f"view {key!r}: menu item ids used twice")
+    return tuple(found)
 
 
 def _description(where: str, raw: object) -> str:
