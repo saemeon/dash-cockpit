@@ -88,3 +88,9 @@ def test_the_drawer_chooses_the_template_the_page_redraws_and_a_link_keeps_it():
     url = dispatch(app, copy, [item("ck-copy", "n_clicks", 1)], states, outs, ["ck-copy.n_clicks"])["ck-copy"]["content"]
     hydrated = browser.hydrate("?" + urllib.parse.urlsplit(url).query)["ck-state"]["data"]
     assert hydrated["nodes"][0]["layout"] == "stack"
+
+
+def test_a_page_offers_its_layouts_in_the_sidebar():
+    browser = Browser(dash_cockpit.build(BACKEND, title="T"))
+    state = browser.hydrate("")["ck-state"]["data"]
+    assert ids_in(browser.page(state)["ck-navbar"]["children"], "layout") == [cid("t-1", "layout")]

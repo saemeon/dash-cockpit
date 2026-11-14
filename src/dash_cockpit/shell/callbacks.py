@@ -271,7 +271,8 @@ def register(
         signature = [current, drawn_ids, [p["id"] for p in pages(state)], frame.arrangement(state, drawn_ids, backends)]
         if signature == drawn:
             return no_update, no_update, no_update, no_update
-        navbar = frame.controls_panel(state, current, backends) if current else []
+        # the page group's controls, after its choice of layout template (several declared)
+        navbar = [*settings.layout_choice(state, current, backends), *frame.controls_panel(state, current, backends)] if current else []
         return frame.main(state, current, backends), navbar, frame.nav(state, current, backends), signature
 
     # the colour scheme: the browser's choice, else the system's, into Mantine and ck-theme
