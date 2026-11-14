@@ -210,6 +210,42 @@ dash_cockpit.build(BACKEND, title="Scenario", start=START, pages=[
 
 Example: `examples/random_walk/pages.py`.
 
+## Layout grid (optional)
+
+`pip install dash-cockpit[grid]` (dash-snap-grid). `build(..., grid=["board"])` names the
+pages whose tiles the viewer moves and resizes: app page ids, or without `pages=` the
+top-level group node ids (`build` raises on an id that is no app page).
+
+```python
+dash_cockpit.build(BACKEND, title="Scenario", start=START, pages=PAGES, grid=["board"])
+```
+
+- The tiles sit in a grid of 12 columns and rows of 24 px (gaps of 16 px), locked; the
+  page's "Edit layout" switch unlocks them: drag a tile by its frame (inputs, buttons,
+  menus and figures keep their clicks), resize it by its corner. A resized tile's
+  `context["width_px"]` follows (the tile re-runs when its width crosses a step).
+- A tile's place is its node's `pos: [x, y, w, h]` in cells, optional, kept in links (a
+  value that is not four integers in range is dropped; `v` stays 1). Once a tile is
+  moved, every tile of the page holds its place, so a copied link reproduces the page.
+  A tile placed on several pages has one place.
+- Without `pos`, the first places come from the page's template (its columns spread over
+  the 12, each template row as tall as its tallest tile), else from the tiles' spans in
+  reading order (span 1: 4 columns, 2: 8, `"full"`: 12) and heights (`auto` 11 rows,
+  `tall` 15, pixels as many rows as they need); tiles without `pos` go below those with.
+- Without the extra, such a page is drawn as without `grid=` (its template, or the grid
+  of spans) under a note; nothing else changes.
+
+Example: the board of `examples/random_walk/pages.py`.
+
+Removing the plug-in: delete `src/dash_cockpit/grid/`, `src/dash_cockpit/shell/grid_hook.py`,
+`tests/grid/` and the extra `grid` (and dash-snap-grid in the `dev` group) in
+`pyproject.toml`; drop the `grid=` option from `shell.app.build` and
+`shell.callbacks.register` and the `grid` keyword of `shell.frame.main`, `group_body`
+and `app_page` (each a few lines calling `grid_hook`), the grid import tests in
+`tests/test_imports.py`, and `grid=["board"]` in the example. The node field `pos` may
+stay (read and kept, used by nothing else) or go (`core.state.is_pos`, `MAX_POS`, its
+line in `core.saved._read_node` and its test).
+
 ## References
 
 A group may declare one control of kind `ref` (at most one per backend, in a group;
@@ -386,6 +422,7 @@ saved formats; `build_report` always reads its recipe that way. In the app, the 
 - `dash_cockpit.kit`: control and element components in Dash core components, no Mantine.
 - `dash_cockpit.shell`: the Mantine app (`build`).
 - `dash_cockpit.report`: reports from recipes, no Dash (extra `report`).
+- `dash_cockpit.grid`: the layout grid, a plug-in of the shell (extra `grid`).
 
 Design: the compute cockpit blueprint (v2) and the migration plan, kept outside this
 repository; the earlier card-based design's notes are in `docs/archive/`.
