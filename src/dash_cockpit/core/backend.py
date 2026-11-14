@@ -40,6 +40,8 @@ MAX_TEMPLATE = 12
 HEIGHTS = ("auto", "tall")
 #: The least and most height of a tile in pixels.
 HEIGHT_PX = (80, 4000)
+#: The shortest and longest interval of a tile's auto-refresh, in seconds.
+REFRESH_S = (1, 86_400)
 
 
 class Event(TypedDict):
@@ -100,6 +102,10 @@ class View:
         False: no frame and no title bar, the elements alone; the ``⋯`` menu sits in the
         top right corner, shown while the pointer is over the tile or it has the focus
         (always, faintly, on touch screens).
+    refresh
+        Seconds between automatic re-runs of each of its tiles, within ``REFRESH_S``
+        (for data that changes while the page is open). None: re-run only when its
+        values change, or on the menu's "Refresh".
     """
 
     label: str
@@ -113,6 +119,7 @@ class View:
     area: str | None = None
     height: int | str = "auto"
     chrome: bool = True
+    refresh: int | None = None
 
 
 @dataclass(frozen=True)
@@ -235,7 +242,14 @@ def _view(key: str, obj: object) -> View:
         area=_area(key, _get(obj, "area")),
         height=_height(key, _get(obj, "height", "auto")),
         chrome=_flag(key, "chrome", _get(obj, "chrome", True)),
+        refresh=_refresh(key, _get(obj, "refresh")),
     )
+
+
+def _refresh(key: str, raw: object) -> int | None:
+    if raw is None or (isinstance(raw, int) and not isinstance(raw, bool) and REFRESH_S[0] <= raw <= REFRESH_S[1]):
+        return raw
+    raise ValueError(f"view {key!r}: 'refresh' is None or seconds in {list(REFRESH_S)}")
 
 
 def _height(key: str, raw: object) -> int | str:

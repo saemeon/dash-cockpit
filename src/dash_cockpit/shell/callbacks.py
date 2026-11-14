@@ -10,6 +10,8 @@
    ``ck-sidebar`` (local), clientside;
 4. tile (``MATCH``): a tile's body from ``run_node``, one request per changed tile, the
    groups' shared steps kept in one memo (``core.shared.Memo``) that the tiles share;
+   refresh (``MATCH``): the menu's "Refresh" or a view's timer (``View.refresh``) runs
+   the tile again at its ``resolved`` values (its group's shared step stays kept);
 5. sync: a control's change into the node it belongs to, then its ``on_event``
    (``"change"``);
 6. events: a figure's click, selection or zoom (those its view asks for), an action
@@ -324,19 +326,46 @@ def register(
             found.append(no_update if before and before.get("hash") == now["hash"] else now)
         return found
 
+    def body(found: dict | None, state: dict, node_id: str) -> list:
+        width = found.get("width_px") if isinstance(found, dict) else None
+        scheme = found.get("theme") if isinstance(found, dict) else None
+        found_elements = run_node(state, node_id, backends, width_px=width, memo=memo, theme=scheme)
+        return render_elements(found_elements, node_id, renderers=elements, theme=scheme)
+
     @app.callback(
         Output(pattern("body", node=MATCH, key=""), "children"),
         Input(pattern("resolved", node=MATCH, key=""), "data"),
         State("ck-state", "data"),
     )
     def tile(found: dict | None, state: dict | None) -> list:
-        node_id = ctx.outputs_list["id"]["node"]
         if state is None:
             return no_update
-        width = found.get("width_px") if isinstance(found, dict) else None
-        scheme = found.get("theme") if isinstance(found, dict) else None
-        found_elements = run_node(state, node_id, backends, width_px=width, memo=memo, theme=scheme)
-        return render_elements(found_elements, node_id, renderers=elements, theme=scheme)
+        return body(found, state, ctx.outputs_list["id"]["node"])
+
+    # "Refresh" in a tile's menu, and a view's timer: the tile runs again, nothing else
+    @app.callback(
+        Output(pattern("body", node=MATCH, key=""), "children", allow_duplicate=True),
+        Input(pattern("menu", node=MATCH, key="refresh"), "n_clicks"),
+        State(pattern("resolved", node=MATCH, key=""), "data"),
+        State("ck-state", "data"),
+        prevent_initial_call=True,
+    )
+    def refresh(n: int | None, found: dict | None, state: dict | None) -> list:
+        if not n or state is None or not found:
+            return no_update
+        return body(found, state, ctx.outputs_list["id"]["node"])
+
+    @app.callback(
+        Output(pattern("body", node=MATCH, key=""), "children", allow_duplicate=True),
+        Input(pattern("interval", node=MATCH, key=""), "n_intervals"),
+        State(pattern("resolved", node=MATCH, key=""), "data"),
+        State("ck-state", "data"),
+        prevent_initial_call=True,
+    )
+    def tick(n: int | None, found: dict | None, state: dict | None) -> list:
+        if not n or state is None or not found:
+            return no_update
+        return body(found, state, ctx.outputs_list["id"]["node"])
 
     @app.callback(
         Output("ck-state", "data", allow_duplicate=True),

@@ -192,11 +192,9 @@ def title(node: Mapping, backends: Mapping[str, Backend]) -> str:
     return view.label if view else f"{node.get('view')} (not available)"
 
 
-def menu(node_id: str, *, download: bool = True) -> dmc.Menu:
-    """Return a node's ``⋯`` menu: Settings, and Download for a tile."""
-    items = [dmc.MenuItem("Settings", id=cid(node_id, "menu", "settings"), n_clicks=0)]
-    if download:
-        items.append(dmc.MenuItem("Download", id=cid(node_id, "menu", "download"), n_clicks=0))
+def menu(node_id: str) -> dmc.Menu:
+    """Return a tile's ``⋯`` menu: Settings, Refresh (runs the tile again) and Download."""
+    items = [dmc.MenuItem(label, id=cid(node_id, "menu", key), n_clicks=0) for key, label in (("settings", "Settings"), ("refresh", "Refresh"), ("download", "Download"))]
     target = dmc.ActionIcon("⋯", variant="subtle", color="gray", size="sm", **{"aria-label": "Menu"})
     return dmc.Menu([dmc.MenuTarget(target), dmc.MenuDropdown(items)], position="bottom-end", shadow="md")
 
@@ -214,6 +212,9 @@ def tile(state: State, node: Mapping, backends: Mapping[str, Backend], *, placed
     chrome = view.chrome if view is not None else True
     # empty: the router fills it, which runs the tile (a store drawn full would not trigger it)
     store = dcc.Store(id=cid(node["id"], "resolved"))
+    # a view that refreshes itself: a timer per tile, none for the others
+    if view is not None and view.refresh:
+        store = html.Div([store, dcc.Interval(id=cid(node["id"], "interval"), interval=view.refresh * 1000, n_intervals=0)])
     body = dcc.Loading(html.Div(id=cid(node["id"], "body"), style={"height": "100%"}), type="dot", delay_show=300)
     width = span_class(span(node, backends)) if placed is None else "ck-area"
     style = tile_style(view.height if view is not None else "auto", chrome=chrome)

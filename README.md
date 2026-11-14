@@ -20,7 +20,7 @@ keeps the state in one store and writes it into a link that reproduces the view.
 |---|---|
 | backend | views and groups; a `Backend` or a plain mapping with the same keys (it imports nothing of dash-cockpit) |
 | control | one settable value as data (`Control`: select, multiselect, radio, checklist, switch, slider, range, number, action, json); its `section` names the collapsible section it is drawn in; a slider's or range's `updatemode`: `"mouseup"` (default, sent on release) or `"drag"` (sent while it moves, the tiles follow the hand); `hidden=True`: never drawn (not in the navbar or drawer, not offered as "Own"), but held, coerced, written by events and kept in links and presets |
-| view | `run(values, context) -> list[Element]`, with the tile's own controls (`context`: `node`, `span` in force, `width_px` and `theme` below, `shared` with a group's `prepare`); optional `on_event`, `export`, `ownable` (the group keys a tile may own; default all), `span` (the tile's width: `1`, `2` or `"full"`, the whole row; default 1), `area` (its area in a layout template; default the view's key), `height` (`"auto"`: at least 280 px, a frameless tile its content's; `"tall"`: at least 560 px; or pixels, 80 to 4000, fixed and scrolled), `chrome` (False: no frame or title bar, the `⋯` menu in the top right corner, shown on hover or focus, faintly on touch screens) |
+| view | `run(values, context) -> list[Element]`, with the tile's own controls (`context`: `node`, `span` in force, `width_px` and `theme` below, `shared` with a group's `prepare`); optional `on_event`, `export`, `ownable` (the group keys a tile may own; default all), `span` (the tile's width: `1`, `2` or `"full"`, the whole row; default 1), `area` (its area in a layout template; default the view's key), `height` (`"auto"`: at least 280 px, a frameless tile its content's; `"tall"`: at least 560 px; or pixels, 80 to 4000, fixed and scrolled), `chrome` (False: no frame or title bar, the `⋯` menu in the top right corner, shown on hover or focus, faintly on touch screens), `refresh` (seconds between automatic re-runs, below) |
 | group | shared controls; a tile inherits from the groups it sits in, nearest first; optional `prepare(values, context) -> result`: a shared step (below) |
 | node | one entry of the state: a tile (a view) or a group, with its own values and an optional `parent`; a tile's `span` and `area` override its view's, a group's `layout` names its template (all kept in links) |
 | element | `{"kind": "figure" \| "table" \| "text" \| "note", "data": ...}`; containers `columns` and `stack` hold other elements (below) |
@@ -33,6 +33,17 @@ measured it, rounded to 50 px (`shell.frame.WIDTH_STEP`); None before the first 
 and in downloads, reports and headless runs. A tile re-runs when its width crosses a step
 (a resize settles for 150 ms first), never on every pixel. The widths are UI state
 (the store `ck-width`): not in links, presets or recipes.
+
+## Tile menu
+
+Every tile's `⋯` menu offers Settings, Refresh and Download.
+
+- **Refresh** runs that tile again at its values in force (its body only; nothing else
+  is redrawn). The groups' shared steps are pure and stay kept (the memo is keyed by
+  their values), so a refresh does not prepare again: a view whose data changes while
+  the page is open loads it in `run`.
+- `View.refresh` (seconds, 1 to 86,400; default None) runs each tile of the view again
+  on a timer (a `dcc.Interval` per such tile; views without it get none).
 
 ## JSON-valued controls
 

@@ -99,7 +99,8 @@ class Browser:
         return {json.loads(k)["node"]: v["data"] for k, v in response.items()}
 
     def tile(self, state: dict, node: str, resolved: dict | None = None) -> list:
-        key = key_of(self.app, '"role":"body"')
+        # the tile callback's own output (a refresh writes the body too, allow_duplicate: "@<hash>")
+        key = next(k for k in self.app.callback_map if '"role":"body"' in k and "@" not in k)
         response = dispatch(
             self.app, key, [item(cid(node, "resolved"), "data", resolved)], [item("ck-state", "data", state)],
             item(cid(node, "body"), "children", out=True), [pid(cid(node, "resolved")) + ".data"],
