@@ -21,7 +21,7 @@ keeps the state in one store and writes it into a link that reproduces the view.
 | backend | views and groups; a `Backend` or a plain mapping with the same keys (it imports nothing of dash-cockpit) |
 | control | one settable value as data (`Control`: select, multiselect, radio, checklist, switch, slider, range, number, action); its `section` names the collapsible section it is drawn in; a slider's or range's `updatemode`: `"mouseup"` (default, sent on release) or `"drag"` (sent while it moves, the tiles follow the hand); `hidden=True`: never drawn (not in the navbar or drawer, not offered as "Own"), but held, coerced, written by events and kept in links and presets |
 | view | `run(values, context) -> list[Element]`, with the tile's own controls (`context`: `node`, `span` in force, `width_px` below); optional `on_event`, `export`, `ownable` (the group keys a tile may own; default all), `span` (the tile's width: `1`, `2` or `"full"`, the whole row; default 1) |
-| group | shared controls; a tile inherits from the groups it sits in, nearest first |
+| group | shared controls; a tile inherits from the groups it sits in, nearest first; optional `prepare(values, context) -> result`: a shared step (below) |
 | node | one entry of the state: a tile (a view) or a group, with its own values and an optional `parent`; a tile's `span` overrides its view's (kept in links) |
 | element | `{"kind": "figure" \| "table" \| "text" \| "note", "data": ...}` |
 | link | `?s=<token>`: the state, pinned (every value and the backend version) or sparse ("follow the defaults"); the token compressed (`z.` prefix) when that is shorter; a link over 16,000 characters is refused with a note, never shortened |
@@ -33,6 +33,22 @@ measured it, rounded to 50 px (`shell.frame.WIDTH_STEP`); None before the first 
 and in downloads, reports and headless runs. A tile re-runs when its width crosses a step
 (a resize settles for 150 ms first), never on every pixel. The widths are UI state
 (the store `ck-width`): not in links, presets or recipes.
+
+## Shared step per group
+
+A group's `prepare(values, context) -> result` runs once per group node and distinct
+values (the group's values in force; `context["node"]` is the group node's id), and every
+tile under it gets the result as `context["shared"]`: data loaded or a model solved once
+for the four tiles that draw it. A tile gets the result of the nearest group of its chain
+with a `prepare` (a group without one in between is passed over); a nested group's
+`prepare` sees its own values, not the outer group's result. A tile that owns a key
+still gets its group's result, and re-runs when the group's values change. `prepare` is
+pure: the results are kept in a bounded memo keyed by the group node and a hash of its
+values (`dash_cockpit.core.Memo`, 32 entries, least recently used dropped), shared by
+the tiles' parallel requests: the first computes, the others wait. One that raises gives
+each tile a note and is logged once. Headless, `run_node(..., memo=Memo())` shares the
+steps across calls (without a memo each call prepares); a report and the app keep one
+memo each. A tile without a group with a `prepare` gets no `shared` key.
 
 ## Quick start
 

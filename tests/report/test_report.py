@@ -231,3 +231,23 @@ def test_a_custom_kind_is_written_as_its_table_or_by_its_mapping():
     items, notes = report.elements(recipe, backends, kinds={"meter": lambda element: 1 / 0})
     assert len(items) == 2 and notes == ["Custom: a meter could not be written"]
     assert report.build_report(recipe, backends, fmt="html", kinds=kinds)
+
+
+def test_a_report_prepares_each_group_once():
+    calls = []
+
+    def prepare(values: dict, context: dict) -> int:
+        calls.append(values["n"])
+        return values["n"] * 2
+
+    def run(values: dict, context: dict) -> list:
+        return [{"kind": "text", "data": f"shared {context['shared']}"}]
+
+    backends = report.as_backends(
+        {"id": "p", "title": "P", "groups": {"g": {"label": "G", "controls": [{"key": "n", "label": "N", "kind": "number", "default": 3, "step": 1}], "prepare": prepare}},
+         "views": {k: {"label": k, "run": run} for k in ("a", "b", "c", "d")}}
+    )  # fmt: skip
+    recipe = report.recipe(start_state(backends), backends, created=CREATED)
+    items, notes = report.elements(recipe, backends)
+    assert calls == [3] and notes == []
+    assert [i.text for i in items if type(i).__name__ == "ParagraphElement"] == ["shared 6"] * 4

@@ -10,6 +10,7 @@ from collections.abc import Callable, Mapping
 
 from dash_cockpit.core.backend import Backend
 from dash_cockpit.core.elements import Table
+from dash_cockpit.core.shared import Memo
 from dash_cockpit.core.state import State, index, run_node
 
 logger = logging.getLogger("dash_cockpit")
@@ -36,9 +37,9 @@ def _stem(state: State, node_id: str) -> str:
     return f"{slug(node.get('title') or node.get('view') or 'tile')}-{node_id}"
 
 
-def files(state: State, node_id: str, backends: Mapping[str, Backend], renderers: Renderers) -> dict[str, bytes]:
+def files(state: State, node_id: str, backends: Mapping[str, Backend], renderers: Renderers, *, memo: Memo | None = None) -> dict[str, bytes]:
     """Return the files of a tile's download by name: each element's table as CSV, and its house-style file where a renderer of its ``export_kind`` is given."""
-    elements = run_node(state, node_id, backends, export=True)
+    elements = run_node(state, node_id, backends, export=True, memo=memo)
     stem = _stem(state, node_id)
     found: dict[str, bytes] = {}
     for i, element in enumerate(elements):
@@ -58,9 +59,9 @@ def files(state: State, node_id: str, backends: Mapping[str, Backend], renderers
     return found
 
 
-def download(state: State, node_id: str, backends: Mapping[str, Backend], renderers: Renderers) -> dict | None:
+def download(state: State, node_id: str, backends: Mapping[str, Backend], renderers: Renderers, *, memo: Memo | None = None) -> dict | None:
     """Return the ``dcc.Download`` data of a tile: one file, or a zip of several; None when there is nothing to download."""
-    found = files(state, node_id, backends, renderers)
+    found = files(state, node_id, backends, renderers, memo=memo)
     if not found:
         return None
     if len(found) == 1:

@@ -92,11 +92,29 @@ class View:
 
 @dataclass(frozen=True)
 class Group:
-    """A set of controls shared by the nodes that sit in a group node of this kind."""
+    """A set of controls shared by the nodes that sit in a group node of this kind.
+
+    Parameters
+    ----------
+    label
+        Its name on screen.
+    controls
+        The controls shared by its children.
+    on_event
+        As a view's: ``on_event(values, event, context) -> changes``.
+    prepare
+        ``prepare(values, context) -> result``: a shared step, pure, run once per group
+        node and distinct values (the group's values in force; ``context``: ``node``,
+        the group node's id) and given to every tile under it as ``context["shared"]``.
+        A tile gets the result of the nearest group of its chain with a ``prepare``;
+        a nested group's ``prepare`` sees its own values, not another group's result.
+        One that raises gives the tiles a note (logged once). None: no shared step.
+    """
 
     label: str
     controls: Sequence[Control] = ()
     on_event: Callable[[Values, Event, Context], Values] | None = None
+    prepare: Callable[[Values, Context], object] | None = None
 
 
 @dataclass(frozen=True)
@@ -208,10 +226,14 @@ def _ownable(key: str, raw: object) -> tuple[str, ...] | None:
 
 
 def _group(key: str, obj: object) -> Group:
+    prepare = _get(obj, "prepare")
+    if prepare is not None and not callable(prepare):
+        raise ValueError(f"group {key!r}: 'prepare' is not callable")
     return Group(
         label=str(_get(obj, "label", key)),
         controls=tuple(controls_of(_get(obj, "controls", ()) or ())),
         on_event=_get(obj, "on_event"),
+        prepare=prepare,
     )
 
 
@@ -257,8 +279,10 @@ def check_backend(backend: Backend, *, kinds: Iterable[str] = ()) -> list[str]:
     - every ``when`` names a declared key (a view's: its own or a group's);
     - no group and view share a key with a different kind;
     - every key a view's ``ownable`` names is a group's;
-    - every view's ``run`` with default values returns a list of elements of known
-      kinds whose payloads pass ``json.dumps``.
+    - every group's ``prepare`` with default values does not raise;
+    - every view's ``run`` with default values (and, when a group has a ``prepare``,
+      the first such group's result as ``context["shared"]``) returns a list of
+      elements of known kinds whose payloads pass ``json.dumps``.
 
     Parameters
     ----------
@@ -285,10 +309,21 @@ def check_backend(backend: Backend, *, kinds: Iterable[str] = ()) -> list[str]:
         if view.ownable is not None and (unknown := sorted(set(view.ownable) - set(group_keys))):
             problems.append(f"view {key!r}: 'ownable' names keys no group declares: {unknown}")
     shared = group_defaults(backend)
+    context: dict[str, object] = {"node": "check"}
+    for key, group in backend.groups.items():
+        if group.prepare is None:
+            continue
+        try:
+            result = group.prepare({**shared, **defaults(group.controls)}, {"node": "check"})
+        except Exception as error:  # noqa: BLE001 - every failure is a problem to report
+            problems.append(f"group {key!r}: prepare raised {type(error).__name__}: {error}")
+            continue
+        # the views run with the result of the first group with a prepare
+        context.setdefault("shared", result)
     for key, view in backend.views.items():
         values = {**shared, **defaults(view.controls)}
         try:
-            elements = view.run(values, {"node": "check"})
+            elements = view.run(values, dict(context))
         except Exception as error:  # noqa: BLE001 - every failure is a problem to report
             problems.append(f"view {key!r}: run raised {type(error).__name__}: {error}")
             continue

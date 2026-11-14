@@ -4,7 +4,8 @@
 2. page: the main area, navbar and page links, redrawn only when the page's nodes change;
 3. router: each tile's ``resolved`` store (its values and its measured width,
    ``ck-width``, in steps), updated only where its hash changed;
-4. tile (``MATCH``): a tile's body from ``run_node``, one request per changed tile;
+4. tile (``MATCH``): a tile's body from ``run_node``, one request per changed tile, the
+   groups' shared steps kept in one memo (``core.shared.Memo``) that the tiles share;
 5. sync: a control's change into the node it belongs to, then its ``on_event``
    (``"change"``);
 6. events: a figure's click, selection or zoom (those its view asks for), an action
@@ -31,6 +32,7 @@ from dash import MATCH, Dash, Input, Output, State, ctx, no_update
 from dash_cockpit.core.backend import Backend
 from dash_cockpit.core.controls import coerce_one, visible
 from dash_cockpit.core.saved import decode_link, encode_link, too_long
+from dash_cockpit.core.shared import Memo
 from dash_cockpit.core.state import State as CockpitState
 from dash_cockpit.core.state import (
     handle_event,
@@ -176,6 +178,7 @@ def register(
     renderers: export.Renderers,
     elements: Mapping[str, Callable] = RENDERERS,
     report_dialog: bool = False,
+    memo: Memo | None = None,
 ) -> None:
     """Register the shell's callbacks on an app whose layout is ``shell.app.layout`` (with the report dialog if ``report_dialog``).
 
@@ -183,7 +186,11 @@ def register(
     ----------
     elements
         The renderer of each element kind (``kit.renderers.with_kinds``).
+    memo
+        Where the groups' shared steps are kept, for the tiles and downloads. None: a
+        new one.
     """
+    memo = Memo() if memo is None else memo
 
     @app.callback(
         Output("ck-state", "data"),
@@ -257,7 +264,7 @@ def register(
         if state is None:
             return no_update
         width = found.get("width_px") if isinstance(found, dict) else None
-        return render_elements(run_node(state, node_id, backends, width_px=width), node_id, renderers=elements)
+        return render_elements(run_node(state, node_id, backends, width_px=width, memo=memo), node_id, renderers=elements)
 
     @app.callback(
         Output("ck-state", "data", allow_duplicate=True),
@@ -459,7 +466,7 @@ def register(
         clicked = [i for i, n in _triggered("menu") if n]
         if not clicked or state is None:
             return no_update, no_update
-        found = export.download(state, clicked[0]["node"], backends, renderers)
+        found = export.download(state, clicked[0]["node"], backends, renderers, memo=memo)
         if found is None:
             return no_update, "Nothing to download for this tile."
         return found, ""

@@ -21,6 +21,7 @@ from dash_cockpit.core.backend import (
 )
 from dash_cockpit.core.controls import Control, coerce, coerce_one
 from dash_cockpit.core.elements import Element, note
+from dash_cockpit.core.shared import Memo, digest
 
 logger = logging.getLogger("dash_cockpit")
 
@@ -205,21 +206,83 @@ def resolve(state: State, node_id: str, backends: Mapping[str, Backend]) -> tupl
     return {**fallback, **coerced}, notes + coerce_notes
 
 
-def run_node(state: State, node_id: str, backends: Mapping[str, Backend], *, export: bool = False, width_px: int | None = None) -> list[Element]:
+def prepared_group(state: State, node_id: str, backends: Mapping[str, Backend]) -> Node | None:
+    """Return the nearest group node of a tile's chain whose group has a ``prepare`` (the tile's shared step), or None."""
+    nodes, _ = _chain_of_backend(state, node_id)
+    backend = backends.get(nodes[-1].get("backend")) if nodes else None
+    if backend is None:
+        return None
+    for node in reversed(nodes[:-1]):
+        group = backend.groups.get(node.get("group"))
+        if group is not None and group.prepare is not None:
+            return node
+    return None
+
+
+def shared_key(state: State, node_id: str, backends: Mapping[str, Backend]) -> tuple | None:
+    """Return the key of a tile's shared step: its group node's backend, version, kind and id and a hash of the group's values in force; None without one."""
+    group = prepared_group(state, node_id, backends)
+    if group is None:
+        return None
+    values, _ = resolve(state, group["id"], backends)
+    return _key(backends[group["backend"]], group, values)
+
+
+def _key(backend: Backend, group: Mapping, values: Values) -> tuple:
+    return (backend.id, backend.version, group.get("group"), group["id"], digest(values))
+
+
+def prepare(state: State, group_id: str, backends: Mapping[str, Backend], *, memo: Memo | None = None) -> tuple[bool, object]:
+    """Return whether a group node's shared step succeeded, and its result: ``prepare(values, {"node": id})`` with the group's values in force.
+
+    Never raises: a ``prepare`` that raises gives ``(False, None)`` and its traceback goes
+    to the log (once per memo and values).
+
+    Parameters
+    ----------
+    memo
+        Where results are kept, by group node and values (shared by threads: computed
+        once, the others wait); None: computed now, kept nowhere.
+    """
+    node = index(state).get(group_id)
+    backend = backends.get(node.get("backend")) if node else None
+    group = backend.groups.get(node.get("group")) if backend and is_group(node) else None
+    if group is None or group.prepare is None:
+        return False, None
+    values, _ = resolve(state, group_id, backends)
+
+    def compute() -> tuple[bool, object]:
+        try:
+            return True, group.prepare(values, {"node": group_id})
+        except Exception:  # noqa: BLE001 - a failing step must not break the app
+            logger.exception("prepare failed: node=%s backend=%s group=%s time=%s", group_id, backend.id, node.get("group"), time.strftime("%Y-%m-%dT%H:%M:%S"))
+            return False, None
+
+    if memo is None:
+        return compute()
+    return memo.get(_key(backend, node, values), compute)  # type: ignore[return-value]
+
+
+def run_node(
+    state: State, node_id: str, backends: Mapping[str, Backend], *, export: bool = False, width_px: int | None = None, memo: Memo | None = None
+) -> list[Element]:
     """Return a node's elements: resolve, then its view's ``export`` (if ``export`` and the view has one) or ``run``.
 
-    The view's context: ``node`` (the id), ``span`` (the span in force: ``span``) and
-    ``width_px``.
+    The view's context: ``node`` (the id), ``span`` (the span in force: ``span``),
+    ``width_px``, and ``shared`` (the result of the nearest group with a ``prepare``,
+    only when there is one: ``prepare``).
 
-    Never raises: an unknown node, backend or view, or a view that raises, gives a
-    ``note`` element (the traceback goes to the log); notes from resolving are added
-    as a last ``note``.
+    Never raises: an unknown node, backend or view, a view that raises, or a shared step
+    that fails gives a ``note`` element (the traceback goes to the log); notes from
+    resolving are added as a last ``note``.
 
     Parameters
     ----------
     width_px
         The tile's last measured width in pixels (the shell's, in steps); None: not
         measured (before the first measure, downloads, reports).
+    memo
+        Where shared steps are kept (``prepare``); None: each run computes its own.
     """
     node = index(state).get(node_id)
     if node is None:
@@ -233,9 +296,16 @@ def run_node(state: State, node_id: str, backends: Mapping[str, Backend], *, exp
     if view is None:
         return [note(f"Not available: view {node.get('view')!r} of {backend.title}.")]
     values, notes = resolve(state, node_id, backends)
+    context: dict[str, object] = {"node": node_id, "span": span(node, backends), "width_px": width_px}
+    group = prepared_group(state, node_id, backends)
+    if group is not None:
+        ok, context["shared"] = prepare(state, group["id"], backends, memo=memo)
+        if not ok:
+            label = backend.groups[group["group"]].label
+            return [note(f"{group.get('title') or label}: the shared step failed (see the log).")]
     func = view.export if export and view.export else view.run
     try:
-        elements = func(values, {"node": node_id, "span": span(node, backends), "width_px": width_px})
+        elements = func(values, context)
     except Exception:  # noqa: BLE001 - a failing view must not break the app
         logger.exception("view failed: node=%s backend=%s view=%s time=%s", node_id, backend.id, node.get("view"), time.strftime("%Y-%m-%dT%H:%M:%S"))
         return [note(f"{view.label}: could not be computed (see the log).")]

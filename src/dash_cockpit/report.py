@@ -35,6 +35,7 @@ from dash_reportbuilder import (
 from dash_cockpit.core.backend import Backend, as_backend, as_lazy
 from dash_cockpit.core.elements import Element, Table
 from dash_cockpit.core.saved import MAX_JSON, decode_token, read_recipe, write_recipe
+from dash_cockpit.core.shared import Memo
 from dash_cockpit.core.state import (
     State,
     chain,
@@ -214,11 +215,14 @@ def elements(found: dict, backends: object, *, renderers: Renderers | None = Non
 
     A recipe over several pages gets a heading (level 1) where the page changes. A tile
     that gives only notes (an unknown view, a failure) is left out and named in
-    the notes; so is an element that cannot be written. An element of a kind outside
+    the notes; so is an element that cannot be written. A group's shared step runs once
+    per report and values. An element of a kind outside
     ``KINDS`` is written by ``kinds`` when it names the kind, else as its ``table``,
     else skipped with a note.
     """
     known = as_backends(backends)
+    # each group's shared step once per report
+    memo = Memo()
     state, items, notes = found["state"], [], []
     nodes = index(state)
     tiles_ = [i for i in found["order"] if i in nodes and not is_group(nodes[i])]
@@ -231,7 +235,7 @@ def elements(found: dict, backends: object, *, renderers: Renderers | None = Non
             current = on[node_id]
             items.append(HeadingElement(_title(nodes[current], known) if current in nodes else "Tiles", level=1))
         name = _title(node, known)
-        result = run_node(state, node_id, known, export=True)
+        result = run_node(state, node_id, known, export=True, memo=memo)
         if all(isinstance(e, dict) and e.get("kind") == "note" for e in result):
             notes.append(f"{name}: " + ("; ".join(str(e.get("data")) for e in result) or "nothing to show"))
             continue

@@ -21,6 +21,7 @@ from dash_cockpit.core.state import (
     page_of,
     pages,
     resolve,
+    shared_key,
     span,
 )
 from dash_cockpit.kit.components import control_box
@@ -108,12 +109,15 @@ def width_step(px: object) -> int | None:
 
 
 def resolved(state: State, node_id: str, backends: Mapping[str, Backend], *, width_px: int | None = None) -> dict:
-    """Return what a tile's ``resolved`` store holds: its values in force, their notes, its width (``width_px``) and a hash of what its run depends on."""
+    """Return what a tile's ``resolved`` store holds: its values in force, their notes, its width (``width_px``) and a hash of what its run depends on (with its shared step's group values)."""
     values, notes = resolve(state, node_id, backends)
     node = index(state).get(node_id, {})
     backend = backends.get(node.get("backend"))
     version = backend.version if backend else None
     depends = [node.get("backend"), version, node.get("view"), values, *([width_px] if width_px is not None else [])]
+    # the group's values its shared step reads: a tile that owns a key still follows them
+    shared = shared_key(state, node_id, backends)
+    depends += [list(shared)] if shared is not None else []
     return {"values": values, "notes": notes, "width_px": width_px, "hash": digest(depends)}
 
 
