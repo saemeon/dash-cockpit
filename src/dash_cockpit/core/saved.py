@@ -16,7 +16,7 @@ import zlib
 from collections.abc import Mapping
 
 from dash_cockpit.core.backend import AREA, ID, Backend, is_span
-from dash_cockpit.core.controls import MAX_STRING, coerce_one, default
+from dash_cockpit.core.controls import MAX_STRING, coerce_one, default, json_problem
 from dash_cockpit.core.state import Node, State, chain, new_id, own_controls
 
 #: The version of every saved format written here.
@@ -225,7 +225,8 @@ def read_state(obj: object) -> tuple[State | None, list[str]]:
     - a tile's ``span`` kept when it is one of ``SPANS``, a group's ``layout`` and a
       tile's ``area`` when they are names (``AREA``), else dropped;
     - titles at most ``MAX_TITLE`` characters; values JSON scalars or lists of them,
-      strings at most ``MAX_STRING`` characters (others dropped); unknown keys kept;
+      strings at most ``MAX_STRING`` characters, or objects and lists within the limits
+      of a ``json`` control (others dropped); unknown keys kept;
     - ``backend``, ``view`` and ``group`` are kept as strings: they are looked up in the
       app's backends when used, never imported.
     """
@@ -309,8 +310,11 @@ def _plain_scalar(value: object) -> bool:
 
 
 def _plain_value(value: object) -> bool:
-    if isinstance(value, list):
-        return len(value) <= MAX_NODES * 5 and all(_plain_scalar(v) for v in value)
+    if isinstance(value, list) and len(value) <= MAX_NODES * 5 and all(_plain_scalar(v) for v in value):
+        return True
+    if isinstance(value, dict | list):
+        # a json control's value: an object or a list within its limits
+        return json_problem(value) is None
     return _plain_scalar(value)
 
 

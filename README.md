@@ -19,7 +19,7 @@ keeps the state in one store and writes it into a link that reproduces the view.
 | Term | Meaning |
 |---|---|
 | backend | views and groups; a `Backend` or a plain mapping with the same keys (it imports nothing of dash-cockpit) |
-| control | one settable value as data (`Control`: select, multiselect, radio, checklist, switch, slider, range, number, action); its `section` names the collapsible section it is drawn in; a slider's or range's `updatemode`: `"mouseup"` (default, sent on release) or `"drag"` (sent while it moves, the tiles follow the hand); `hidden=True`: never drawn (not in the navbar or drawer, not offered as "Own"), but held, coerced, written by events and kept in links and presets |
+| control | one settable value as data (`Control`: select, multiselect, radio, checklist, switch, slider, range, number, action, json); its `section` names the collapsible section it is drawn in; a slider's or range's `updatemode`: `"mouseup"` (default, sent on release) or `"drag"` (sent while it moves, the tiles follow the hand); `hidden=True`: never drawn (not in the navbar or drawer, not offered as "Own"), but held, coerced, written by events and kept in links and presets |
 | view | `run(values, context) -> list[Element]`, with the tile's own controls (`context`: `node`, `span` in force, `width_px` below); optional `on_event`, `export`, `ownable` (the group keys a tile may own; default all), `span` (the tile's width: `1`, `2` or `"full"`, the whole row; default 1), `area` (its area in a layout template; default the view's key), `height` (`"auto"`: at least 280 px, a frameless tile its content's; `"tall"`: at least 560 px; or pixels, 80 to 4000, fixed and scrolled), `chrome` (False: no frame or title bar, the `⋯` menu in the top right corner, shown on hover or focus, faintly on touch screens) |
 | group | shared controls; a tile inherits from the groups it sits in, nearest first; optional `prepare(values, context) -> result`: a shared step (below) |
 | node | one entry of the state: a tile (a view) or a group, with its own values and an optional `parent`; a tile's `span` and `area` override its view's, a group's `layout` names its template (all kept in links) |
@@ -33,6 +33,19 @@ measured it, rounded to 50 px (`shell.frame.WIDTH_STEP`); None before the first 
 and in downloads, reports and headless runs. A tile re-runs when its width crosses a step
 (a resize settles for 150 ms first), never on every pixel. The widths are UI state
 (the store `ck-width`): not in links, presets or recipes.
+
+## JSON-valued controls
+
+`{"key": "pins", "label": "Pins", "kind": "json", "default": {}, "hidden": True}` holds a
+JSON object or list (default `{}`): pinned values by key, a selection with its order,
+anything a set of separate controls would spread out. Its value is coerced like any
+other: an object or a list (or text holding one), at most 10,000 characters compact
+(`core.controls.JSON_SIZE`) and 6 levels deep (`JSON_DEPTH`); anything else gives the
+default and a note. An optional `validate(value) -> problem or None` checks it further
+(a problem or an exception: the default and a note). It is kept in links and presets
+(the reader takes objects and lists within those limits; `v` stays 1) and written by
+`on_event` like any key. Usually `hidden`; one that is not is drawn as read-only text of
+its JSON (never an editable text box).
 
 ## Shared step per group
 

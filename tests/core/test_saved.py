@@ -102,7 +102,7 @@ def test_limits_of_the_reader():
     state, notes = saved.read_state({"v": 1, "nodes": nodes})
     assert len(state["nodes"]) == saved.MAX_NODES and "first 200" in notes[0]
     raw = {"v": 1, "nodes": [
-        {"id": "ok-1", "backend": "walk", "view": "line", "title": "t" * 500, "values": {"log": True, "long": "x" * 5000, "nested": [[1]], "seed": 3}},
+        {"id": "ok-1", "backend": "walk", "view": "line", "title": "t" * 500, "values": {"log": True, "long": "x" * 5000, "nested": [[[[[[[[1]]]]]]]], "seed": 3}},
         {"id": "ok-1", "backend": "walk", "view": "line", "values": {}},
         {"id": "../etc", "backend": "walk", "view": "line", "values": {}},
         {"id": "x", "backend": "walk;import os", "view": "line", "values": {}},

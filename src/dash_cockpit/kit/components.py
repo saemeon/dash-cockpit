@@ -5,6 +5,7 @@ action's: ``n_clicks``) holds the control's value as ``to_component`` writes it;
 ``from_component`` reads it back for coercion.
 """
 
+import json
 from collections.abc import Callable, Mapping
 
 from dash import dcc, html
@@ -65,6 +66,12 @@ def _action(control: Control, id_: dict, value: object) -> object:
     return html.Button(control.label, id=id_, n_clicks=0, type="button")
 
 
+def _json(control: Control, id_: dict, value: object) -> object:
+    # read only: its value is written by events, never typed
+    style = {"width": "100%", "fontFamily": "monospace", "fontSize": "0.8em", "resize": "vertical"}
+    return dcc.Textarea(value=value, id=id_, readOnly=True, rows=3, style=style)
+
+
 #: The component of each kind: ``(control, id, value) -> component``.
 COMPONENTS: Mapping[str, Callable[[Control, dict, object], object]] = {
     "select": _select,
@@ -76,15 +83,18 @@ COMPONENTS: Mapping[str, Callable[[Control, dict, object], object]] = {
     "range": _range,
     "number": _number,
     "action": _action,
+    "json": _json,
 }
 
 
 def to_component(control: Control, value: Value) -> object:
-    """Return a value as its component holds it: a switch ``[True]`` or ``[]``, several values a list."""
+    """Return a value as its component holds it: a switch ``[True]`` or ``[]``, several values a list, a ``json`` value its text."""
     if control.kind == "switch":
         return [True] if value else []
     if control.kind in ("checklist", "multiselect", "range"):
         return list(value or [])
+    if control.kind == "json":
+        return json.dumps(value, sort_keys=True, separators=(",", ":"))
     return value
 
 

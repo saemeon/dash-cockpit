@@ -7,15 +7,16 @@ controls are shown, from their ``when``.
 
 import json
 import math
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, fields
 
-Value = str | int | float | bool | None | list
+Value = str | int | float | bool | None | list | dict
 Condition = tuple[str | frozenset[str], tuple]
 
-#: The kinds of control. ``action`` is a button: it holds no value.
+#: The kinds of control. ``action`` is a button: it holds no value; ``json`` holds a
+#: JSON object or list.
 KINDS = frozenset(
-    {"select", "multiselect", "radio", "checklist", "switch", "slider", "range", "number", "action"}
+    {"select", "multiselect", "radio", "checklist", "switch", "slider", "range", "number", "action", "json"}
 )
 #: Kinds that choose among ``options``.
 CHOICE_KINDS = frozenset({"select", "multiselect", "radio", "checklist"})
@@ -25,6 +26,10 @@ LIST_KINDS = frozenset({"multiselect", "checklist", "range"})
 MAX_STRING = 1000
 #: When a slider or range sends its value: on release (``mouseup``) or while it moves (``drag``).
 UPDATEMODES = ("mouseup", "drag")
+#: The longest JSON a ``json`` control's value may be written as (compact), in characters.
+JSON_SIZE = 10_000
+#: The deepest nesting of a ``json`` control's value (an object in a list: 2).
+JSON_DEPTH = 6
 
 
 @dataclass(frozen=True)
@@ -41,10 +46,12 @@ class Control:
         One of ``KINDS``: ``select``, ``radio`` (one of ``options``), ``multiselect``,
         ``checklist`` (several of ``options``), ``switch`` (on or off), ``slider``,
         ``number`` (a number in ``[min, max]``), ``range`` (several numbers, sorted),
-        ``action`` (a button, no value).
+        ``action`` (a button, no value), ``json`` (a JSON object or list, at most
+        ``JSON_SIZE`` characters and ``JSON_DEPTH`` levels; usually ``hidden``, else
+        drawn read-only).
     default
         The value at first. None: the first option (none for several), else ``min``,
-        else the kind's empty value.
+        else the kind's empty value (``json``: ``{}``).
     options
         The choices, ordered: ``(value, label)`` pairs, or a mapping value -> label.
     min, max, step, marks
@@ -62,6 +69,9 @@ class Control:
         Never drawn (not in the navbar or the drawer, not offered as "Own"), but held
         like any other value: in force, coerced, written by events, kept in links and
         presets.
+    validate
+        A ``json`` control's: ``validate(value) -> problem or None``, after the checks
+        of shape and size; a problem (or an exception) gives the default and a note.
     """
 
     key: str
@@ -77,6 +87,7 @@ class Control:
     section: str = ""
     updatemode: str = "mouseup"
     hidden: bool = False
+    validate: "Callable[[object], str | None] | None" = None
 
 
 _FIELDS = frozenset(f.name for f in fields(Control))
@@ -86,7 +97,8 @@ def controls_of(spec: Iterable["Control | Mapping"]) -> list[Control]:
     """Return controls from controls or mappings with the same keys.
 
     Options become ``(value, label)`` pairs, ``when`` a tuple. Raises ``ValueError`` on
-    an unknown field, an unknown kind or update mode, a ``hidden`` not a bool, or a key used twice: a backend's controls are code,
+    an unknown field, an unknown kind or update mode, a ``hidden`` not a bool, a
+    ``validate`` not a function of a ``json`` control, or a key used twice: a backend's controls are code,
     checked once at set-up.
     """
     found = []
@@ -104,6 +116,8 @@ def controls_of(spec: Iterable["Control | Mapping"]) -> list[Control]:
             raise ValueError(f"control {item.key!r}: updatemode is one of {list(UPDATEMODES)}")
         if not isinstance(item.hidden, bool):
             raise ValueError(f"control {item.key!r}: hidden is True or False")
+        if item.validate is not None and (item.kind != "json" or not callable(item.validate)):
+            raise ValueError(f"control {item.key!r}: validate is a function, of a json control")
         options = None if item.options is None else tuple(_pairs(item.options))
         found.append(Control(**{**_asdict(item), "options": options, "when": _when(item.when)}))
     keys = [c.key for c in found]
@@ -160,6 +174,8 @@ def default(control: Control) -> Value:
         return None
     if control.default is not None:
         return plain(control.default)
+    if control.kind == "json":
+        return {}
     if control.options:
         return [] if control.kind in ("checklist", "multiselect") else options(control)[0][0]
     if control.min is not None:
@@ -219,14 +235,18 @@ def coerce_one(control: Control, value: object) -> tuple[Value, str | None]:
     Missing (None) gives the default without a note. Numbers are clamped to their range;
     a choice not among the options gives the default (``""`` stays when it is an
     option); several choices keep the known ones; a range is the numbers sorted; a
-    switch is True or False. A value of the wrong type, a nested list, an unhashable
-    item or a string over ``MAX_STRING`` characters gives the default and a note. The
-    result is JSON-plain (lists, not tuples).
+    switch is True or False; a ``json`` value is an object or a list (or text holding
+    one) within ``JSON_SIZE`` and ``JSON_DEPTH``, passing its ``validate``. A value of the
+    wrong type, a nested list, an unhashable item or a string over ``MAX_STRING``
+    characters gives the default and a note. The result is JSON-plain (lists, not
+    tuples).
     """
     if control.kind == "action":
         return None, None
     if value is None:
         return default(control), None
+    if control.kind == "json":
+        return _coerce_json(control, value)
     if isinstance(value, str) and len(value) > MAX_STRING:
         return default(control), f"{control.label}: text too long"
     if control.kind in LIST_KINDS:
@@ -247,6 +267,52 @@ def coerce_one(control: Control, value: object) -> tuple[Value, str | None]:
     if value == "":
         return default(control), None
     return default(control), f"{control.label}: {_short(value)} is not an option"
+
+
+def json_problem(value: object) -> str | None:
+    """Return why a value is not JSON within ``JSON_SIZE`` characters and ``JSON_DEPTH`` levels, or None."""
+    try:
+        text = json.dumps(value, allow_nan=False, separators=(",", ":"))
+    except (TypeError, ValueError, RecursionError):
+        return "not JSON"
+    if len(text) > JSON_SIZE:
+        return f"over {JSON_SIZE} characters"
+    if _depth(value) > JSON_DEPTH:
+        return f"nested deeper than {JSON_DEPTH}"
+    return None
+
+
+def _depth(value: object, level: int = 0) -> int:
+    if level > JSON_DEPTH:
+        return level
+    if isinstance(value, dict):
+        return max([_depth(v, level + 1) for v in value.values()], default=level + 1)
+    if isinstance(value, list | tuple):
+        return max([_depth(v, level + 1) for v in value], default=level + 1)
+    return level
+
+
+def _coerce_json(control: Control, value: object) -> tuple[Value, str | None]:
+    if isinstance(value, str):
+        if len(value) > JSON_SIZE:
+            return default(control), f"{control.label}: over {JSON_SIZE} characters"
+        try:
+            value = json.loads(value)
+        except (ValueError, RecursionError):
+            return default(control), f"{control.label}: not JSON"
+    if not isinstance(value, dict | list | tuple):
+        return default(control), f"{control.label}: {_short(value)} is not a JSON object or list"
+    if problem := json_problem(value):
+        return default(control), f"{control.label}: {problem}"
+    found = plain(value)
+    if control.validate is not None:
+        try:
+            problem = control.validate(found)
+        except Exception as error:  # noqa: BLE001 - a failing check is a problem, never a crash
+            problem = f"not valid ({type(error).__name__})"
+        if problem:
+            return default(control), f"{control.label}: {problem}"
+    return found, None
 
 
 def _coerce_list(control: Control, value: object) -> tuple[Value, str | None]:
