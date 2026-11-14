@@ -14,7 +14,7 @@ COLUMNS = 12
 ROW_HEIGHT = 24
 MARGIN = 16
 #: The rows of a tile of height ``auto`` and ``tall`` (``View.height``).
-ROWS = {"auto": 9, "tall": 15}
+ROWS = {"auto": 11, "tall": 15}
 #: The columns of a tile of each span (``View.span``): three tiles of span 1 to a row.
 SPAN_COLUMNS = {1: 4, 2: 8, "full": COLUMNS}
 

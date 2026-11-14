@@ -8,22 +8,22 @@ from dash_cockpit.grid import layout  # noqa: E402
 
 
 def test_rows_of_a_height():
-    assert layout.rows_of("auto") == 9 and layout.rows_of("tall") == 15
+    assert layout.rows_of("auto") == 11 and layout.rows_of("tall") == 15
     # enough rows of 24 px with gaps of 16 px for the pixels
-    assert layout.rows_of(80) == 3 and layout.rows_of(24) == 1 and layout.rows_of("odd") == 9
+    assert layout.rows_of(80) == 3 and layout.rows_of(24) == 1 and layout.rows_of("odd") == 11
 
 
 def test_from_template_spreads_the_columns_and_stacks_the_rows():
     found = layout.from_template((("level", "level"), ("growth", "summary")), [("a", "level"), ("b", "growth"), ("c", "summary")], {"b": "tall"})
-    assert found == {"a": [0, 0, 12, 9], "b": [0, 9, 6, 15], "c": [6, 9, 6, 15]}
+    assert found == {"a": [0, 0, 12, 11], "b": [0, 11, 6, 15], "c": [6, 11, 6, 15]}
     # an area spanning rows takes their height; a tile of no area of the template is left out
     found = layout.from_template((("a", "b"), ("a", "c")), [("x", "a"), ("y", "c"), ("z", "nowhere")], {})
-    assert found == {"x": [0, 0, 6, 18], "y": [6, 9, 6, 9]}
+    assert found == {"x": [0, 0, 6, 22], "y": [6, 11, 6, 11]}
 
 
 def test_from_spans_wraps_in_reading_order():
     found = layout.from_spans([("a", 1, "auto"), ("b", 2, "tall"), ("c", "full", 80), ("d", 1, "auto")])
-    assert found == {"a": [0, 0, 4, 9], "b": [4, 0, 8, 15], "c": [0, 15, 12, 3], "d": [0, 18, 4, 9]}
+    assert found == {"a": [0, 0, 4, 11], "b": [4, 0, 8, 15], "c": [0, 15, 12, 3], "d": [0, 18, 4, 11]}
 
 
 def test_saved_positions_win_and_the_others_go_below():
