@@ -19,6 +19,7 @@ from dash_cockpit.core.backend import (
     Values,
     group_defaults,
     is_span,
+    read_values,
 )
 from dash_cockpit.core.controls import Control, coerce, coerce_one
 from dash_cockpit.core.elements import Element, note
@@ -257,12 +258,13 @@ def prepared_group(state: State, node_id: str, backends: Mapping[str, Backend]) 
 
 
 def shared_key(state: State, node_id: str, backends: Mapping[str, Backend]) -> tuple | None:
-    """Return the key of a tile's shared step: its group node's backend, version, kind and id and a hash of the group's values in force; None without one."""
+    """Return the key of a tile's shared step: its group node's backend, version, kind and id and a hash of the values its ``prepare`` reads; None without one."""
     group = prepared_group(state, node_id, backends)
     if group is None:
         return None
+    backend = backends[group["backend"]]
     values, _ = resolve(state, group["id"], backends)
-    return _key(backends[group["backend"]], group, values)
+    return _key(backend, group, read_values(backend.groups[group["group"]], values))
 
 
 def _key(backend: Backend, group: Mapping, values: Values) -> tuple:
@@ -270,7 +272,10 @@ def _key(backend: Backend, group: Mapping, values: Values) -> tuple:
 
 
 def prepare(state: State, group_id: str, backends: Mapping[str, Backend], *, memo: Memo | None = None) -> tuple[bool, object]:
-    """Return whether a group node's shared step succeeded, and its result: ``prepare(values, {"node": id})`` with the group's values in force.
+    """Return whether a group node's shared step succeeded, and its result: ``prepare(values, {"node": id})`` with the group's values in force (those its ``reads`` names).
+
+    The result is kept by group node and the values it reads: a change of a key the
+    group does not read prepares nothing.
 
     Never raises: a ``prepare`` that raises gives ``(False, None)`` and its traceback goes
     to the log (once per memo and values).
@@ -286,7 +291,7 @@ def prepare(state: State, group_id: str, backends: Mapping[str, Backend], *, mem
     group = backend.groups.get(node.get("group")) if backend and is_group(node) else None
     if group is None or group.prepare is None:
         return False, None
-    values, _ = resolve(state, group_id, backends)
+    values = read_values(group, resolve(state, group_id, backends)[0])
 
     def compute() -> tuple[bool, object]:
         try:

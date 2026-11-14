@@ -105,7 +105,10 @@ still gets its group's result, and re-runs when the group's values change. `prep
 pure: the results are kept in a bounded memo keyed by the group node and a hash of its
 values (`dash_cockpit.core.Memo`, 32 entries, least recently used dropped), shared by
 the tiles' parallel requests: the first computes, the others wait. One that raises gives
-each tile a note and is logged once. Headless, `run_node(..., memo=Memo())` shares the
+each tile a note and is logged once. `reads=["n", ...]` names the keys `prepare`
+depends on: it gets only those, and only a change of one of them prepares again (the
+memo's key and the tiles' hash take only them); None (default): every key in force.
+Headless, `run_node(..., memo=Memo())` shares the
 steps across calls (without a memo each call prepares); a report and the app keep one
 memo each. A tile without a group with a `prepare` gets no `shared` key.
 

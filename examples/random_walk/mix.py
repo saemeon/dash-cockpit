@@ -156,7 +156,8 @@ BACKEND = {
     "id": "mix",
     "title": "Mix",
     "version": 1,
-    "groups": {"weights": {"label": "Weights", "controls": WEIGHTS, "prepare": prepare, "layouts": LAYOUTS}},
+    # prepare reads the weights only: a lock or the live switch prepares nothing
+    "groups": {"weights": {"label": "Weights", "controls": WEIGHTS, "prepare": prepare, "reads": [f"w_{k}" for k in WALKS], "layouts": LAYOUTS}},
     "views": {
         "headline": {"label": "Headline", "run": headline, "chrome": False},
         "rows": {"label": "Walks", "run": rows, "on_event": rows_event, "span": "full"},

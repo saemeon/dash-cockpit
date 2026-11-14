@@ -166,3 +166,44 @@ def test_check_backend_runs_the_prepare_and_passes_its_result():
     assert problems == ["group 'g': prepare raised RuntimeError: no"]
     with pytest.raises(ValueError, match="prepare"):
         as_backend({"id": "b", "groups": {"g": {"label": "G", "prepare": 3}}, "views": {}})
+
+
+def _reading(reads):
+    return as_backend(
+        {
+            "id": "b",
+            "title": "B",
+            "groups": {
+                "g": {
+                    "label": "G",
+                    "controls": [{"key": "n", "label": "N", "kind": "number", "default": 1, "step": 1}, {"key": "colour", "label": "C", "kind": "select", "options": ["red", "blue"]}],
+                    "prepare": _prepare,
+                    "reads": reads,
+                }
+            },
+            "views": {"v": {"label": "V", "run": _echo}},
+        }
+    )
+
+
+def test_a_change_of_a_key_the_group_does_not_read_prepares_nothing():
+    backends, memo, state = {"b": _reading(["n"])}, Memo(), _state()
+    run_node(state, "b-2", backends, memo=memo)
+    assert CALLS == [{"n": 1}]  # prepare gets only the keys it reads
+    recoloured = set_values(state, "b-1", {"colour": "blue"})
+    assert shared_key(recoloured, "b-2", backends) == shared_key(state, "b-2", backends)
+    run_node(recoloured, "b-3", backends, memo=memo)
+    assert len(CALLS) == 1
+    run_node(set_values(state, "b-1", {"n": 2}), "b-3", backends, memo=memo)
+    assert CALLS[-1] == {"n": 2} and len(CALLS) == 2
+
+
+def test_without_reads_every_key_counts():
+    backends, state = {"b": _reading(None)}, _state()
+    assert shared_key(set_values(state, "b-1", {"colour": "blue"}), "b-2", backends) != shared_key(state, "b-2", backends)
+
+
+def test_reads_is_checked():
+    with pytest.raises(ValueError, match="'reads' is a list of keys"):
+        _reading("n")
+    assert check_backend(_reading(["n", "nope"])) == ["group 'g': 'reads' names keys no group declares: ['nope']"]

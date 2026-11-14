@@ -134,6 +134,9 @@ class Group:
         A tile gets the result of the nearest group of its chain with a ``prepare``;
         a nested group's ``prepare`` sees its own values, not another group's result.
         One that raises gives the tiles a note (logged once). None: no shared step.
+    reads
+        The keys ``prepare`` depends on: it gets only these (those in force), and only
+        a change of one of them prepares again. None: every key in force.
     layouts
         Layout templates of its tiles by name: rows of area names, as CSS
         ``grid-template-areas`` (``.`` an empty cell; each area a rectangle), a row a
@@ -146,6 +149,7 @@ class Group:
     on_event: Callable[[Values, Event, Context], Values] | None = None
     prepare: Callable[[Values, Context], object] | None = None
     layouts: Mapping[str, Sequence[Sequence[str]]] = field(default_factory=dict)
+    reads: Sequence[str] | None = None
 
 
 @dataclass(frozen=True)
@@ -318,7 +322,23 @@ def _group(key: str, obj: object) -> Group:
         on_event=_get(obj, "on_event"),
         prepare=prepare,
         layouts=layouts_of(key, _get(obj, "layouts")),
+        reads=_reads(key, _get(obj, "reads")),
     )
+
+
+def _reads(key: str, raw: object) -> tuple[str, ...] | None:
+    if raw is None:
+        return None
+    if isinstance(raw, str) or not isinstance(raw, Sequence | set | frozenset) or not all(isinstance(k, str) for k in raw):
+        raise ValueError(f"group {key!r}: 'reads' is a list of keys")
+    return tuple(raw)
+
+
+def read_values(group: Group, values: Values) -> Values:
+    """Return the values a group's ``prepare`` gets: those its ``reads`` names (all without ``reads``)."""
+    if group.reads is None:
+        return dict(values)
+    return {k: values[k] for k in group.reads if k in values}
 
 
 def as_backend(obj: "Backend | Mapping") -> Backend:
@@ -363,6 +383,7 @@ def check_backend(backend: Backend, *, kinds: Iterable[str] = ()) -> list[str]:
     - every ``when`` names a declared key (a view's: its own or a group's);
     - no group and view share a key with a different kind;
     - every key a view's ``ownable`` names is a group's;
+    - every key a group's ``reads`` names is a group's;
     - every group's ``prepare`` with default values does not raise;
     - every view's ``run`` with default values (and, when a group has a ``prepare``,
       the first such group's result as ``context["shared"]``) returns a list of
@@ -392,13 +413,16 @@ def check_backend(backend: Backend, *, kinds: Iterable[str] = ()) -> list[str]:
     for key, view in backend.views.items():
         if view.ownable is not None and (unknown := sorted(set(view.ownable) - set(group_keys))):
             problems.append(f"view {key!r}: 'ownable' names keys no group declares: {unknown}")
+    for key, group in backend.groups.items():
+        if group.reads is not None and (unknown := sorted(set(group.reads) - set(group_keys))):
+            problems.append(f"group {key!r}: 'reads' names keys no group declares: {unknown}")
     shared = group_defaults(backend)
     context: dict[str, object] = {"node": "check", "theme": theme_of()}
     for key, group in backend.groups.items():
         if group.prepare is None:
             continue
         try:
-            result = group.prepare({**shared, **defaults(group.controls)}, {"node": "check"})
+            result = group.prepare(read_values(group, {**shared, **defaults(group.controls)}), {"node": "check"})
         except Exception as error:  # noqa: BLE001 - every failure is a problem to report
             problems.append(f"group {key!r}: prepare raised {type(error).__name__}: {error}")
             continue
