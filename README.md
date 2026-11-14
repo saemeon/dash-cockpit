@@ -126,7 +126,8 @@ A tile is placed in the area its node's `area` names, else its view's `area`, el
 area named like its view's key; the first tile of an area takes it, the others (and the
 tiles of no area of the template) follow in the grid of spans. A group node uses its
 `layout` if its group declares that name, else the first template; a group with
-several offers a choice in its settings (the page redraws; kept in links). Without
+several offers a choice (a page: at the top of the sidebar; a nested group: in its
+settings), and the page redraws; the choice is kept in links. Without
 templates, the grid of spans as before. Below 62em (`shell.frame.TEMPLATE_BREAKPOINT`)
 a template stands in one column, in the order its areas first appear. Nested groups
 (bands) take templates too.
@@ -170,7 +171,12 @@ A backend's tests call `dash_cockpit.check_backend(dash_cockpit.as_backend(BACKE
 The example: `examples/random_walk/` (`uv run python app.py`, or `two_series.py` for two
 nested series). A click on the level sets the series' months; every tile of the group
 follows. Its second page, the mix (`mix.py`, drawn with the element kinds of
-`elements.py`), has a slider and a lock per walk inside a tile a whole row wide.
+`elements.py`), has a slider and a lock per walk inside a tile a whole row wide. It
+shows the optional features: the group's `prepare` simulates the walks once per change
+of the weights for its four tiles (each run logged: `mix: prepared`), the page is laid
+out by a template (`dashboard`, or `stacked` from the page's settings), the headline is
+a frameless tile holding a `columns` element, and the locks are one hidden `json`
+control (walk -> the weight it was locked at).
 
 ## Write-back
 

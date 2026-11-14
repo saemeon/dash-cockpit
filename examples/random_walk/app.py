@@ -3,6 +3,7 @@
 Run from this folder: ``uv run python app.py`` (port from ``PORT``, default 8050).
 """
 
+import logging
 import os
 
 from backend import BACKEND
@@ -10,6 +11,10 @@ from elements import ELEMENTS
 from mix import BACKEND as MIX
 
 import dash_cockpit
+
+# the mix's shared step logs each run: one per change of the weights
+logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(name)s %(message)s")
+logging.getLogger("random_walk").setLevel(logging.INFO)
 
 app = dash_cockpit.build([BACKEND, MIX], title="Random walk", elements=ELEMENTS)
 
