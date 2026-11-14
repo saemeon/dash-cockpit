@@ -7,16 +7,19 @@ controls are shown, from their ``when``.
 
 import json
 import math
+import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, fields
 
 Value = str | int | float | bool | None | list | dict
 Condition = tuple[str | frozenset[str], tuple]
 
+#: The ids of backends and nodes.
+ID = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
 #: The kinds of control. ``action`` is a button: it holds no value; ``json`` holds a
-#: JSON object or list.
+#: JSON object or list; ``ref`` names another group node (a reference) or none (``""``).
 KINDS = frozenset(
-    {"select", "multiselect", "radio", "checklist", "switch", "slider", "range", "number", "action", "json"}
+    {"select", "multiselect", "radio", "checklist", "switch", "slider", "range", "number", "action", "json", "ref"}
 )
 #: Kinds that choose among ``options``.
 CHOICE_KINDS = frozenset({"select", "multiselect", "radio", "checklist"})
@@ -48,7 +51,9 @@ class Control:
         ``number`` (a number in ``[min, max]``), ``range`` (several numbers, sorted),
         ``action`` (a button, no value), ``json`` (a JSON object or list, at most
         ``JSON_SIZE`` characters and ``JSON_DEPTH`` levels; usually ``hidden``, else
-        drawn read-only).
+        drawn read-only), ``ref`` (the id of another group node of the same backend and
+        group, the reference, or ``""`` for none; declared by a group, its choices
+        drawn from the state).
     default
         The value at first. None: the first option (none for several), else ``min``,
         else the kind's empty value (``json``: ``{}``).
@@ -176,6 +181,8 @@ def default(control: Control) -> Value:
         return plain(control.default)
     if control.kind == "json":
         return {}
+    if control.kind == "ref":
+        return ""
     if control.options:
         return [] if control.kind in ("checklist", "multiselect") else options(control)[0][0]
     if control.min is not None:
@@ -247,6 +254,10 @@ def coerce_one(control: Control, value: object) -> tuple[Value, str | None]:
         return default(control), None
     if control.kind == "json":
         return _coerce_json(control, value)
+    if control.kind == "ref":
+        if value == "" or (isinstance(value, str) and ID.match(value)):
+            return value, None
+        return default(control), f"{control.label}: {_short(value)} is not a node id"
     if isinstance(value, str) and len(value) > MAX_STRING:
         return default(control), f"{control.label}: text too long"
     if control.kind in LIST_KINDS:

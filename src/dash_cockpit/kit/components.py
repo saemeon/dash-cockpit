@@ -72,6 +72,11 @@ def _json(control: Control, id_: dict, value: object) -> object:
     return dcc.Textarea(value=value, id=id_, readOnly=True, rows=3, style=style)
 
 
+def _ref(control: Control, id_: dict, value: object) -> object:
+    # the choices come with the control (the shell fills its options from the state)
+    return dcc.Dropdown([{"label": "None", "value": ""}, *_options(control)], value or "", id=id_, clearable=False)
+
+
 #: The component of each kind: ``(control, id, value) -> component``.
 COMPONENTS: Mapping[str, Callable[[Control, dict, object], object]] = {
     "select": _select,
@@ -84,6 +89,7 @@ COMPONENTS: Mapping[str, Callable[[Control, dict, object], object]] = {
     "number": _number,
     "action": _action,
     "json": _json,
+    "ref": _ref,
 }
 
 

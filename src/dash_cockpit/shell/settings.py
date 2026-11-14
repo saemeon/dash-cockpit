@@ -16,7 +16,7 @@ from dash_cockpit.core.state import (
 )
 from dash_cockpit.kit.components import control_box
 from dash_cockpit.kit.ids import cid
-from dash_cockpit.shell.frame import controls_panel, sectioned
+from dash_cockpit.shell.frame import controls_panel, sectioned, with_choices
 
 #: The prefix of the keys of the inherited controls' sections.
 FROM = "from:"
@@ -47,7 +47,7 @@ def body(state: State, node_id: str, backends: Mapping[str, Backend]) -> list:
     for control in above:
         own = control.key in held
         switch = dmc.Switch(id=cid(node_id, "own", control.key), checked=own, label=f"Own: {control.label}", size="xs", mb=4)
-        drawn[control.key] = [switch, control_box(control, node_id, values.get(control.key))] if own else [switch]
+        drawn[control.key] = [switch, control_box(with_choices(control, state, node_id, backends), node_id, values.get(control.key))] if own else [switch]
     return [*parts, *sectioned(node_id, above, drawn, prefix=FROM)]
 
 

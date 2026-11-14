@@ -1,7 +1,8 @@
 """A synthetic backend: a random walk, one group of shared controls and three views.
 
 A click on the level sets the months of the series (every tile of the group follows);
-the group's Reset button sets its defaults.
+the group's Reset button sets its defaults. With a reference (``pages.py`` adds a
+"Compare with" control), the level draws it dashed and the summary lists its last level.
 
 Plain mappings, the standard library and plotly only; it imports nothing of dash-cockpit.
 """
@@ -44,7 +45,13 @@ def _growth(levels: list[float]) -> list[float]:
 def line(values: dict, context: dict) -> list[dict]:
     """The level over time."""
     y = _series(values)
-    fig = go.Figure(go.Scatter(x=list(range(1, len(y) + 1)), y=y, mode="lines"))
+    fig = go.Figure(go.Scatter(x=list(range(1, len(y) + 1)), y=y, mode="lines", name="This series"))
+    # the reference: the same view settings (months, log scale), its own group values
+    ref = context.get("reference")
+    if ref:
+        r = _series(ref["values"])
+        fig.add_scatter(x=list(range(1, len(r) + 1)), y=r, mode="lines", name="Compared with", line={"dash": "dash"})
+    fig.update_layout(showlegend=bool(ref), legend={"orientation": "h", "y": 1.1})
     fig.update_yaxes(type="log" if values["log"] else "linear")
     fig.update_layout(margin={"l": 40, "r": 10, "t": 10, "b": 30})
     table = {"columns": ["month", "level"], "rows": [[i + 1, v] for i, v in enumerate(y)]}
@@ -66,6 +73,9 @@ def summary(values: dict, context: dict) -> list[dict]:
     y = _series(values)
     g = _growth(y)
     rows = [["last level", y[-1]], ["mean growth", statistics.fmean(g)], ["sd of growth", statistics.stdev(g)]]
+    ref = context.get("reference")
+    if ref:
+        rows.append(["last level compared with", _series(ref["values"])[-1]])
     width = context.get("width_px")
     tile = f"Tile: span {context.get('span', 1)}, " + (f"about {width} px wide." if width else "width not measured.")
     return [

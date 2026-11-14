@@ -19,8 +19,8 @@ keeps the state in one store and writes it into a link that reproduces the view.
 | Term | Meaning |
 |---|---|
 | backend | views and groups; a `Backend` or a plain mapping with the same keys (it imports nothing of dash-cockpit) |
-| control | one settable value as data (`Control`: select, multiselect, radio, checklist, switch, slider, range, number, action, json); its `section` names the collapsible section it is drawn in; a slider's or range's `updatemode`: `"mouseup"` (default, sent on release) or `"drag"` (sent while it moves, the tiles follow the hand); `hidden=True`: never drawn (not in the navbar or drawer, not offered as "Own"), but held, coerced, written by events and kept in links and presets |
-| view | `run(values, context) -> list[Element]`, with the tile's own controls (`context`: `node`, `span` in force, `width_px` and `theme` below, `shared` with a group's `prepare`); optional `on_event`, `export`, `ownable` (the group keys a tile may own; default all), `span` (the tile's width: `1`, `2` or `"full"`, the whole row; default 1), `area` (its area in a layout template; default the view's key), `height` (`"auto"`: at least 280 px, a frameless tile its content's; `"tall"`: at least 560 px; or pixels, 80 to 4000, fixed and scrolled), `chrome` (False: no frame or title bar, the `⋯` menu in the top right corner, shown on hover or focus, faintly on touch screens), `refresh` (seconds between automatic re-runs, below) |
+| control | one settable value as data (`Control`: select, multiselect, radio, checklist, switch, slider, range, number, action, json, ref); its `section` names the collapsible section it is drawn in; a slider's or range's `updatemode`: `"mouseup"` (default, sent on release) or `"drag"` (sent while it moves, the tiles follow the hand); `hidden=True`: never drawn (not in the navbar or drawer, not offered as "Own"), but held, coerced, written by events and kept in links and presets |
+| view | `run(values, context) -> list[Element]`, with the tile's own controls (`context`: `node`, `span` in force, `width_px` and `theme` below, `shared` with a group's `prepare`, `reference` (None or the group compared with), and in the app `user`, `locale`, `request_id` when known); optional `description`, `link`, `menu` (the tile menu, below), optional `on_event`, `export`, `ownable` (the group keys a tile may own; default all), `span` (the tile's width: `1`, `2` or `"full"`, the whole row; default 1), `area` (its area in a layout template; default the view's key), `height` (`"auto"`: at least 280 px, a frameless tile its content's; `"tall"`: at least 560 px; or pixels, 80 to 4000, fixed and scrolled), `chrome` (False: no frame or title bar, the `⋯` menu in the top right corner, shown on hover or focus, faintly on touch screens), `refresh` (seconds between automatic re-runs, below) |
 | group | shared controls; a tile inherits from the groups it sits in, nearest first; optional `prepare(values, context) -> result`: a shared step (below) |
 | node | one entry of the state: a tile (a view) or a group, with its own values and an optional `parent`; a tile's `span` and `area` override its view's, a group's `layout` names its template (all kept in links) |
 | element | `{"kind": "figure" \| "table" \| "text" \| "note", "data": ...}`; containers `columns` and `stack` hold other elements (below) |
@@ -209,6 +209,39 @@ dash_cockpit.build(BACKEND, title="Scenario", start=START, pages=[
   the page's tiles.
 
 Example: `examples/random_walk/pages.py`.
+
+## References
+
+A group may declare one control of kind `ref` (at most one per backend, in a group;
+`check_backend` says): its value names another group node of the same backend and
+group, the reference, or `""` (none, the default). Every tile under the group gets
+
+```python
+context["reference"] = None | {
+    "node": "walk-5",     # the reference group node
+    "values": {...},      # the tile's values as if it sat under that node
+    "shared": ...,        # the result of that chain's prepare, or None
+}
+```
+
+- The values are resolved as if the tile sat under the reference node: its chain, then
+  the tile's own values (its view's keys and the keys it owns) on top. So a log scale
+  or an owned horizon applies to both, and only the group values differ: draw the
+  reference beside the tile's own series and they compare.
+- `shared` is the reference chain's shared step (the memo keyed by that group node and
+  its values, shared with that group's own tiles); None without one.
+- One level, no cycles: the reference's own reference is not followed, and a node of
+  the tile's own chain is no reference. A value that names no such group gives None
+  and a note under the tile (a link may have renamed it).
+- The control is drawn as a choice of those group nodes, by title, and "None"; it is
+  a value like any other: inherited, owned by a tile ("Own"), in links and presets,
+  and written by `on_event` (a "Compare" action returns `{"compare": "walk-5"}`). An
+  event never writes into the reference node.
+- A tile re-runs when its reference's values or shared step change (they are in its
+  hash). On app pages, the groups compared with are drawn in the sidebar after the
+  page's own groups, so a baseline without tiles is edited there.
+
+Example: `examples/random_walk/pages.py` (a scenario compared with a baseline).
 
 ## Quick start
 

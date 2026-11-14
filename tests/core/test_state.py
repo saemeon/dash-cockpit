@@ -193,7 +193,7 @@ def test_run_node_passes_the_span_and_width_in_the_context(state, backends):
     run_node(state, "walk-2", found, export=True, width_px=1200)
     light = theme()
     assert seen == [
-        {"node": "walk-2", "span": 2, "width_px": None, "theme": light},
-        {"node": "walk-4", "span": 1, "width_px": 650, "theme": light},
-        {"node": "walk-2", "span": "full", "width_px": 1200, "theme": light},
+        {"node": "walk-2", "span": 2, "width_px": None, "theme": light, "reference": None},
+        {"node": "walk-4", "span": 1, "width_px": 650, "theme": light, "reference": None},
+        {"node": "walk-2", "span": "full", "width_px": 1200, "theme": light, "reference": None},
     ]

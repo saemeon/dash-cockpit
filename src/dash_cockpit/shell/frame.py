@@ -1,5 +1,6 @@
 """A page as components: the tile frame with its ``⋯`` menu, nested groups as bands, the navbar's group controls."""
 
+import dataclasses
 import hashlib
 import json
 import math
@@ -22,6 +23,9 @@ from dash_cockpit.core.state import (
     own_controls,
     page_of,
     pages,
+    ref_choices,
+    reference,
+    reference_key,
     resolve,
     shared_key,
     span,
@@ -189,6 +193,9 @@ def resolved(state: State, node_id: str, backends: Mapping[str, Backend], *, wid
     # the group's values its shared step reads: a tile that owns a key still follows them
     shared = shared_key(state, node_id, backends)
     depends += [list(shared)] if shared is not None else []
+    # the reference's values and shared step: a change of the reference group re-runs the tile
+    compared = reference_key(state, node_id, backends)
+    depends += [["reference", *compared]] if compared is not None else []
     found = {"values": values, "notes": notes, "width_px": width_px, "theme": scheme, "hash": digest(depends)}
     return found
 
@@ -381,6 +388,8 @@ def app_page(state: State, page: Page, pages: list[Page], backends: Mapping[str,
     nodes = index(state)
     tiles = placed(page, state)
     groups = page_groups(state, [n for n, _ in tiles])
+    # the groups compared with are edited here too, after the page's own
+    groups += [g for g in compared(state, [n for n, _ in tiles], backends) if g not in groups]
     notes = [f"{page.label}: no tile {node_id!r} (renamed or dropped by a link)." for node_id in missing(page, state)]
     if page.id == pages[0].id and (rest := unplaced(pages, state)):
         notes.append("Not on any page: " + ", ".join(title(nodes[n], backends) for n in rest) + ".")
@@ -402,6 +411,23 @@ def app_nav(pages: list[Page], current: str | None) -> list:
         dcc.Link(dmc.Badge(p.label, variant="filled" if p.id == current else "light", style={"cursor": "pointer"}), href="/" + p.id, refresh=False)
         for p in pages
     ]
+
+
+def with_choices(control: Control, state: State, node_id: str, backends: Mapping[str, Backend]) -> Control:
+    """Return a control as drawn at a node: a ``ref`` control with the group nodes it may name as its options (``core.state.ref_choices``), any other as it is."""
+    if control.kind != "ref":
+        return control
+    choices = tuple((n["id"], title(n, backends)) for n in ref_choices(state, node_id, backends))
+    return dataclasses.replace(control, options=choices)
+
+
+def compared(state: State, node_ids: list[str], backends: Mapping[str, Backend]) -> list[str]:
+    """Return the group nodes these tiles compare with (their references), each once, in reading order."""
+    found = set()
+    for node_id in node_ids:
+        ref, _ = reference(state, node_id, backends, prepared=False)
+        found |= {ref["node"]} if ref else set()
+    return [n["id"] for n in state["nodes"] if n["id"] in found]
 
 
 def section_style(shown: bool) -> dict:
@@ -453,7 +479,7 @@ def controls_panel(state: State, node_id: str, backends: Mapping[str, Backend], 
     controls = [c for c in own_controls(node, backends) if not c.hidden]
     values, _ = resolve(state, node_id, backends)
     shown = visible(controls, values)
-    boxes = {c.key: [control_box(c, node_id, values.get(c.key), shown=shown[c.key])] for c in controls}
+    boxes = {c.key: [control_box(with_choices(c, state, node_id, backends), node_id, values.get(c.key), shown=shown[c.key])] for c in controls}
     head = [dmc.Text(title(node, backends), fw=600, mb="sm")] if heading else []
     if node.get("backend") not in backends:
         return [*head, dmc.Text("Not available.", c="dimmed", size="sm")]

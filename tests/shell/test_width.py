@@ -72,8 +72,8 @@ def test_the_run_context_carries_the_span_and_width():
         return json.loads(body[0]["props"]["children"][0]["props"]["children"])
 
     light = {"scheme": "light", "palette": PALETTES["light"]}
-    assert context("w-2", widths["w-2"]) == {"node": "w-2", "span": 1, "width_px": 600, "theme": light}
-    assert context("w-3", held["w-3"]) == {"node": "w-3", "span": "full", "width_px": None, "theme": light}
+    assert context("w-2", widths["w-2"]) == {"node": "w-2", "span": 1, "width_px": 600, "theme": light, "reference": None}
+    assert context("w-3", held["w-3"]) == {"node": "w-3", "span": "full", "width_px": None, "theme": light, "reference": None}
     # headless (no resolved store): not measured
     assert context("w-2", None)["width_px"] is None
 

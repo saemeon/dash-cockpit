@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from typing import TypedDict
 
 from dash_cockpit.core.controls import (
+    ID,
     Control,
     Value,
     coerce_one,
@@ -23,8 +24,6 @@ from dash_cockpit.core.theme import theme as theme_of
 
 Values = dict[str, Value]
 Context = Mapping[str, object]
-#: The ids of backends and nodes.
-ID = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
 #: The widths of a tile in the grid's columns: one, two, or the whole row.
 SPANS = (1, 2, "full")
 #: The events of a figure a view may ask for: a click on a point, a selection, a zoom
@@ -490,6 +489,7 @@ def check_backend(backend: Backend, *, kinds: Iterable[str] = ()) -> list[str]:
     - no group and view share a key with a different kind;
     - every key a view's ``ownable`` names is a group's;
     - every key a group's ``reads`` names is a group's;
+    - a ``ref`` control is declared by a group, at most one per backend;
     - every group's ``prepare`` with default values does not raise;
     - every view's ``run`` with default values (and, when a group has a ``prepare``,
       the first such group's result as ``context["shared"]``) returns a list of
@@ -519,11 +519,16 @@ def check_backend(backend: Backend, *, kinds: Iterable[str] = ()) -> list[str]:
     for key, view in backend.views.items():
         if view.ownable is not None and (unknown := sorted(set(view.ownable) - set(group_keys))):
             problems.append(f"view {key!r}: 'ownable' names keys no group declares: {unknown}")
+    refs = [(f"group {k!r}", c.key) for k, g in backend.groups.items() for c in g.controls if c.kind == "ref"]
+    refs += [(f"view {k!r}", c.key) for k, v in backend.views.items() for c in v.controls if c.kind == "ref"]
+    problems += [f"{owner}: the ref control {key!r} belongs to a group" for owner, key in refs if owner.startswith("view")]
+    if len(refs) > 1:
+        problems.append(f"at most one ref control per backend, not {len(refs)}: {[k for _, k in refs]}")
     for key, group in backend.groups.items():
         if group.reads is not None and (unknown := sorted(set(group.reads) - set(group_keys))):
             problems.append(f"group {key!r}: 'reads' names keys no group declares: {unknown}")
     shared = group_defaults(backend)
-    context: dict[str, object] = {"node": "check", "theme": theme_of()}
+    context: dict[str, object] = {"node": "check", "theme": theme_of(), "reference": None}
     for key, group in backend.groups.items():
         if group.prepare is None:
             continue

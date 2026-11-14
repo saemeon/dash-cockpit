@@ -308,6 +308,86 @@ def prepare(state: State, group_id: str, backends: Mapping[str, Backend], *, mem
     return memo.get(_key(backend, node, values), compute)  # type: ignore[return-value]
 
 
+def _ref_holder(state: State, node_id: str, backends: Mapping[str, Backend]) -> tuple[Node | None, Control | None]:
+    """Return the nearest group node of a node's chain (itself included) whose group declares a ``ref`` control, and that control; ``(None, None)`` without one."""
+    nodes, _ = _chain_of_backend(state, node_id)
+    for node in reversed(nodes):
+        if is_group(node):
+            found = [c for c in own_controls(node, backends) if c.kind == "ref"]
+            if found:
+                return node, found[0]
+    return None, None
+
+
+def ref_choices(state: State, node_id: str, backends: Mapping[str, Backend]) -> list[Node]:
+    """Return the group nodes a node's reference may name: those of the same backend and group as the group that declares the ``ref`` control, other than the nodes of its own chain, in reading order."""
+    holder, _ = _ref_holder(state, node_id, backends)
+    if holder is None:
+        return []
+    own = {n["id"] for n in chain(state, node_id)[0]}
+    return [n for n in state["nodes"] if is_group(n) and n.get("backend") == holder.get("backend") and n.get("group") == holder.get("group") and n["id"] not in own]
+
+
+def _virtual(state: State, node_id: str, target: str) -> tuple[State, str]:
+    """Return the state with a copy of the node placed under ``target``, and the copy's id (never a valid node id, so never another node's)."""
+    node = index(state)[node_id]
+    copy_id = "ref:" + node_id
+    placed: Node = {**node, "id": copy_id, "parent": target}  # type: ignore[typeddict-item]
+    return {**state, "nodes": [*state["nodes"], placed]}, copy_id
+
+
+def reference(state: State, node_id: str, backends: Mapping[str, Backend], *, memo: Memo | None = None, prepared: bool = True) -> tuple[dict | None, list[str]]:
+    """Return a tile's reference, ``{"node", "values", "shared"}``, or None, and notes.
+
+    The reference is the value of the ``ref`` control in force: the id of a group node
+    of the same backend and group as the group that declares it, not of the tile's own
+    chain. Its values are the tile's resolved as if it sat under the reference node:
+    the reference's chain, then the tile's own values (its view's keys and those it
+    owns) on top, so only the group values differ. ``shared`` is the result of the
+    reference chain's nearest ``prepare`` (None without one). One level: the
+    reference's own reference is not followed. A reference that names no such node
+    gives None and a note.
+
+    Parameters
+    ----------
+    memo
+        Where shared steps are kept (``prepare``).
+    prepared
+        False: ``shared`` is not computed (None).
+    """
+    holder, control = _ref_holder(state, node_id, backends)
+    if holder is None:
+        return None, []
+    values, _ = resolve(state, node_id, backends)
+    target = values.get(control.key)
+    if not target:
+        return None, []
+    nodes = index(state)
+    other = nodes.get(target)
+    own = {n["id"] for n in chain(state, node_id)[0]}
+    if other is None or not is_group(other) or other.get("backend") != holder.get("backend") or other.get("group") != holder.get("group"):
+        return None, [f"{control.label}: no group {target!r} like {holder['id']!r} to compare with"]
+    if target in own:
+        return None, [f"{control.label}: {target!r} is in this tile's own chain"]
+    virtual, copy_id = _virtual(state, node_id, target)
+    found, notes = resolve(virtual, copy_id, backends)
+    shared = None
+    group = prepared_group(virtual, copy_id, backends)
+    if prepared and group is not None:
+        ok, shared = prepare(virtual, group["id"], backends, memo=memo)
+        shared = shared if ok else None
+    return {"node": target, "values": found, "shared": shared}, notes
+
+
+def reference_key(state: State, node_id: str, backends: Mapping[str, Backend]) -> tuple | None:
+    """Return what a tile's reference depends on: its node, its values and its shared step's key; None without a reference."""
+    found, _ = reference(state, node_id, backends, prepared=False)
+    if found is None:
+        return None
+    virtual, copy_id = _virtual(state, node_id, found["node"])
+    return (found["node"], digest(found["values"]), shared_key(virtual, copy_id, backends))
+
+
 def run_node(
     state: State,
     node_id: str,
@@ -322,9 +402,10 @@ def run_node(
     """Return a node's elements: resolve, then its view's ``export`` (if ``export`` and the view has one) or ``run``.
 
     The view's context: ``node`` (the id), ``span`` (the span in force: ``span``),
-    ``width_px``, ``theme`` (the colour scheme and palette tokens, ``core.theme.theme``)
-    and ``shared`` (the result of the nearest group with a ``prepare``, only when there
-    is one: ``prepare``).
+    ``width_px``, ``theme`` (the colour scheme and palette tokens, ``core.theme.theme``),
+    ``shared`` (the result of the nearest group with a ``prepare``, only when there
+    is one: ``prepare``) and ``reference`` (``reference``: the group compared with, or
+    None).
 
     Never raises: an unknown node, backend or view, a view that raises, or a shared step
     that fails gives a ``note`` element (the traceback goes to the log); notes from
@@ -364,6 +445,8 @@ def run_node(
         if not ok:
             label = backend.groups[group["group"]].label
             return [note(f"{group.get('title') or label}: the shared step failed (see the log).")]
+    context["reference"], ref_notes = reference(state, node_id, backends, memo=memo)
+    notes = notes + ref_notes
     func = view.export if export and view.export else view.run
     try:
         elements = func(values, context)
