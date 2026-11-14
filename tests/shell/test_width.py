@@ -2,7 +2,7 @@
 
 import json
 
-from shell_helpers import Browser, ids_in
+from shell_helpers import Browser, ids_in, load_example
 
 import dash_cockpit
 from dash_cockpit.core.theme import PALETTES
@@ -80,3 +80,14 @@ def test_the_run_context_carries_the_span_and_width():
 
 def test_width_step():
     assert [frame.width_step(v) for v in (612, 624.9, 625, 0, 10, -1, None, True, float("nan"), "600")] == [600, 600, 650, None, None, None, None, None, None, None]
+
+
+def test_every_tile_is_measured_once_a_page_is_drawn():
+    # a page's first widths do not hang on the resize observer alone (a template's tiles
+    # got none until a resize when its first message was lost, or the page was not painted)
+    app = dash_cockpit.build(load_example("mix").BACKEND, title="T", elements=load_example("elements").ELEMENTS)
+    (measure,) = [v for k, v in app.callback_map.items() if k == "ck-width.data"]
+    assert [i["id"] for i in measure["inputs"]] == ["ck-drawn"]
+    assert "dashCockpitWidths" in app.index_string and "window.dashCockpitWidths = function" in app.index_string
+    # a tile not laid out yet (width 0) is not taken as measured
+    assert "if (!(px > 0)) { return false; }" in frame.WIDTH_SCRIPT

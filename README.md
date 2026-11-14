@@ -31,7 +31,8 @@ Nothing is shared unless a tile sits in a group. A tile may set an inherited key
 A view's `context["width_px"]` is its tile's inner width in pixels as the browser last
 measured it, rounded to 50 px (`shell.frame.WIDTH_STEP`); None before the first measure
 and in downloads, reports and headless runs. A tile re-runs when its width crosses a step
-(a resize settles for 150 ms first), never on every pixel. The widths are UI state
+(a resize settles for 150 ms first), never on every pixel; every tile is measured
+again once a page is drawn, so the first values arrive without a resize. The widths are UI state
 (the store `ck-width`): not in links, presets or recipes.
 
 ## Tile menu

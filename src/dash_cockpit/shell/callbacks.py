@@ -105,6 +105,22 @@ function (picked, stored) {
 """
 
 
+#: In the browser: every tile's width, measured once a page is drawn (``ck-drawn``), so
+#: a page's first run has its widths even when a message of the resize observer was
+#: lost in the page's first callbacks. After a short wait for the page to be laid out.
+MEASURE = """
+function (drawn) {
+    const nu = window.dash_clientside.no_update;
+    return new Promise(function (done) {
+        setTimeout(function () {
+            const found = window.dashCockpitWidths ? window.dashCockpitWidths() : {};
+            done(Object.keys(found).length ? found : nu);
+        }, DELAY);
+    });
+}
+"""
+
+
 #: In the browser: the sidebar. A burger's click is stored in ``ck-sidebar`` (local:
 #: ``{"mobile": open, "desktop": open}``); the stored state draws the burgers and the
 #: AppShell's navbar on load.
@@ -287,6 +303,14 @@ def register(
         Output("ck-theme", "data"),
         Input("ck-scheme-choice", "value"),
         Input("ck-scheme", "data"),
+    )
+
+    # every tile's width once the page is drawn (the resize observer sends the changes)
+    app.clientside_callback(
+        MEASURE.replace("DELAY", str(frame.WIDTH_DELAY)),
+        Output("ck-width", "data"),
+        Input("ck-drawn", "data"),
+        prevent_initial_call=True,
     )
 
     # the sidebar collapsed or open, per browser; the tiles' widths follow (WIDTH_SCRIPT)

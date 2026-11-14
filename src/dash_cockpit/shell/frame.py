@@ -87,24 +87,41 @@ WIDTH_STEP = 50
 #: is sent at once.
 WIDTH_DELAY = 150
 #: In the browser: each tile's inner width (``.ck-tile``, its id's ``node``), in steps of
-#: ``WIDTH_STEP``, into the store ``ck-width`` (node -> pixels), only when a step changes.
-#: Installed once, before Dash; tiles are found as they are added to the page.
+#: ``WIDTH_STEP``, into the store ``ck-width`` (node -> pixels), only when a step changes;
+#: a tile not laid out yet (width 0) is not measured. Installed once, before Dash; tiles
+#: are found as they are added to the page. ``window.dashCockpitWidths()`` measures every
+#: tile now and returns the widths (the callback ``measure`` after each page draw).
 WIDTH_SCRIPT = """<script>
 (function () {
-  if (typeof ResizeObserver === "undefined") { return; }
   const STEP = WIDTH_STEP, DELAY = WIDTH_DELAY;
   const widths = {}, pending = new Map();
   let timer = null;
   function node(el) { try { return JSON.parse(el.id).node; } catch (e) { return null; } }
+  function keep(id, px) {
+    if (!(px > 0)) { return false; }
+    const step = Math.round(px / STEP) * STEP;
+    if (widths[id] === step) { return false; }
+    widths[id] = step;
+    return true;
+  }
+  function inner(el) {
+    const cs = getComputedStyle(el);
+    return el.clientWidth - parseFloat(cs.paddingLeft || 0) - parseFloat(cs.paddingRight || 0);
+  }
+  window.dashCockpitWidths = function () {
+    document.querySelectorAll(".ck-tile").forEach(function (el) {
+      const id = node(el);
+      if (id !== null) { keep(id, inner(el)); }
+    });
+    return Object.assign({}, widths);
+  };
+  if (typeof ResizeObserver === "undefined") { return; }
   function flush() {
     timer = null;
     const dc = window.dash_clientside;
     if (!dc || !dc.set_props) { timer = setTimeout(flush, DELAY); return; }
     let changed = false;
-    pending.forEach(function (px, id) {
-      const step = Math.round(px / STEP) * STEP;
-      if (widths[id] !== step) { widths[id] = step; changed = true; }
-    });
+    pending.forEach(function (px, id) { changed = keep(id, px) || changed; });
     pending.clear();
     if (changed) { dc.set_props("ck-width", {data: Object.assign({}, widths)}); }
   }
