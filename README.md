@@ -184,7 +184,8 @@ dash_cockpit.build(BACKEND, title="Demo").run()
 
 Without a start state, each backend opens as one node of its first group with one tile per
 view. `build([a, b], title=...)` takes several backends; `start=` a state; `renderers=`
-house-style files for downloads.
+house-style files for downloads; `max_width=` the widest the page's content is drawn, in
+pixels, centred on a wider window (default 1600; None: the full width).
 
 A backend that is slow to make can be lazy: `dash_cockpit.Lazy("amounts", make, "Amounts")`
 (or `{"id": ..., "load": make, "title": ...}`) in place of the backend. `make()` is called

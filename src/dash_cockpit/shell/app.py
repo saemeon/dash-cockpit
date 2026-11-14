@@ -50,8 +50,21 @@ def navbar(*, mobile: bool = False, desktop: bool = True) -> dict:
     return {"width": callbacks.NAVBAR_WIDTH, "breakpoint": callbacks.NAVBAR_BREAKPOINT, "collapsed": {"mobile": not mobile, "desktop": not desktop}}
 
 
-def layout(title: str, failures: Mapping[str, str], *, report_formats: Mapping[str, str] | None = None) -> dmc.MantineProvider:
-    """Return the app's layout: the stores at the root, the AppShell (header, navbar, main), the settings drawer, and the report dialog when ``report_formats`` is given."""
+def content_style(max_width: int | None) -> dict:
+    """Return the style of the page's content: at most ``max_width`` pixels wide and centred; None: the full width."""
+    if max_width is None:
+        return {}
+    return {"maxWidth": f"{max_width}px", "marginLeft": "auto", "marginRight": "auto", "width": "100%"}
+
+
+def layout(title: str, failures: Mapping[str, str], *, report_formats: Mapping[str, str] | None = None, max_width: int | None = None) -> dmc.MantineProvider:
+    """Return the app's layout: the stores at the root, the AppShell (header, navbar, main), the settings drawer, and the report dialog when ``report_formats`` is given.
+
+    Parameters
+    ----------
+    max_width
+        The widest the page's content is drawn, in pixels, centred; None: the full width.
+    """
     unavailable = "; ".join(f"Not available: {k}" for k in failures)
     header = dmc.Group(
         [
@@ -93,7 +106,7 @@ def layout(title: str, failures: Mapping[str, str], *, report_formats: Mapping[s
             dmc.AppShellHeader(header),
             # the navbar scrolls: a group's controls may be longer than the window
             dmc.AppShellNavbar(html.Div(id="ck-navbar"), p="md", style={"overflowY": "auto"}),
-            dmc.AppShellMain(html.Div(id="ck-main")),
+            dmc.AppShellMain(html.Div(id="ck-main", style=content_style(max_width))),
         ],
         header={"height": 56},
         navbar=navbar(),
@@ -128,7 +141,13 @@ def layout(title: str, failures: Mapping[str, str], *, report_formats: Mapping[s
 
 
 def build(
-    backends: object, *, title: str, start: dict | None = None, renderers: Renderers | None = None, elements: Mapping[str, Callable] | None = None
+    backends: object,
+    *,
+    title: str,
+    start: dict | None = None,
+    renderers: Renderers | None = None,
+    elements: Mapping[str, Callable] | None = None,
+    max_width: int | None = 1600,
 ) -> Dash:
     """Return a cockpit: a Dash app showing the backends' views, each tile's values from the groups it sits in.
 
@@ -153,9 +172,15 @@ def build(
         A project's element kinds: ``kind -> function(element, id) -> component``,
         merged over the kit's renderers (a kind of the kit is replaced). A kind no
         renderer knows draws a note.
+    max_width
+        The widest the page's content is drawn, in pixels (at least 320), centred on a
+        wider window; None: the full width.
 
-    Raises ``ValueError`` on an element kind that is not a name with a function.
+    Raises ``ValueError`` on an element kind that is not a name with a function, or a
+    ``max_width`` that is neither None nor a number of pixels.
     """
+    if max_width is not None and (isinstance(max_width, bool) or not isinstance(max_width, int) or max_width < 320):
+        raise ValueError(f"max_width is None or pixels, at least 320, not {max_width!r}")
     kinds = with_kinds(elements)
     found, failures = load(backends)
     if start is None:
@@ -171,6 +196,6 @@ def build(
     app.index_string = app.index_string.replace("</head>", frame.STYLE + frame.WIDTH_SCRIPT + "</head>")
     # the "Report" action, when dash-reportbuilder is installed (extra "report")
     report_formats = reports.available()
-    app.layout = layout(title, failures, report_formats=report_formats)
+    app.layout = layout(title, failures, report_formats=report_formats, max_width=max_width)
     callbacks.register(app, found, initial, renderers=renderers or {}, elements=kinds, report_dialog=report_formats is not None)
     return app
