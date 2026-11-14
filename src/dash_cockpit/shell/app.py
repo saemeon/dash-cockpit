@@ -55,6 +55,7 @@ def layout(title: str, failures: Mapping[str, str], *, report_formats: Mapping[s
                     dmc.Text(id="ck-notes", c="dimmed", size="sm"),
                     *([reports.button()] if report_formats is not None else []),
                     dmc.Switch(id="ck-sparse", label="Follow the defaults", size="xs", checked=False),
+                    dmc.ActionIcon("☾", id="ck-scheme-toggle", n_clicks=0, variant="subtle", color="gray", **{"aria-label": "Light or dark"}),
                     dcc.Clipboard(id="ck-copy", title="Copy link", style={"cursor": "pointer", "fontSize": "18px"}),
                     html.A("link", id="ck-link", href="", style={"fontSize": "12px"}),
                 ],
@@ -88,12 +89,15 @@ def layout(title: str, failures: Mapping[str, str], *, report_formats: Mapping[s
         dcc.Store(id="ck-live"),
         # each tile's measured width (node -> pixels, in steps): UI state, never in links
         dcc.Store(id="ck-width"),
+        # the colour scheme chosen in this browser (None: the system's), and the one in force
+        dcc.Store(id="ck-scheme", storage_type="local"),
+        dcc.Store(id="ck-theme"),
         dcc.Download(id="ck-download"),
     ]
     if report_formats is not None:
         stores.append(dcc.Download(id="ck-report-file"))
         drawer = [drawer, reports.dialog(report_formats)]
-    return dmc.MantineProvider([*stores, shell, *(drawer if isinstance(drawer, list) else [drawer])])
+    return dmc.MantineProvider([*stores, shell, *(drawer if isinstance(drawer, list) else [drawer])], id="ck-provider", forceColorScheme="light")
 
 
 def build(

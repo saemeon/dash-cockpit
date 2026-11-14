@@ -19,6 +19,7 @@ from dash_cockpit.core.controls import (
     defaults,
 )
 from dash_cockpit.core.elements import Element, check_element
+from dash_cockpit.core.theme import theme as theme_of
 
 Values = dict[str, Value]
 Context = Mapping[str, object]
@@ -99,6 +100,10 @@ class View:
         False: no frame and no title bar, the elements alone; the ``⋯`` menu sits in the
         top right corner, shown while the pointer is over the tile or it has the focus
         (always, faintly, on touch screens).
+    theme
+        True: it reads ``context["theme"]`` (the colour scheme and palette tokens,
+        ``core.theme.theme``) and re-runs when the scheme changes; light where none is
+        chosen (headless, downloads, reports). False: no ``theme`` in its context.
     """
 
     label: str
@@ -112,6 +117,7 @@ class View:
     area: str | None = None
     height: int | str = "auto"
     chrome: bool = True
+    theme: bool = False
 
 
 @dataclass(frozen=True)
@@ -230,6 +236,7 @@ def _view(key: str, obj: object) -> View:
         area=_area(key, _get(obj, "area")),
         height=_height(key, _get(obj, "height", "auto")),
         chrome=_flag(key, "chrome", _get(obj, "chrome", True)),
+        theme=_flag(key, "theme", _get(obj, "theme", False)),
     )
 
 
@@ -406,7 +413,7 @@ def check_backend(backend: Backend, *, kinds: Iterable[str] = ()) -> list[str]:
     for key, view in backend.views.items():
         values = {**shared, **defaults(view.controls)}
         try:
-            elements = view.run(values, dict(context))
+            elements = view.run(values, {**context, **({"theme": theme_of()} if view.theme else {})})
         except Exception as error:  # noqa: BLE001 - every failure is a problem to report
             problems.append(f"view {key!r}: run raised {type(error).__name__}: {error}")
             continue

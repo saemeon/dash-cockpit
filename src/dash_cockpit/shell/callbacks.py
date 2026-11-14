@@ -2,8 +2,10 @@
 
 1. hydrate: the link (``?s=``) or the start state into the store, once, on load;
 2. page: the main area, navbar and page links, redrawn only when the page's nodes change;
-3. router: each tile's ``resolved`` store (its values and its measured width,
-   ``ck-width``, in steps), updated only where its hash changed;
+3. router: each tile's ``resolved`` store (its values, its measured width,
+   ``ck-width``, in steps, and the colour scheme ``ck-theme`` for a view that reads
+   it), updated only where its hash changed; scheme: the browser's choice
+   (``ck-scheme``, local) or the system's into Mantine and ``ck-theme``, clientside;
 4. tile (``MATCH``): a tile's body from ``run_node``, one request per changed tile, the
    groups' shared steps kept in one memo (``core.shared.Memo``) that the tiles share;
 5. sync: a control's change into the node it belongs to, then its ``on_event``
@@ -73,6 +75,21 @@ function () {
     const id = JSON.parse(t.prop_id.slice(0, t.prop_id.lastIndexOf(".relayoutData")));
     return {node: id.node, key: id.key, data: t.value, n: Date.now()};
 }
+"""
+
+
+#: In the browser: the scheme in force, the stored choice or the system's, into the
+#: provider, the toggle's icon (the other scheme) and ``ck-theme``.
+SCHEME = """
+function (chosen) {
+    const system = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    const scheme = chosen === "dark" || chosen === "light" ? chosen : system;
+    return [scheme, scheme === "dark" ? "\u2600" : "\u263e", scheme];
+}
+"""
+#: In the browser: the toggle stores the other scheme.
+TOGGLE = """
+function (n, scheme) { return scheme === "dark" ? "light" : "dark"; }
 """
 
 
@@ -231,14 +248,31 @@ def register(
         navbar = frame.controls_panel(state, current, backends) if current else []
         return frame.main(state, current, backends), navbar, frame.nav(state, current, backends), signature
 
+    # the colour scheme: the browser's choice, else the system's, into Mantine and ck-theme
+    app.clientside_callback(
+        SCHEME,
+        Output("ck-provider", "forceColorScheme"),
+        Output("ck-scheme-toggle", "children"),
+        Output("ck-theme", "data"),
+        Input("ck-scheme", "data"),
+    )
+    app.clientside_callback(
+        TOGGLE,
+        Output("ck-scheme", "data"),
+        Input("ck-scheme-toggle", "n_clicks"),
+        State("ck-theme", "data"),
+        prevent_initial_call=True,
+    )
+
     @app.callback(
         Output(pattern("resolved", key=""), "data"),
         Input("ck-state", "data"),
         Input("ck-live", "data"),
         Input("ck-width", "data"),
+        Input("ck-theme", "data"),
         State(pattern("resolved", key=""), "data"),
     )
-    def router(state: dict | None, live: str | None, widths: dict | None, held: list) -> list:
+    def router(state: dict | None, live: str | None, widths: dict | None, scheme: str | None, held: list) -> list:
         outputs = ctx.outputs_list
         if state is None:
             return [no_update] * len(outputs)
@@ -252,7 +286,7 @@ def register(
                 continue
             # a width within the same step as before: the same hash, no run
             width = frame.width_step(widths.get(node_id)) if isinstance(widths, dict) else None
-            now = frame.resolved(state, node_id, backends, width_px=width)
+            now = frame.resolved(state, node_id, backends, width_px=width, theme=scheme)
             found.append(no_update if before and before.get("hash") == now["hash"] else now)
         return found
 
@@ -266,7 +300,8 @@ def register(
         if state is None:
             return no_update
         width = found.get("width_px") if isinstance(found, dict) else None
-        return render_elements(run_node(state, node_id, backends, width_px=width, memo=memo), node_id, renderers=elements)
+        scheme = found.get("theme") if isinstance(found, dict) else None
+        return render_elements(run_node(state, node_id, backends, width_px=width, memo=memo, theme=scheme), node_id, renderers=elements)
 
     @app.callback(
         Output("ck-state", "data", allow_duplicate=True),

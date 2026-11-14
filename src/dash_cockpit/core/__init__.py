@@ -76,6 +76,7 @@ from dash_cockpit.core.state import (
     template,
     write,
 )
+from dash_cockpit.core.theme import PALETTES, SCHEMES, theme
 
 __all__ = [
     "AREA",
@@ -83,6 +84,8 @@ __all__ = [
     "HEIGHTS",
     "ID",
     "KINDS",
+    "PALETTES",
+    "SCHEMES",
     "SPANS",
     "Backend",
     "Context",
@@ -146,6 +149,7 @@ __all__ = [
     "start_state",
     "table",
     "template",
+    "theme",
     "visible",
     "write",
     "write_preset",

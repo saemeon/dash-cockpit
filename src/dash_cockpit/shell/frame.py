@@ -59,6 +59,8 @@ STYLE = """<style>
 .ck-bare:hover > .ck-menu, .ck-bare:focus-within > .ck-menu { opacity: 1; }
 @media (hover: none) { .ck-bare > .ck-menu { opacity: 0.6; } }
 .ck-tile { container-type: inline-size; }
+.ck-band { background: var(--mantine-color-gray-0); }
+[data-mantine-color-scheme="dark"] .ck-band { background: var(--mantine-color-dark-6); }
 @container (max-width: COLUMNS_MIN) { .ck-columns { grid-template-columns: minmax(0, 1fr) !important; } }
 </style>""".replace("BREAKPOINT", TEMPLATE_BREAKPOINT).replace("COLUMNS_MIN", COLUMNS_MIN)
 #: The step of a tile's measured width in pixels: a tile is re-run when its width
@@ -133,17 +135,28 @@ def width_step(px: object) -> int | None:
     return int(math.floor(px / WIDTH_STEP + 0.5) * WIDTH_STEP) or None
 
 
-def resolved(state: State, node_id: str, backends: Mapping[str, Backend], *, width_px: int | None = None) -> dict:
-    """Return what a tile's ``resolved`` store holds: its values in force, their notes, its width (``width_px``) and a hash of what its run depends on (with its shared step's group values)."""
+def resolved(state: State, node_id: str, backends: Mapping[str, Backend], *, width_px: int | None = None, theme: str | None = None) -> dict:
+    """Return what a tile's ``resolved`` store holds: its values in force, their notes, its width (``width_px``), the colour scheme of a view that reads it (``theme``) and a hash of what its run depends on (with its shared step's group values).
+
+    Parameters
+    ----------
+    theme
+        The colour scheme in force; kept (and hashed) only for a view whose ``theme``
+        is True, so a change of scheme re-runs only those.
+    """
     values, notes = resolve(state, node_id, backends)
     node = index(state).get(node_id, {})
     backend = backends.get(node.get("backend"))
     version = backend.version if backend else None
-    depends = [node.get("backend"), version, node.get("view"), values, *([width_px] if width_px is not None else [])]
+    view = _view(node, backends)
+    scheme = ("dark" if theme == "dark" else "light") if view is not None and view.theme else None
+    depends = [node.get("backend"), version, node.get("view"), values, *([width_px] if width_px is not None else []), *([scheme] if scheme else [])]
     # the group's values its shared step reads: a tile that owns a key still follows them
     shared = shared_key(state, node_id, backends)
     depends += [list(shared)] if shared is not None else []
-    return {"values": values, "notes": notes, "width_px": width_px, "hash": digest(depends)}
+    found = {"values": values, "notes": notes, "width_px": width_px, "hash": digest(depends)}
+    found.update({"theme": scheme} if scheme else {})
+    return found
 
 
 def title(node: Mapping, backends: Mapping[str, Backend]) -> str:
@@ -275,7 +288,7 @@ def band(state: State, node: Mapping, backends: Mapping[str, Backend]) -> dmc.Pa
     """Return a nested group: a titled band with its own ``⚙``, its tiles and groups inside."""
     gear = dmc.ActionIcon("⚙", id=cid(node["id"], "menu", "settings"), n_clicks=0, variant="subtle", color="gray", size="sm", **{"aria-label": "Group settings"})
     head = dmc.Group([dmc.Text(title(node, backends), fw=600), gear], gap="xs")
-    return dmc.Paper([head, *group_body(state, node["id"], backends)], withBorder=True, radius="md", p="sm", mt="md", bg="var(--mantine-color-gray-0)")
+    return dmc.Paper([head, *group_body(state, node["id"], backends)], withBorder=True, radius="md", p="sm", mt="md", className="ck-band")
 
 
 def failures(state: State, node_ids: list[str], backends: Mapping[str, Backend]) -> list:

@@ -23,6 +23,7 @@ from dash_cockpit.core.backend import (
 from dash_cockpit.core.controls import Control, coerce, coerce_one
 from dash_cockpit.core.elements import Element, note
 from dash_cockpit.core.shared import Memo, digest
+from dash_cockpit.core.theme import theme as theme_of
 
 logger = logging.getLogger("dash_cockpit")
 
@@ -300,13 +301,21 @@ def prepare(state: State, group_id: str, backends: Mapping[str, Backend], *, mem
 
 
 def run_node(
-    state: State, node_id: str, backends: Mapping[str, Backend], *, export: bool = False, width_px: int | None = None, memo: Memo | None = None
+    state: State,
+    node_id: str,
+    backends: Mapping[str, Backend],
+    *,
+    export: bool = False,
+    width_px: int | None = None,
+    memo: Memo | None = None,
+    theme: str | None = None,
 ) -> list[Element]:
     """Return a node's elements: resolve, then its view's ``export`` (if ``export`` and the view has one) or ``run``.
 
     The view's context: ``node`` (the id), ``span`` (the span in force: ``span``),
-    ``width_px``, and ``shared`` (the result of the nearest group with a ``prepare``,
-    only when there is one: ``prepare``).
+    ``width_px``, ``shared`` (the result of the nearest group with a ``prepare``,
+    only when there is one: ``prepare``) and ``theme`` (only for a view whose
+    ``theme`` is True: ``core.theme.theme``).
 
     Never raises: an unknown node, backend or view, a view that raises, or a shared step
     that fails gives a ``note`` element (the traceback goes to the log); notes from
@@ -319,6 +328,8 @@ def run_node(
         measured (before the first measure, downloads, reports).
     memo
         Where shared steps are kept (``prepare``); None: each run computes its own.
+    theme
+        The colour scheme, ``"light"`` or ``"dark"``; None: light.
     """
     node = index(state).get(node_id)
     if node is None:
@@ -339,6 +350,8 @@ def run_node(
         if not ok:
             label = backend.groups[group["group"]].label
             return [note(f"{group.get('title') or label}: the shared step failed (see the log).")]
+    if view.theme:
+        context["theme"] = theme_of(theme)
     func = view.export if export and view.export else view.run
     try:
         elements = func(values, context)

@@ -86,11 +86,13 @@ class Browser:
         inputs = [item("ck-url", "pathname", pathname), item("ck-state", "data", state)]
         return dispatch(self.app, key, inputs, [item("ck-drawn", "data", drawn)], outputs, ["ck-state.data"])
 
-    def router(self, state: dict, held: dict[str, dict], live: str | None = None, widths: dict | None = None, changed: str = "ck-state.data") -> dict[str, dict]:
-        """Return the new ``resolved`` data by node, for the tiles present (``held``: node -> data; ``live``: the tile whose slider is held; ``widths``: ``ck-width``)."""
+    def router(
+        self, state: dict, held: dict[str, dict], live: str | None = None, widths: dict | None = None, changed: str = "ck-state.data", theme: str | None = None
+    ) -> dict[str, dict]:
+        """Return the new ``resolved`` data by node, for the tiles present (``held``: node -> data; ``live``: the tile whose slider is held; ``widths``: ``ck-width``; ``theme``: ``ck-theme``)."""
         key = key_of(self.app, '"role":"resolved"')
         ids = [cid(n, "resolved") for n in held]
-        inputs = [item("ck-state", "data", state), item("ck-live", "data", live), item("ck-width", "data", widths)]
+        inputs = [item("ck-state", "data", state), item("ck-live", "data", live), item("ck-width", "data", widths), item("ck-theme", "data", theme)]
         response = dispatch(
             self.app, key, inputs, [[item(i, "data", held[i["node"]]) for i in ids]], [item(i, "data", out=True) for i in ids], [changed],
         )  # fmt: skip
