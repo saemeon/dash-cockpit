@@ -19,6 +19,7 @@ from dash_cockpit.core.state import (
     start_state,
     write,
 )
+from dash_cockpit.core.theme import theme
 
 
 def test_nearest_wins(state, backends):
@@ -190,8 +191,9 @@ def test_run_node_passes_the_span_and_width_in_the_context(state, backends):
     run_node(state, "walk-4", found, width_px=650)
     state["nodes"][1]["span"] = "full"
     run_node(state, "walk-2", found, export=True, width_px=1200)
+    light = theme()
     assert seen == [
-        {"node": "walk-2", "span": 2, "width_px": None},
-        {"node": "walk-4", "span": 1, "width_px": 650},
-        {"node": "walk-2", "span": "full", "width_px": 1200},
+        {"node": "walk-2", "span": 2, "width_px": None, "theme": light},
+        {"node": "walk-4", "span": 1, "width_px": 650, "theme": light},
+        {"node": "walk-2", "span": "full", "width_px": 1200, "theme": light},
     ]

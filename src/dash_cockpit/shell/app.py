@@ -18,6 +18,8 @@ logger = logging.getLogger("dash_cockpit")
 
 #: The React version Mantine (dash-mantine-components 3) needs.
 REACT_VERSION = "19.2.4"
+#: The header's choice of colour scheme: light, dark, or the system's.
+SCHEME_CHOICES = [{"value": "light", "label": "☀"}, {"value": "dark", "label": "☾"}, {"value": "auto", "label": "Auto"}]
 
 
 def load(backends: object) -> tuple[Backends, dict[str, str]]:
@@ -55,7 +57,7 @@ def layout(title: str, failures: Mapping[str, str], *, report_formats: Mapping[s
                     dmc.Text(id="ck-notes", c="dimmed", size="sm"),
                     *([reports.button()] if report_formats is not None else []),
                     dmc.Switch(id="ck-sparse", label="Follow the defaults", size="xs", checked=False),
-                    dmc.ActionIcon("☾", id="ck-scheme-toggle", n_clicks=0, variant="subtle", color="gray", **{"aria-label": "Light or dark"}),
+                    dmc.SegmentedControl(id="ck-scheme-choice", data=SCHEME_CHOICES, value="auto", size="xs", **{"aria-label": "Colour scheme"}),
                     dcc.Clipboard(id="ck-copy", title="Copy link", style={"cursor": "pointer", "fontSize": "18px"}),
                     html.A("link", id="ck-link", href="", style={"fontSize": "12px"}),
                 ],

@@ -4,6 +4,8 @@ The containers (``columns``, ``rows``) draw what they hold through the same rend
 the project's kinds included.
 """
 
+import functools
+import json
 import logging
 from collections.abc import Callable, Mapping
 
@@ -14,7 +16,41 @@ from dash_cockpit.kit.ids import cid
 
 logger = logging.getLogger("dash_cockpit")
 
-NOTE_STYLE = {"color": "#868e96", "fontSize": "0.85em", "margin": "4px 0"}
+NOTE_STYLE = {"color": "var(--mantine-color-dimmed, #868e96)", "fontSize": "0.85em", "margin": "4px 0"}
+#: The background colours of a light template (plotly's default and white ones).
+LIGHT = {None, "white", "#fff", "#ffffff", "rgb(255,255,255)", "rgb(255, 255, 255)"}
+TRANSPARENT = "rgba(0,0,0,0)"
+
+
+@functools.cache
+def _dark_template() -> dict:
+    import plotly.io as pio
+    from plotly.utils import PlotlyJSONEncoder
+
+    return json.loads(json.dumps(pio.templates["plotly_dark"].to_plotly_json(), cls=PlotlyJSONEncoder))
+
+
+def _is_light(template: object) -> bool:
+    if template is None:
+        return True
+    if isinstance(template, str):
+        return "dark" not in template
+    if isinstance(template, dict):
+        return (template.get("layout") or {}).get("paper_bgcolor") in LIGHT
+    return False
+
+
+def dark(element: Element) -> Element:
+    """Return a figure for the dark scheme: a light template (plotly's default, a white one, none) replaced by ``plotly_dark``, its backgrounds transparent unless the figure sets its own; a dark template stays."""
+    figure = dict(element.get("data") or {})
+    layout = dict(figure.get("layout") or {})
+    if not _is_light(layout.get("template")):
+        return element
+    layout["template"] = _dark_template()
+    for key in ("paper_bgcolor", "plot_bgcolor"):
+        layout.setdefault(key, TRANSPARENT)
+    figure["layout"] = layout
+    return {**element, "data": figure}
 
 
 def _figure(element: Element, id_: dict) -> object:
@@ -69,14 +105,14 @@ RENDERERS: Mapping[str, Callable[[Element, dict], object]] = {
 GAP = "12px"
 
 
-def _container(element: Element, id_: dict, renderers: Mapping[str, Callable], depth: int) -> object:
+def _container(element: Element, id_: dict, renderers: Mapping[str, Callable], depth: int, theme: str | None = None) -> object:
     """Return a container's parts side by side (``columns``, in proportion to its ``widths``) or one under the other (``rows``), each drawn by ``render``."""
     data, kind = element.get("data"), element["kind"]
     if not isinstance(data, list) or not all(isinstance(part, list) for part in data):
         raise ValueError(f"a {kind} element's data is not a list of lists")
     parts = []
     for i, items in enumerate(data):
-        drawn = [render(e, id_["node"], j, renderers=renderers, depth=depth + 1, prefix=f"{id_['key']}.{i}.") for j, e in enumerate(items)]
+        drawn = [render(e, id_["node"], j, renderers=renderers, depth=depth + 1, prefix=f"{id_['key']}.{i}.", theme=theme) for j, e in enumerate(items)]
         parts.append(html.Div(drawn, className=f"ck-{kind[:-1]}", style={"minWidth": 0}))
     if kind == "rows":
         return html.Div(parts, id=id_, className="ck-rows", style={"display": "flex", "flexDirection": "column", "gap": GAP})
@@ -100,7 +136,9 @@ def with_kinds(elements: Mapping[str, Callable] | None) -> Mapping[str, Callable
     return {**RENDERERS, **found}
 
 
-def render(element: object, node: str, index: int, *, renderers: Mapping[str, Callable] = RENDERERS, depth: int = 0, prefix: str = "") -> object:
+def render(
+    element: object, node: str, index: int, *, renderers: Mapping[str, Callable] = RENDERERS, depth: int = 0, prefix: str = "", theme: str | None = None
+) -> object:
     """Return an element's component with its title and caption; a note for an unknown kind or a renderer that fails.
 
     Parameters
@@ -110,6 +148,9 @@ def render(element: object, node: str, index: int, *, renderers: Mapping[str, Ca
     prefix
         Put before the key of an element without an ``id`` (in a container: the
         container's key, the part and a dot), so every element of a tile has its own.
+    theme
+        The colour scheme: ``"dark"`` gives the kit's figures a dark template
+        (``dark``); a project's renderer of ``figure`` gets the element as it is.
     """
     if not isinstance(element, dict) or element.get("kind") not in renderers:
         kind = element.get("kind") if isinstance(element, dict) else type(element).__name__
@@ -122,8 +163,10 @@ def render(element: object, node: str, index: int, *, renderers: Mapping[str, Ca
     contains = kind in CONTAINERS and renderers.get(kind) is RENDERERS[kind]
     if contains and depth >= MAX_NESTING:
         return _note({"kind": "note", "data": f"Containers nested deeper than {MAX_NESTING} are not shown."}, id_)
+    if kind == "figure" and theme == "dark" and renderers.get(kind) is RENDERERS[kind]:
+        element = dark(element)
     try:
-        component = _container(element, id_, renderers, depth) if contains else renderers[kind](element, id_)
+        component = _container(element, id_, renderers, depth, theme) if contains else renderers[kind](element, id_)
     except Exception:  # noqa: BLE001 - one element must not break its tile
         logger.exception("renderer failed: node=%s element=%s kind=%s", node, id_["key"], element["kind"])
         return _note({"kind": "note", "data": "This element could not be drawn."}, id_)
@@ -136,6 +179,6 @@ def render(element: object, node: str, index: int, *, renderers: Mapping[str, Ca
     return html.Div(parts, className=f"ck-element ck-{element['kind']}")
 
 
-def render_elements(elements: list, node: str, *, renderers: Mapping[str, Callable] = RENDERERS) -> list:
-    """Return the components of a node's elements, in order."""
-    return [render(e, node, i, renderers=renderers) for i, e in enumerate(elements)]
+def render_elements(elements: list, node: str, *, renderers: Mapping[str, Callable] = RENDERERS, theme: str | None = None) -> list:
+    """Return the components of a node's elements, in order (``theme``: the colour scheme, as ``render``'s)."""
+    return [render(e, node, i, renderers=renderers, theme=theme) for i, e in enumerate(elements)]

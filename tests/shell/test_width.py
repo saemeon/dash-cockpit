@@ -5,6 +5,7 @@ import json
 from shell_helpers import Browser, ids_in
 
 import dash_cockpit
+from dash_cockpit.core.theme import PALETTES
 from dash_cockpit.shell import frame
 
 
@@ -70,8 +71,9 @@ def test_the_run_context_carries_the_span_and_width():
         body = browser.tile(state, node, resolved)
         return json.loads(body[0]["props"]["children"][0]["props"]["children"])
 
-    assert context("w-2", widths["w-2"]) == {"node": "w-2", "span": 1, "width_px": 600}
-    assert context("w-3", held["w-3"]) == {"node": "w-3", "span": "full", "width_px": None}
+    light = {"scheme": "light", "palette": PALETTES["light"]}
+    assert context("w-2", widths["w-2"]) == {"node": "w-2", "span": 1, "width_px": 600, "theme": light}
+    assert context("w-3", held["w-3"]) == {"node": "w-3", "span": "full", "width_px": None, "theme": light}
     # headless (no resolved store): not measured
     assert context("w-2", None)["width_px"] is None
 

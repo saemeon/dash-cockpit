@@ -313,9 +313,9 @@ def run_node(
     """Return a node's elements: resolve, then its view's ``export`` (if ``export`` and the view has one) or ``run``.
 
     The view's context: ``node`` (the id), ``span`` (the span in force: ``span``),
-    ``width_px``, ``shared`` (the result of the nearest group with a ``prepare``,
-    only when there is one: ``prepare``) and ``theme`` (only for a view whose
-    ``theme`` is True: ``core.theme.theme``).
+    ``width_px``, ``theme`` (the colour scheme and palette tokens, ``core.theme.theme``)
+    and ``shared`` (the result of the nearest group with a ``prepare``, only when there
+    is one: ``prepare``).
 
     Never raises: an unknown node, backend or view, a view that raises, or a shared step
     that fails gives a ``note`` element (the traceback goes to the log); notes from
@@ -343,15 +343,13 @@ def run_node(
     if view is None:
         return [note(f"Not available: view {node.get('view')!r} of {backend.title}.")]
     values, notes = resolve(state, node_id, backends)
-    context: dict[str, object] = {"node": node_id, "span": span(node, backends), "width_px": width_px}
+    context: dict[str, object] = {"node": node_id, "span": span(node, backends), "width_px": width_px, "theme": theme_of(theme)}
     group = prepared_group(state, node_id, backends)
     if group is not None:
         ok, context["shared"] = prepare(state, group["id"], backends, memo=memo)
         if not ok:
             label = backend.groups[group["group"]].label
             return [note(f"{group.get('title') or label}: the shared step failed (see the log).")]
-    if view.theme:
-        context["theme"] = theme_of(theme)
     func = view.export if export and view.export else view.run
     try:
         elements = func(values, context)

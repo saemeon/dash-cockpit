@@ -5,14 +5,21 @@
   ``unlock``;
 - ``chips``: labelled chips; a removable one emits ``remove``.
 
-Plain Dash components and the kit's parts; no icons.
+Plain Dash components and the kit's parts; no icons. Colours are Mantine's CSS
+variables, so the elements follow the light and dark schemes without knowing which.
 """
 
 from dash import html
 
 from dash_cockpit import kit
 
-TONES = {"neutral": "#495057", "up": "#c92a2a", "down": "#1971c2", "warn": "#e8590c", "muted": "#adb5bd"}
+TONES = {
+    "neutral": "var(--mantine-color-text)",
+    "up": "var(--mantine-color-red-text)",
+    "down": "var(--mantine-color-blue-text)",
+    "warn": "var(--mantine-color-orange-text)",
+    "muted": "var(--mantine-color-dimmed)",
+}
 CELL = {"padding": "4px 8px", "textAlign": "right", "whiteSpace": "nowrap"}
 
 

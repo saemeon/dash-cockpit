@@ -49,20 +49,42 @@ its JSON (never an editable text box).
 
 ## Light and dark
 
-The header's ☾/☀ switches the colour scheme; the choice is kept in the browser
-(`localStorage`, never in links), and until one is made the system's scheme holds. A
-view with `theme=True` gets `context["theme"]`:
+The header's switch (☀ light, ☾ dark, Auto: the system's) sets Mantine's colour
+scheme; the choice is kept in the browser (`localStorage`), never in links or presets.
+Every view gets `context["theme"]`:
 
 ```python
 {"scheme": "dark", "palette": {"background": "#242424", "surface": "#2e2e2e", "text": "#c9c9c9",
  "dimmed": "#828282", "border": "#424242", "grid": "#3b3b3b", "primary": "#1971c2"}}
 ```
 
-(`dash_cockpit.core.theme`, Mantine's default theme), so its figures can follow, e.g.
-`paper_bgcolor="rgba(0,0,0,0)"`, `font_color=palette["text"]`, `gridcolor=palette["grid"]`.
-A switch re-runs only the tiles of such views; the others get no `theme` key and cost
-nothing. Headless, downloads and reports: light (`run_node(..., theme="dark")` to
-choose).
+(`dash_cockpit.core.theme`, Mantine's default theme). A switch re-runs every tile (one
+run per tile; the groups' shared steps do not depend on the scheme and stay kept), so a
+project's figures and renderers can follow: a network drawn in its own dark theme, a
+figure with `font_color=palette["text"]`. The kit's figures follow by themselves: in
+the dark scheme a figure whose template is light (plotly's default, a white one or
+none) is drawn with `plotly_dark` and transparent backgrounds (unless it sets its own
+`paper_bgcolor`/`plot_bgcolor`); a figure with a dark template is left alone, and a
+project renderer of `figure` gets the element as it is. Headless, downloads and
+reports: light (`run_node(..., theme="dark")` to choose).
+
+A project's element kinds follow without knowing the scheme when their colours are
+Mantine's CSS variables, which switch with it:
+
+| Variable | For |
+|---|---|
+| `--mantine-color-body` | the page's background |
+| `--mantine-color-text` | text |
+| `--mantine-color-dimmed` | secondary text |
+| `--mantine-color-default-border` | borders, rules |
+| `--mantine-color-default`, `--mantine-color-default-hover` | a neutral surface, and on hover |
+| `--mantine-color-<colour>-text` | coloured text (`red`, `blue`, `orange`, ...) |
+| `--mantine-color-<colour>-filled`, `--mantine-color-<colour>-light` | strong and light coloured fills |
+| `--mantine-primary-color-filled` | the primary colour |
+
+The example's `elements.py` uses them. The kit's Dash core components (sliders,
+dropdowns) follow through their `--Dash-*` variables, set for the dark scheme in
+`shell.frame.STYLE`.
 
 ## Shared step per group
 

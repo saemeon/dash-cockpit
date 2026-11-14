@@ -3,9 +3,10 @@
 1. hydrate: the link (``?s=``) or the start state into the store, once, on load;
 2. page: the main area, navbar and page links, redrawn only when the page's nodes change;
 3. router: each tile's ``resolved`` store (its values, its measured width,
-   ``ck-width``, in steps, and the colour scheme ``ck-theme`` for a view that reads
-   it), updated only where its hash changed; scheme: the browser's choice
-   (``ck-scheme``, local) or the system's into Mantine and ``ck-theme``, clientside;
+   ``ck-width``, in steps, and the colour scheme ``ck-theme``: a switch re-runs every
+   tile), updated only where its hash changed; scheme: the header's choice (light, dark,
+   auto) kept in ``ck-scheme`` (local), the scheme in force into Mantine and
+   ``ck-theme``, clientside;
 4. tile (``MATCH``): a tile's body from ``run_node``, one request per changed tile, the
    groups' shared steps kept in one memo (``core.shared.Memo``) that the tiles share;
 5. sync: a control's change into the node it belongs to, then its ``on_event``
@@ -78,18 +79,20 @@ function () {
 """
 
 
-#: In the browser: the scheme in force, the stored choice or the system's, into the
-#: provider, the toggle's icon (the other scheme) and ``ck-theme``.
+#: In the browser: the colour scheme. The header's choice (light, dark, ``auto``: the
+#: system's) is stored in ``ck-scheme`` (local); the stored choice draws the control on
+#: load. The scheme in force goes to Mantine and ``ck-theme``.
 SCHEME = """
-function (chosen) {
+function (picked, stored) {
+    const trigger = (window.dash_clientside.callback_context.triggered[0] || {}).prop_id || "";
+    const fromControl = trigger.startsWith("ck-scheme-choice");
+    let choice = fromControl ? picked : stored;
+    if (choice !== "light" && choice !== "dark") { choice = "auto"; }
     const system = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-    const scheme = chosen === "dark" || chosen === "light" ? chosen : system;
-    return [scheme, scheme === "dark" ? "\u2600" : "\u263e", scheme];
+    const scheme = choice === "auto" ? system : choice;
+    const nu = window.dash_clientside.no_update;
+    return [fromControl ? choice : nu, fromControl ? nu : choice, scheme, scheme];
 }
-"""
-#: In the browser: the toggle stores the other scheme.
-TOGGLE = """
-function (n, scheme) { return scheme === "dark" ? "light" : "dark"; }
 """
 
 
@@ -251,17 +254,12 @@ def register(
     # the colour scheme: the browser's choice, else the system's, into Mantine and ck-theme
     app.clientside_callback(
         SCHEME,
-        Output("ck-provider", "forceColorScheme"),
-        Output("ck-scheme-toggle", "children"),
-        Output("ck-theme", "data"),
-        Input("ck-scheme", "data"),
-    )
-    app.clientside_callback(
-        TOGGLE,
         Output("ck-scheme", "data"),
-        Input("ck-scheme-toggle", "n_clicks"),
-        State("ck-theme", "data"),
-        prevent_initial_call=True,
+        Output("ck-scheme-choice", "value"),
+        Output("ck-provider", "forceColorScheme"),
+        Output("ck-theme", "data"),
+        Input("ck-scheme-choice", "value"),
+        Input("ck-scheme", "data"),
     )
 
     @app.callback(
@@ -301,7 +299,8 @@ def register(
             return no_update
         width = found.get("width_px") if isinstance(found, dict) else None
         scheme = found.get("theme") if isinstance(found, dict) else None
-        return render_elements(run_node(state, node_id, backends, width_px=width, memo=memo, theme=scheme), node_id, renderers=elements)
+        found_elements = run_node(state, node_id, backends, width_px=width, memo=memo, theme=scheme)
+        return render_elements(found_elements, node_id, renderers=elements, theme=scheme)
 
     @app.callback(
         Output("ck-state", "data", allow_duplicate=True),

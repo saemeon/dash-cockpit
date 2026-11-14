@@ -44,7 +44,8 @@ COLUMNS_MIN = "480px"
 #: template: its areas (``--ck-areas``) and columns (``--ck-columns``) from the
 #: breakpoint on, each tile in its area (``--ck-area``); below, one column. A frameless
 #: tile's menu; a ``columns`` element in one column in a tile narrower than
-#: ``COLUMNS_MIN``.
+#: ``COLUMNS_MIN``; nested bands and the kit's Dash core components (their ``--Dash-*``
+#: variables) in the dark scheme.
 STYLE = """<style>
 .ck-span-full { grid-column: 1 / -1; }
 @media (min-width: 62em) { .ck-span-2 { grid-column: span 2; } }
@@ -61,6 +62,21 @@ STYLE = """<style>
 .ck-tile { container-type: inline-size; }
 .ck-band { background: var(--mantine-color-gray-0); }
 [data-mantine-color-scheme="dark"] .ck-band { background: var(--mantine-color-dark-6); }
+:root[data-mantine-color-scheme="dark"] {
+  --Dash-Fill-Inverse-Strong: var(--mantine-color-body);
+  --Dash-Text-Primary: var(--mantine-color-text);
+  --Dash-Text-Strong: var(--mantine-color-text);
+  --Dash-Text-Weak: var(--mantine-color-dimmed);
+  --Dash-Text-Disabled: var(--mantine-color-dark-3);
+  --Dash-Stroke-Strong: var(--mantine-color-dark-3);
+  --Dash-Stroke-Weak: var(--mantine-color-dark-4);
+  --Dash-Fill-Interactive-Weak: rgba(255, 255, 255, 0.05);
+  --Dash-Fill-Primary-Hover: rgba(255, 255, 255, 0.06);
+  --Dash-Fill-Primary-Active: rgba(255, 255, 255, 0.1);
+  --Dash-Fill-Disabled: rgba(255, 255, 255, 0.08);
+  --Dash-Shading-Strong: rgba(0, 0, 0, 0.6);
+  --Dash-Shading-Weak: rgba(0, 0, 0, 0.4);
+}
 @container (max-width: COLUMNS_MIN) { .ck-columns { grid-template-columns: minmax(0, 1fr) !important; } }
 </style>""".replace("BREAKPOINT", TEMPLATE_BREAKPOINT).replace("COLUMNS_MIN", COLUMNS_MIN)
 #: The step of a tile's measured width in pixels: a tile is re-run when its width
@@ -136,26 +152,25 @@ def width_step(px: object) -> int | None:
 
 
 def resolved(state: State, node_id: str, backends: Mapping[str, Backend], *, width_px: int | None = None, theme: str | None = None) -> dict:
-    """Return what a tile's ``resolved`` store holds: its values in force, their notes, its width (``width_px``), the colour scheme of a view that reads it (``theme``) and a hash of what its run depends on (with its shared step's group values).
+    """Return what a tile's ``resolved`` store holds: its values in force, their notes, its width (``width_px``), the colour scheme (``theme``) and a hash of what its run depends on (with its shared step's group values).
 
     Parameters
     ----------
     theme
-        The colour scheme in force; kept (and hashed) only for a view whose ``theme``
-        is True, so a change of scheme re-runs only those.
+        The colour scheme in force (None: light); hashed, so a switch re-runs every
+        tile.
     """
     values, notes = resolve(state, node_id, backends)
     node = index(state).get(node_id, {})
     backend = backends.get(node.get("backend"))
     version = backend.version if backend else None
-    view = _view(node, backends)
-    scheme = ("dark" if theme == "dark" else "light") if view is not None and view.theme else None
-    depends = [node.get("backend"), version, node.get("view"), values, *([width_px] if width_px is not None else []), *([scheme] if scheme else [])]
+    scheme = "dark" if theme == "dark" else "light"
+    # the light scheme hashes as before: a page without a switch re-runs nothing
+    depends = [node.get("backend"), version, node.get("view"), values, *([width_px] if width_px is not None else []), *([scheme] if scheme == "dark" else [])]
     # the group's values its shared step reads: a tile that owns a key still follows them
     shared = shared_key(state, node_id, backends)
     depends += [list(shared)] if shared is not None else []
-    found = {"values": values, "notes": notes, "width_px": width_px, "hash": digest(depends)}
-    found.update({"theme": scheme} if scheme else {})
+    found = {"values": values, "notes": notes, "width_px": width_px, "theme": scheme, "hash": digest(depends)}
     return found
 
 

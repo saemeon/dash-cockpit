@@ -1,4 +1,4 @@
-"""The colour scheme a view may follow: ``context["theme"]``, the scheme and a few palette tokens of the shell's (Mantine's default) theme."""
+"""The colour scheme in every view's context: ``context["theme"]``, the scheme and a few palette tokens of the shell's (Mantine's default) theme."""
 
 #: The colour schemes.
 SCHEMES = ("light", "dark")
