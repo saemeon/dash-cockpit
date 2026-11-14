@@ -34,6 +34,11 @@ FIGURE_EVENTS = ("click", "select", "relayout")
 AREA = re.compile(r"^[A-Za-z_][A-Za-z0-9_-]{0,31}$")
 #: The most rows and columns of a layout template.
 MAX_TEMPLATE = 12
+#: The named heights of a tile: as its content needs (``auto``) or about twice the usual
+#: (``tall``); else a number of pixels within ``HEIGHT_PX``.
+HEIGHTS = ("auto", "tall")
+#: The least and most height of a tile in pixels.
+HEIGHT_PX = (80, 4000)
 
 
 class Event(TypedDict):
@@ -86,6 +91,14 @@ class View:
     area
         The area of its group's layout template it is placed in (``AREA``); a node's
         ``area`` overrides it. None: the view's key.
+    height
+        The tile's height: ``"auto"`` (at least the usual 280 px with its frame, its
+        content's without), ``"tall"`` (at least 560 px) or a number of pixels within
+        ``HEIGHT_PX`` (fixed; the body scrolls).
+    chrome
+        False: no frame and no title bar, the elements alone; the ``⋯`` menu sits in the
+        top right corner, shown while the pointer is over the tile or it has the focus
+        (always, faintly, on touch screens).
     """
 
     label: str
@@ -97,6 +110,8 @@ class View:
     span: int | str = 1
     events: Sequence[str] = ("click", "select")
     area: str | None = None
+    height: int | str = "auto"
+    chrome: bool = True
 
 
 @dataclass(frozen=True)
@@ -213,7 +228,21 @@ def _view(key: str, obj: object) -> View:
         span=_span(key, _get(obj, "span", 1)),
         events=_events(key, _get(obj, "events", ("click", "select"))),
         area=_area(key, _get(obj, "area")),
+        height=_height(key, _get(obj, "height", "auto")),
+        chrome=_flag(key, "chrome", _get(obj, "chrome", True)),
     )
+
+
+def _height(key: str, raw: object) -> int | str:
+    if raw in HEIGHTS or (isinstance(raw, int) and not isinstance(raw, bool) and HEIGHT_PX[0] <= raw <= HEIGHT_PX[1]):
+        return raw
+    raise ValueError(f"view {key!r}: 'height' is one of {list(HEIGHTS)} or pixels in {list(HEIGHT_PX)}")
+
+
+def _flag(key: str, name: str, raw: object) -> bool:
+    if not isinstance(raw, bool):
+        raise ValueError(f"view {key!r}: {name!r} is True or False")
+    return raw
 
 
 def _area(key: str, raw: object) -> str | None:

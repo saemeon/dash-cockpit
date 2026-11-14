@@ -30,6 +30,8 @@ from dash_cockpit.kit.components import control_box
 from dash_cockpit.kit.ids import cid
 
 TILE_STYLE = {"minHeight": "280px", "display": "flex", "flexDirection": "column"}
+#: The least height of a ``"tall"`` tile.
+TALL = "560px"
 #: The grid's columns by window width (Mantine breakpoints: md 62em, xl 88em).
 COLUMNS = {"base": 1, "md": 2, "xl": 3}
 #: The window width from which a layout template is drawn; narrower, its tiles stand in
@@ -48,6 +50,10 @@ STYLE = """<style>
   .ck-template > .ck-area { grid-area: var(--ck-area); }
 }
 .ck-template + .ck-grid { margin-top: var(--mantine-spacing-md); }
+.ck-bare { position: relative; }
+.ck-bare > .ck-menu { position: absolute; top: 0; right: 0; z-index: 2; opacity: 0; transition: opacity 0.15s; }
+.ck-bare:hover > .ck-menu, .ck-bare:focus-within > .ck-menu { opacity: 1; }
+@media (hover: none) { .ck-bare > .ck-menu { opacity: 0.6; } }
 </style>""".replace("BREAKPOINT", TEMPLATE_BREAKPOINT)
 #: The step of a tile's measured width in pixels: a tile is re-run when its width
 #: crosses a step, not on every pixel.
@@ -160,8 +166,8 @@ def menu(node_id: str, *, download: bool = True) -> dmc.Menu:
     return dmc.Menu([dmc.MenuTarget(target), dmc.MenuDropdown(items)], position="bottom-end", shadow="md")
 
 
-def tile(state: State, node: Mapping, backends: Mapping[str, Backend], *, placed: str | None = None) -> dmc.Paper:
-    """Return a tile's frame: title and menu, its ``resolved`` store (filled by the router) and its body (filled by the tile callback).
+def tile(state: State, node: Mapping, backends: Mapping[str, Backend], *, placed: str | None = None) -> object:
+    """Return a tile's frame: title and menu, its ``resolved`` store (filled by the router) and its body (filled by the tile callback); a view without ``chrome``: the menu in a corner and the body.
 
     Parameters
     ----------
@@ -169,18 +175,40 @@ def tile(state: State, node: Mapping, backends: Mapping[str, Backend], *, placed
         The area of a layout template it is placed in; None: a cell of the grid of
         spans.
     """
-    head = dmc.Group([dmc.Text(title(node, backends), fw=600, size="sm"), menu(node["id"])], justify="space-between", wrap="nowrap")
+    view = _view(node, backends)
+    chrome = view.chrome if view is not None else True
     # empty: the router fills it, which runs the tile (a store drawn full would not trigger it)
     store = dcc.Store(id=cid(node["id"], "resolved"))
     body = dcc.Loading(html.Div(id=cid(node["id"], "body"), style={"height": "100%"}), type="dot", delay_show=300)
     width = span_class(span(node, backends)) if placed is None else "ck-area"
-    style = TILE_STYLE if placed is None else {**TILE_STYLE, "--ck-area": placed}
+    style = tile_style(view.height if view is not None else "auto", chrome=chrome)
+    style.update({"--ck-area": placed} if placed is not None else {})
+    scroll = {"overflow": "auto", "minHeight": 0} if isinstance(style.get("height"), str) else {}
+    inner = html.Div(body, style={"flex": 1, **scroll})
     # its id and class: the browser measures its width (``WIDTH_SCRIPT``)
+    if not chrome:
+        bare = html.Div([html.Div(menu(node["id"]), className="ck-menu"), store, inner], id=cid(node["id"], "tile"), className=f"ck-tile ck-bare {width}", style=style)
+        return bare
+    head = dmc.Group([dmc.Text(title(node, backends), fw=600, size="sm"), menu(node["id"])], justify="space-between", wrap="nowrap")
     paper = dmc.Paper(
-        [head, store, html.Div(body, style={"flex": 1})],
+        [head, store, inner],
         id=cid(node["id"], "tile"), withBorder=True, radius="md", p="sm", className=f"ck-tile {width}", style=style,
     )  # fmt: skip
     return paper
+
+
+def _view(node: Mapping, backends: Mapping[str, Backend]) -> object:
+    backend = backends.get(node.get("backend"))
+    return backend.views.get(node.get("view")) if backend is not None and not is_group(node) else None
+
+
+def tile_style(height: int | str, *, chrome: bool = True) -> dict:
+    """Return the style of a tile's frame of a height (``View.height``): ``auto`` at least 280 px with its frame (its content's without), ``tall`` at least ``TALL``, pixels fixed."""
+    if isinstance(height, int) and not isinstance(height, bool):
+        return {**TILE_STYLE, "minHeight": 0, "height": f"{height}px"}
+    if height == "tall":
+        return {**TILE_STYLE, "minHeight": TALL}
+    return dict(TILE_STYLE) if chrome else {**TILE_STYLE, "minHeight": 0}
 
 
 def _grid(items: list) -> list:

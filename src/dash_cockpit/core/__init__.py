@@ -3,6 +3,7 @@
 from dash_cockpit.core.backend import (
     AREA,
     FIGURE_EVENTS,
+    HEIGHTS,
     ID,
     SPANS,
     Backend,
@@ -79,6 +80,7 @@ from dash_cockpit.core.state import (
 __all__ = [
     "AREA",
     "FIGURE_EVENTS",
+    "HEIGHTS",
     "ID",
     "KINDS",
     "SPANS",
