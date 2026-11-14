@@ -30,6 +30,8 @@ logger = logging.getLogger("dash_cockpit")
 
 #: The longest chain of parents followed; deeper ones are cut.
 MAX_DEPTH = 8
+#: The largest coordinate or size of a tile's grid position (``pos``).
+MAX_POS = 1000
 #: The keys of the deployment a view's context may carry: the signed-in user, the
 #: viewer's language, the request's id.
 DEPLOYMENT = ("user", "locale", "request_id")
@@ -51,7 +53,9 @@ class Node(_NodeRequired, total=False):
     - ``title``; ``v``: the backend version the values were written under;
     - ``span``: a tile's width, over its view's (``SPANS``);
     - ``layout``: a group node's layout template, by name (its group's ``layouts``);
-    - ``area``: a tile's area in its group's template, over its view's.
+    - ``area``: a tile's area in its group's template, over its view's;
+    - ``pos``: a tile's place in a layout grid, ``[x, y, w, h]`` in the grid's cells
+      (``is_pos``); used only by the optional grid (``dash_cockpit.grid``).
     """
 
     view: str
@@ -62,6 +66,7 @@ class Node(_NodeRequired, total=False):
     span: int | str
     layout: str
     area: str
+    pos: list[int]
 
 
 class _StateRequired(TypedDict):
@@ -73,6 +78,14 @@ class State(_StateRequired, total=False):
     """The nodes in reading order, and grid positions (node id -> ``[x, y, w, h]``) when a grid is used."""
 
     layout: dict[str, list[int]]
+
+
+def is_pos(value: object) -> bool:
+    """Return whether a value is a grid position: four integers ``[x, y, w, h]``, ``x`` and ``y`` at least 0, ``w`` and ``h`` at least 1, none over ``MAX_POS``."""
+    if not isinstance(value, list) or len(value) != 4 or not all(isinstance(v, int) and not isinstance(v, bool) for v in value):
+        return False
+    x, y, w, h = value
+    return 0 <= x <= MAX_POS and 0 <= y <= MAX_POS and 1 <= w <= MAX_POS and 1 <= h <= MAX_POS
 
 
 def index(state: State) -> dict[str, Node]:

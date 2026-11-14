@@ -17,7 +17,7 @@ from collections.abc import Mapping
 
 from dash_cockpit.core.backend import AREA, ID, Backend, is_span
 from dash_cockpit.core.controls import MAX_STRING, coerce_one, default, json_problem
-from dash_cockpit.core.state import Node, State, chain, new_id, own_controls
+from dash_cockpit.core.state import Node, State, chain, is_pos, new_id, own_controls
 
 #: The version of every saved format written here.
 VERSION = 1
@@ -223,7 +223,8 @@ def read_state(obj: object) -> tuple[State | None, list[str]]:
     - an invalid or duplicate id is replaced (``<backend>-<n>``) and its layout entry
       dropped;
     - a tile's ``span`` kept when it is one of ``SPANS``, a group's ``layout`` and a
-      tile's ``area`` when they are names (``AREA``), else dropped;
+      tile's ``area`` when they are names (``AREA``), a tile's ``pos`` when it is a grid
+      position (``is_pos``), else dropped;
     - titles at most ``MAX_TITLE`` characters; values JSON scalars or lists of them,
       strings at most ``MAX_STRING`` characters, or objects and lists within the limits
       of a ``json`` control (others dropped); unknown keys kept;
@@ -285,6 +286,8 @@ def _read_node(item: object) -> tuple[Node | None, list[str]]:
     for key in ("layout", "area"):
         if isinstance(item.get(key), str) and AREA.match(item[key]):
             node[key] = item[key]  # type: ignore[literal-required]
+    if is_pos(item.get("pos")) and "view" in node:
+        node["pos"] = list(item["pos"])
     values, notes = _read_values(item.get("values"), node["id"])
     node["values"] = values
     return node, notes

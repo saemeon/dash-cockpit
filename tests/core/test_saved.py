@@ -129,3 +129,16 @@ def test_a_node_span_is_kept_in_pinned_and_sparse_links(state, backends):
     for bad in (3, True, "wide", [2]):
         found, _ = saved.read_state({"v": 1, "nodes": [{**state["nodes"][1], "span": bad}]})
         assert "span" not in found["nodes"][0]
+
+
+def test_a_tiles_grid_position_is_kept_in_links_and_read_tolerantly(state, backends):
+    state["nodes"][1]["pos"] = [0, 0, 8, 9]
+    for follow in (False, True):
+        found, _, notes = saved.decode_link(saved.encode_link(state, backends, follow_defaults=follow))
+        assert notes == [] and [n.get("pos") for n in found["nodes"]] == [None, [0, 0, 8, 9], None, None, None]
+    # anything but four integers in range is dropped; a group holds no position
+    for bad in ([0, 0, 0, 1], [-1, 0, 1, 1], [0, 0, 1], [0, 0, 1, True], [0, 0, 1, 1.0], "0,0,1,1", [0, 0, 1, 1001]):
+        found, notes = saved.read_state({"v": 1, "nodes": [{**state["nodes"][1], "pos": bad}]})
+        assert "pos" not in found["nodes"][0] and notes == [], bad
+    found, _ = saved.read_state({"v": 1, "nodes": [{**state["nodes"][0], "pos": [0, 0, 1, 1]}]})
+    assert "pos" not in found["nodes"][0]
