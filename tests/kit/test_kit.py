@@ -65,7 +65,7 @@ FIGURE = {"kind": "figure", "id": "line", "data": {"data": [{"type": "scatter", 
 
 
 def test_every_element_kind_renders():
-    assert set(RENDERERS) == {"figure", "table", "text", "note", "columns", "rows"}
+    assert set(RENDERERS) == {"figure", "table", "text", "note", "columns", "stack"}
     graph = render(FIGURE, "walk-2", 0).children[1]
     assert isinstance(graph, dcc.Graph) and graph.id == cid("walk-2", "el", "line")
     assert graph.figure["layout"]["uirevision"] == "walk-2" and FIGURE["data"]["layout"] == {}
@@ -91,7 +91,7 @@ def _chips(element: dict, id_: dict) -> object:
 
 def test_registered_kinds_render_and_unknown_kinds_stay_notes():
     renderers = with_kinds({"chips": _chips})
-    assert set(renderers) == {"figure", "table", "text", "note", "columns", "rows", "chips"} and "chips" not in RENDERERS
+    assert set(renderers) == {"figure", "table", "text", "note", "columns", "stack", "chips"} and "chips" not in RENDERERS
     drawn = render({"kind": "chips", "id": "binds", "data": {"items": [{"label": "A"}]}, "title": "Binds"}, "n", 0, renderers=renderers)
     assert drawn.className == "ck-element ck-chips" and drawn.children[1].id == cid("n", "item", "binds")
     assert render({"kind": "chips", "data": {}}, "n", 0).className == "ck-note"

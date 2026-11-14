@@ -1,6 +1,6 @@
 """The component of each kind of element (no Mantine); an unknown kind or a failing renderer draws a note.
 
-The containers (``columns``, ``rows``) draw what they hold through the same renderers,
+The containers (``columns``, ``stack``) draw what they hold through the same renderers,
 the project's kinds included.
 """
 
@@ -87,7 +87,7 @@ def _columns(element: Element, id_: dict) -> object:
     raise NotImplementedError("drawn by render, which passes the renderers on")  # a placeholder a project kind may replace
 
 
-def _rows(element: Element, id_: dict) -> object:
+def _stack(element: Element, id_: dict) -> object:
     raise NotImplementedError("drawn by render, which passes the renderers on")
 
 
@@ -99,23 +99,23 @@ RENDERERS: Mapping[str, Callable[[Element, dict], object]] = {
     "text": _text,
     "note": _note,
     "columns": _columns,
-    "rows": _rows,
+    "stack": _stack,
 }
 #: The gap between the parts of a container.
 GAP = "12px"
 
 
 def _container(element: Element, id_: dict, renderers: Mapping[str, Callable], depth: int, theme: str | None = None) -> object:
-    """Return a container's parts side by side (``columns``, in proportion to its ``widths``) or one under the other (``rows``), each drawn by ``render``."""
+    """Return a container's parts side by side (``columns``, in proportion to its ``widths``) or one under the other (``stack``), each drawn by ``render``."""
     data, kind = element.get("data"), element["kind"]
     if not isinstance(data, list) or not all(isinstance(part, list) for part in data):
         raise ValueError(f"a {kind} element's data is not a list of lists")
     parts = []
     for i, items in enumerate(data):
         drawn = [render(e, id_["node"], j, renderers=renderers, depth=depth + 1, prefix=f"{id_['key']}.{i}.", theme=theme) for j, e in enumerate(items)]
-        parts.append(html.Div(drawn, className=f"ck-{kind[:-1]}", style={"minWidth": 0}))
-    if kind == "rows":
-        return html.Div(parts, id=id_, className="ck-rows", style={"display": "flex", "flexDirection": "column", "gap": GAP})
+        parts.append(html.Div(drawn, className="ck-column" if kind == "columns" else "ck-row", style={"minWidth": 0}))
+    if kind == "stack":
+        return html.Div(parts, id=id_, className="ck-stack", style={"display": "flex", "flexDirection": "column", "gap": GAP})
     widths = element.get("widths")
     if not isinstance(widths, list) or len(widths) != len(parts) or not all(isinstance(w, int | float) and not isinstance(w, bool) and w > 0 for w in widths):
         widths = [1] * len(parts)

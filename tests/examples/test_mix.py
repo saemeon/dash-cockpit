@@ -24,8 +24,8 @@ def test_the_mix_conforms_with_its_element_kinds(modules):
     mix, elements, _ = modules
     backend = as_backend(mix.BACKEND)
     assert check_backend(backend, kinds=elements.ELEMENTS) == []
-    # without its kinds: "rows" is the kit's container, and the example's data is no list of lists
-    assert any("a rows element's data is not a list of lists" in p for p in check_backend(backend))
+    # without its kinds: "rows" and "chips" are unknown
+    assert any("unknown element kind 'rows'" in p for p in check_backend(backend))
     assert any("unknown element kind 'chips'" in p for p in check_backend(backend))
 
 

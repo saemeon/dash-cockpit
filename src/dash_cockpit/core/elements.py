@@ -13,9 +13,9 @@ from dash_cockpit.core.controls import Value
 KINDS = ("figure", "table", "text", "note")
 #: The kinds that hold other elements: ``columns`` (``data``: a list of columns, each a
 #: list of elements, side by side; optional ``widths``: a positive number per column,
-#: their proportions) and ``rows`` (``data``: a list of rows, each a list of elements,
+#: their proportions) and ``stack`` (``data``: a list of rows, each a list of elements,
 #: one under the other). A project kind of the same name replaces one.
-CONTAINERS = ("columns", "rows")
+CONTAINERS = ("columns", "stack")
 #: The deepest nesting of containers read (a container in a container: 2).
 MAX_NESTING = 4
 

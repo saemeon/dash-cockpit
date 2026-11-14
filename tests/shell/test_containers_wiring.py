@@ -16,7 +16,7 @@ def _chip(element, id_):
 def _run(values, context):
     chip = {"kind": "chip", "id": "on", "data": {"target": "x", "label": f"x is {values['x']}"}}
     figure = {"kind": "figure", "data": {"data": [], "layout": {}}}
-    return [{"kind": "columns", "id": "cols", "widths": [2, 1], "data": [[{"kind": "text", "data": "left"}, figure], [{"kind": "rows", "data": [[chip], [{"kind": "text", "data": "under"}]]}]]}]
+    return [{"kind": "columns", "id": "cols", "widths": [2, 1], "data": [[{"kind": "text", "data": "left"}, figure], [{"kind": "stack", "data": [[chip], [{"kind": "text", "data": "under"}]]}]]}]
 
 
 def _event(values, event, context):
@@ -34,7 +34,7 @@ def test_columns_draw_nested_elements_and_a_nested_part_emits():
     state = browser.hydrate("")["ck-state"]["data"]
     body = browser.tile(state, "c-1")
     text = json.dumps(body)
-    assert '"ck-columns"' in text and '"ck-rows"' in text and "minmax(0, 2fr) minmax(0, 1fr)" in text
+    assert '"ck-columns"' in text and '"ck-stack"' in text and "minmax(0, 2fr) minmax(0, 1fr)" in text
     assert "left" in text and "under" in text and "x is False" in text
     # nested ids: their own keys, a figure's role "el" (its events)
     assert [i["key"] for i in ids_in(body, "item")] == ["cols", "cols.0.0", "cols.1.0", "cols.1.0.1.0"]
@@ -49,6 +49,6 @@ def test_columns_draw_nested_elements_and_a_nested_part_emits():
 def test_a_container_too_deep_or_broken_draws_a_note():
     element = {"kind": "text", "data": "deep"}
     for _ in range(6):
-        element = {"kind": "rows", "data": [[element]]}
+        element = {"kind": "stack", "data": [[element]]}
     assert "nested deeper" in json.dumps(to_json(render(element, "n", 0)))
     assert "could not be drawn" in json.dumps(to_json(render({"kind": "columns", "data": "x"}, "n", 0)))

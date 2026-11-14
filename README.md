@@ -23,7 +23,7 @@ keeps the state in one store and writes it into a link that reproduces the view.
 | view | `run(values, context) -> list[Element]`, with the tile's own controls (`context`: `node`, `span` in force, `width_px` and `theme` below, `shared` with a group's `prepare`); optional `on_event`, `export`, `ownable` (the group keys a tile may own; default all), `span` (the tile's width: `1`, `2` or `"full"`, the whole row; default 1), `area` (its area in a layout template; default the view's key), `height` (`"auto"`: at least 280 px, a frameless tile its content's; `"tall"`: at least 560 px; or pixels, 80 to 4000, fixed and scrolled), `chrome` (False: no frame or title bar, the `⋯` menu in the top right corner, shown on hover or focus, faintly on touch screens) |
 | group | shared controls; a tile inherits from the groups it sits in, nearest first; optional `prepare(values, context) -> result`: a shared step (below) |
 | node | one entry of the state: a tile (a view) or a group, with its own values and an optional `parent`; a tile's `span` and `area` override its view's, a group's `layout` names its template (all kept in links) |
-| element | `{"kind": "figure" \| "table" \| "text" \| "note", "data": ...}`; containers `columns` and `rows` hold other elements (below) |
+| element | `{"kind": "figure" \| "table" \| "text" \| "note", "data": ...}`; containers `columns` and `stack` hold other elements (below) |
 | link | `?s=<token>`: the state, pinned (every value and the backend version) or sparse ("follow the defaults"); the token compressed (`z.` prefix) when that is shorter; a link over 16,000 characters is refused with a note, never shortened |
 
 Nothing is shared unless a tile sits in a group. A tile may set an inherited key itself ("Own").
@@ -196,14 +196,14 @@ parts always reach `on_event`.
 `{"kind": "columns", "data": [[elements], [elements]], "widths": [1, 2]}` draws its
 columns side by side (`widths`: optional, a positive number per column, their
 proportions; in a tile narrower than 480 px, `shell.frame.COLUMNS_MIN`, one column);
-`{"kind": "rows", "data": [[elements], [elements]]}` one under the other. The parts are
+`{"kind": "stack", "data": [[elements], [elements]]}` one under the other. The parts are
 drawn through the same renderers, a project's kinds included, and their events reach
 `on_event` as anywhere (an element without an `id` gets the key
 `<container key>.<part>.<index>`). Containers nest up to 4 deep
 (`core.elements.MAX_NESTING`; deeper: a note); `check_element` checks what they hold;
 downloads and reports write their elements in their place, column by column
 (`core.elements.flatten`; a container's `title` first as text, its `caption` last). A
-project kind of the same name replaces the container (the example's `rows` does).
+project kind of the same name replaces the container.
 
 ## Custom element kinds
 
