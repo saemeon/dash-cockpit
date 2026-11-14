@@ -1,1 +1,1 @@
-"""Parked modules of the earlier design, imported by nothing; ported on demand (grid, presets) or deleted."""
+"""Parked modules of the earlier design, imported by nothing; ported on demand (presets) or deleted."""
