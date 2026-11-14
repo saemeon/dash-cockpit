@@ -34,6 +34,7 @@ from dash_cockpit.core.controls import (
     visible,
 )
 from dash_cockpit.core.elements import Element, Table, check_element, note, table
+from dash_cockpit.core.pages import Page, as_pages, check_pages
 from dash_cockpit.core.saved import (
     decode_link,
     encode_link,
@@ -100,6 +101,7 @@ __all__ = [
     "MenuItem",
     "Memo",
     "Node",
+    "Page",
     "State",
     "Table",
     "Value",
@@ -108,9 +110,11 @@ __all__ = [
     "area",
     "as_backend",
     "as_lazy",
+    "as_pages",
     "chain",
     "check_backend",
     "check_element",
+    "check_pages",
     "children",
     "coerce",
     "coerce_one",

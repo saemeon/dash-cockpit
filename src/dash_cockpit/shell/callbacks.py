@@ -42,8 +42,10 @@ from dash import MATCH, Dash, Input, Output, State, ctx, no_update
 
 from dash_cockpit.core.backend import Backend
 from dash_cockpit.core.controls import coerce_one, visible
+from dash_cockpit.core.pages import Page, placed
+from dash_cockpit.core.pages import page_of as app_page_of
 from dash_cockpit.core.saved import decode_link, encode_link, too_long
-from dash_cockpit.core.shared import Memo
+from dash_cockpit.core.shared import Memo, digest
 from dash_cockpit.core.state import State as CockpitState
 from dash_cockpit.core.state import (
     handle_event,
@@ -51,12 +53,12 @@ from dash_cockpit.core.state import (
     index,
     inherited,
     own_controls,
-    pages,
     resolve,
     run_node,
     set_layout,
     set_values,
 )
+from dash_cockpit.core.state import pages as state_pages
 from dash_cockpit.kit.components import box_style, from_component, to_component
 from dash_cockpit.kit.ids import part_pattern, pattern, redrawn
 from dash_cockpit.kit.renderers import RENDERERS, render_elements
@@ -233,7 +235,9 @@ def _log(notes: list[str]) -> None:
         logger.warning("write-back: %s", note)
 
 
-def _register_reports(app: Dash, backends: Mapping[str, Backend], renderers: export.Renderers) -> None:
+def _register_reports(
+    app: Dash, backends: Mapping[str, Backend], renderers: export.Renderers, current: Callable, page_tiles: Callable, pages: tuple[Page, ...]
+) -> None:
     @app.callback(
         Output("ck-report-modal", "opened"),
         Output("ck-report-tiles", "children"),
@@ -247,7 +251,10 @@ def _register_reports(app: Dash, backends: Mapping[str, Backend], renderers: exp
     def open_report(n: int | None, state: dict | None, pathname: str | None) -> tuple:
         if not n or state is None:
             return no_update, no_update, no_update, no_update
-        page = frame.page_of(state, pathname)
+        page = current(state, pathname)
+        chosen = page_tiles(state, page)
+        if chosen is not None:  # an app page: its tiles, its label
+            return True, reports.checkboxes(state, backends), chosen, next(p.label for p in pages if p.id == page)
         node = index(state).get(page) if page else None
         title = frame.title(node, backends) if node else "Report"
         return True, reports.checkboxes(state, backends), reports.page_tiles(state, page), title
@@ -279,6 +286,7 @@ def register(
     elements: Mapping[str, Callable] = RENDERERS,
     report_dialog: bool = False,
     memo: Memo | None = None,
+    pages: tuple[Page, ...] = (),
 ) -> None:
     """Register the shell's callbacks on an app whose layout is ``shell.app.layout`` (with the report dialog if ``report_dialog``).
 
@@ -289,8 +297,23 @@ def register(
     memo
         Where the groups' shared steps are kept, for the tiles and downloads. None: a
         new one.
+    pages
+        The app's pages (``core.pages``); empty: the state's top-level groups.
     """
     memo = Memo() if memo is None else memo
+    # a tile's elements by node, run inputs and request: a tile on two pages runs once
+    results = Memo(64)
+
+    def current(state: dict, pathname: str | None) -> str | None:
+        """Return the page a path shows: an app page's id, else a top-level group's."""
+        if pages:
+            return app_page_of(pages, pathname).id
+        return frame.page_of(state, pathname)
+
+    def page_tiles(state: dict, page: str | None) -> list[str] | None:
+        """Return an app page's tiles in reading order; None without app pages."""
+        found = next((p for p in pages if p.id == page), None)
+        return [n for n, _ in placed(found, state)] if found is not None else None
 
     @app.callback(
         Output("ck-state", "data"),
@@ -305,7 +328,7 @@ def register(
         found, page, notes = decode_link(search)
         if found is None:
             return start, no_update, ("Link: " + "; ".join(notes)) if notes else ""
-        known = [p["id"] for p in pages(found)]
+        known = [p.id for p in pages] if pages else [p["id"] for p in state_pages(found)]
         path = "/" + page if page in known else no_update
         return found, path, ("Link: " + "; ".join(notes)) if notes else ""
 
@@ -321,9 +344,16 @@ def register(
     def page(pathname: str | None, state: dict | None, drawn: list | None) -> tuple:
         if state is None:
             return no_update, no_update, no_update, no_update
+        if pages:
+            shown = app_page_of(pages, pathname)
+            main, navbar, drawn_ids = frame.app_page(state, shown, list(pages), backends)
+            signature = [shown.id, drawn_ids, [p.id for p in pages], frame.arrangement(state, drawn_ids, backends)]
+            if signature == drawn:
+                return no_update, no_update, no_update, no_update
+            return main, navbar, frame.app_nav(list(pages), shown.id), signature
         current = frame.page_of(state, pathname)
         drawn_ids = frame.on_page(state, current)
-        signature = [current, drawn_ids, [p["id"] for p in pages(state)], frame.arrangement(state, drawn_ids, backends)]
+        signature = [current, drawn_ids, [p["id"] for p in state_pages(state)], frame.arrangement(state, drawn_ids, backends)]
         if signature == drawn:
             return no_update, no_update, no_update, no_update
         # the page group's controls, after its choice of layout template (several declared)
@@ -387,10 +417,22 @@ def register(
             found.append(no_update if before and before.get("hash") == now["hash"] else now)
         return found
 
-    def body(found: dict | None, state: dict, node_id: str) -> list:
+    def body(found: dict | None, state: dict, node_id: str, *, again: bool = False) -> list:
         width = found.get("width_px") if isinstance(found, dict) else None
         scheme = found.get("theme") if isinstance(found, dict) else None
-        found_elements = run_node(state, node_id, backends, width_px=width, memo=memo, theme=scheme, deployment=deployment())
+        request = deployment()
+
+        def compute() -> list:
+            return run_node(state, node_id, backends, width_px=width, memo=memo, theme=scheme, deployment=request)
+
+        # kept by the tile's run inputs (its resolved hash): the same tile on another
+        # page, or back on this one, is drawn without running again; a refresh runs
+        key = (node_id, found.get("hash") if isinstance(found, dict) else None, digest(request))
+        if again or key[1] is None:
+            found_elements = compute()
+            results.put(key, found_elements)
+        else:
+            found_elements = results.get(key, compute)
         return render_elements(found_elements, node_id, renderers=elements, theme=scheme)
 
     @app.callback(
@@ -414,7 +456,7 @@ def register(
     def refresh(n: int | None, found: dict | None, state: dict | None) -> list:
         if not n or state is None or not found:
             return no_update
-        return body(found, state, ctx.outputs_list["id"]["node"])
+        return body(found, state, ctx.outputs_list["id"]["node"], again=True)
 
     @app.callback(
         Output(pattern("body", node=MATCH, key=""), "children", allow_duplicate=True),
@@ -426,7 +468,7 @@ def register(
     def tick(n: int | None, found: dict | None, state: dict | None) -> list:
         if not n or state is None or not found:
             return no_update
-        return body(found, state, ctx.outputs_list["id"]["node"])
+        return body(found, state, ctx.outputs_list["id"]["node"], again=True)
 
     @app.callback(
         Output("ck-state", "data", allow_duplicate=True),
@@ -734,7 +776,7 @@ def register(
     def link(_: int, state: dict | None, pathname: str | None, href: str | None, follow: bool) -> tuple:
         if state is None:
             return no_update, no_update, no_update
-        page = frame.page_of(state, pathname)
+        page = current(state, pathname)
         query = encode_link(state, backends, page=page, follow_defaults=bool(follow))
         # pinned stays pinned: a link too long is refused, never written sparse instead
         if problem := too_long(query):
@@ -743,4 +785,4 @@ def register(
         return base + query, base + query, ""
 
     if report_dialog:
-        _register_reports(app, backends, renderers)
+        _register_reports(app, backends, renderers, current, page_tiles, pages)

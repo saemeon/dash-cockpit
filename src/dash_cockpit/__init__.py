@@ -22,6 +22,7 @@ _NAMES = {
     "Group": "dash_cockpit.core.backend",
     "Lazy": "dash_cockpit.core.backend",
     "MenuItem": "dash_cockpit.core.backend",
+    "Page": "dash_cockpit.core.pages",
     "Control": "dash_cockpit.core.controls",
     "build_report": "dash_cockpit.report",
 }

@@ -366,20 +366,29 @@ def layouts_of(key: str, raw: object) -> dict[str, tuple[tuple[str, ...], ...]]:
         where = f"group {key!r}, layout {name!r}"
         if not isinstance(name, str) or not AREA.match(name):
             raise ValueError(f"{where}: a name matching {AREA.pattern}")
-        if isinstance(rows, str) or not isinstance(rows, Sequence) or not rows:
-            raise ValueError(f"{where}: rows of area names")
-        grid = tuple(tuple(row.split()) if isinstance(row, str) else tuple(row) for row in rows)
-        if len(grid) > MAX_TEMPLATE or not grid[0] or len(grid[0]) > MAX_TEMPLATE or any(len(row) != len(grid[0]) for row in grid):
-            raise ValueError(f"{where}: rows of the same length, at most {MAX_TEMPLATE} by {MAX_TEMPLATE}")
-        if not all(isinstance(c, str) and (c == "." or AREA.match(c)) for row in grid for c in row):
-            raise ValueError(f"{where}: cells are area names matching {AREA.pattern} or '.'")
-        for area in {c for row in grid for c in row} - {"."}:
-            cells = {(r, c) for r, row in enumerate(grid) for c, cell in enumerate(row) if cell == area}
-            rows_, cols = {r for r, _ in cells}, {c for _, c in cells}
-            if len(cells) != (max(rows_) - min(rows_) + 1) * (max(cols) - min(cols) + 1):
-                raise ValueError(f"{where}: area {area!r} is not a rectangle")
-        found[name] = grid
+        found[name] = template_of(where, rows)
     return found
+
+
+def template_of(where: str, rows: object) -> tuple[tuple[str, ...], ...]:
+    """Return a layout template as a tuple of rows of area names (a row a list of names or one string of them).
+
+    Raises ``ValueError`` (its message begins with ``where``) on rows that are not a
+    rectangle of names, or an area that is not a rectangle.
+    """
+    if isinstance(rows, str) or not isinstance(rows, Sequence) or not rows:
+        raise ValueError(f"{where}: rows of area names")
+    grid = tuple(tuple(row.split()) if isinstance(row, str) else tuple(row) for row in rows)
+    if len(grid) > MAX_TEMPLATE or not grid[0] or len(grid[0]) > MAX_TEMPLATE or any(len(row) != len(grid[0]) for row in grid):
+        raise ValueError(f"{where}: rows of the same length, at most {MAX_TEMPLATE} by {MAX_TEMPLATE}")
+    if not all(isinstance(c, str) and (c == "." or AREA.match(c)) for row in grid for c in row):
+        raise ValueError(f"{where}: cells are area names matching {AREA.pattern} or '.'")
+    for area in {c for row in grid for c in row} - {"."}:
+        cells = {(r, c) for r, row in enumerate(grid) for c, cell in enumerate(row) if cell == area}
+        rows_, cols = {r for r, _ in cells}, {c for _, c in cells}
+        if len(cells) != (max(rows_) - min(rows_) + 1) * (max(cols) - min(cols) + 1):
+            raise ValueError(f"{where}: area {area!r} is not a rectangle")
+    return grid
 
 
 def _events(key: str, raw: object) -> tuple[str, ...]:

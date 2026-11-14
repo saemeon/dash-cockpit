@@ -68,6 +68,14 @@ class Memo:
             event.set()
             return found
 
+    def put(self, key: Hashable, value: object) -> None:
+        """Keep ``value`` as the result of ``key``, over a kept one."""
+        with self._lock:
+            self._done[key] = value
+            self._done.move_to_end(key)
+            while len(self._done) > self.size:
+                self._done.popitem(last=False)
+
     def __len__(self) -> int:
         with self._lock:
             return len(self._done)

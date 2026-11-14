@@ -10,6 +10,7 @@ from dash import dcc, html
 
 from dash_cockpit.core.backend import Backend
 from dash_cockpit.core.controls import Control, sections, visible
+from dash_cockpit.core.pages import Page, missing, page_groups, placed, unplaced
 from dash_cockpit.core.state import (
     State,
     area,
@@ -369,6 +370,38 @@ def main(state: State, page: str | None, backends: Mapping[str, Backend]) -> lis
     # drawing a page loads its lazy backends: the first visit
     drawn = group_body(state, page, backends, extra=extra)
     return [*failures(state, on_page(state, page), backends), *drawn]
+
+
+def app_page(state: State, page: Page, pages: list[Page], backends: Mapping[str, Backend]) -> tuple[list, list, list[str]]:
+    """Return an app page (``build(pages=...)``): its main area (the tiles in the areas of its template), its navbar (the controls of every group its tiles sit in, each once, in reading order) and the ids of the nodes it draws.
+
+    A placed node the state lacks is named in a note; on the first page, so are the
+    tiles no page places.
+    """
+    nodes = index(state)
+    tiles = placed(page, state)
+    groups = page_groups(state, [n for n, _ in tiles])
+    notes = [f"{page.label}: no tile {node_id!r} (renamed or dropped by a link)." for node_id in missing(page, state)]
+    if page.id == pages[0].id and (rest := unplaced(pages, state)):
+        notes.append("Not on any page: " + ", ".join(title(nodes[n], backends) for n in rest) + ".")
+    drawn = []
+    if tiles:
+        rows = page.template
+        areas = " ".join('"' + " ".join(row) + '"' for row in rows)
+        style = {"--ck-areas": areas, "--ck-columns": f"repeat({len(rows[0])}, minmax(0, 1fr))"}
+        drawn = [html.Div([tile(state, nodes[n], backends, placed=a) for n, a in tiles], className="ck-template", style=style)]
+    ids = [n for n, _ in tiles]
+    main = [*failures(state, ids, backends), *(dmc.Alert(n, color="gray", mb="md") for n in notes), *(drawn or [dmc.Text("Nothing to show.", c="dimmed")])]
+    navbar = [part for i, group in enumerate(groups) for part in ([dmc.Divider(my="sm")] if i else []) + controls_panel(state, group, backends)]
+    return main, navbar, [*groups, *ids]
+
+
+def app_nav(pages: list[Page], current: str | None) -> list:
+    """Return a link to every app page, the current one marked."""
+    return [
+        dcc.Link(dmc.Badge(p.label, variant="filled" if p.id == current else "light", style={"cursor": "pointer"}), href="/" + p.id, refresh=False)
+        for p in pages
+    ]
 
 
 def section_style(shown: bool) -> dict:

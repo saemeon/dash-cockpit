@@ -177,6 +177,39 @@ templates, the grid of spans as before. Below 62em (`shell.frame.TEMPLATE_BREAKP
 a template stands in one column, in the order its areas first appear. Nested groups
 (bands) take templates too.
 
+## Pages
+
+Without `pages=`, the pages are the state's top-level groups (`/<group node id>`), and
+tiles without a group sit on the first. With `pages=`, the app fixes them: groups say
+what is shared, pages say what is drawn where.
+
+```python
+dash_cockpit.build(BACKEND, title="Scenario", start=START, pages=[
+    {"id": "overview", "label": "Overview", "template": ["level summary"],
+     "place": {"walk-2": "level", "walk-4": "summary"}},
+    dash_cockpit.Page("detail", "Detail", ["level level", "growth summary"],
+                      {"walk-2": "level", "walk-3": "growth", "walk-4": "summary"}),
+])
+```
+
+- `template`: rows of area names, as a group's layout template (one column below
+  62em); `place`: the tiles by node id of the start state, one per area. `build`
+  raises on a page that cannot be read or places a node the start state lacks (or a
+  group).
+- A tile node may be placed on several pages: one node, the same values on each, and
+  one run (the shell keeps each tile's elements by its run inputs, so a tile drawn
+  again on another page or back on this one is not run again; Refresh runs it).
+- The path `/<page id>` shows a page (else the first); the header's links name the
+  pages; a link's `page` names the page id. The state and the saved formats are those
+  of today.
+- The sidebar shows the controls of every group node the page's tiles sit in, each
+  once, in reading order (a group's own layout templates are not used on app pages).
+- A placed node a link renamed or dropped is named in a note on its page; the tiles
+  no page places are listed in a note on the first page. A report from a page holds
+  the page's tiles.
+
+Example: `examples/random_walk/pages.py`.
+
 ## Quick start
 
 ```python

@@ -7,6 +7,7 @@ import dash_mantine_components as dmc
 from dash import Dash, _dash_renderer, dcc, html
 
 from dash_cockpit.core.backend import Backend, Lazy, as_backend, as_lazy
+from dash_cockpit.core.pages import as_pages, check_pages
 from dash_cockpit.core.saved import read_state
 from dash_cockpit.core.state import start_state
 from dash_cockpit.kit.renderers import with_kinds
@@ -166,6 +167,7 @@ def build(
     renderers: Renderers | None = None,
     elements: Mapping[str, Callable] | None = None,
     max_width: int | None = 1600,
+    pages: object = None,
 ) -> Dash:
     """Return a cockpit: a Dash app showing the backends' views, each tile's values from the groups it sits in.
 
@@ -194,8 +196,15 @@ def build(
         The widest the page's content is drawn, in pixels (at least 320), centred on a
         wider window; None: the full width.
 
-    Raises ``ValueError`` on an element kind that is not a name with a function, or a
-    ``max_width`` that is neither None nor a number of pixels.
+    pages
+        The app's pages (``core.pages.Page`` or mappings with its keys: ``id``,
+        ``label``, ``template``, ``place``), in order: each a layout template and the
+        tiles of the start state placed in its areas; the path ``/<id>`` and a link's
+        ``page`` name one. None: the start state's top-level groups.
+
+    Raises ``ValueError`` on an element kind that is not a name with a function, a
+    ``max_width`` that is neither None nor a number of pixels, or pages that cannot be
+    read or place a node the start state lacks (or a group).
     """
     if max_width is not None and (isinstance(max_width, bool) or not isinstance(max_width, int) or max_width < 320):
         raise ValueError(f"max_width is None or pixels, at least 320, not {max_width!r}")
@@ -207,6 +216,9 @@ def build(
         initial, notes = read_state(start)
         if initial is None:
             raise ValueError(f"start is not a state: {notes}")
+    app_pages = as_pages(pages) if pages is not None else ()
+    if problems := check_pages(app_pages, initial):
+        raise ValueError(f"pages: {problems}")
     # Mantine 9 (dash-mantine-components 3) runs on React 19
     _dash_renderer._set_react_version(REACT_VERSION)
     app = Dash(__name__, title=title, suppress_callback_exceptions=True)
@@ -215,5 +227,5 @@ def build(
     # the "Report" action, when dash-reportbuilder is installed (extra "report")
     report_formats = reports.available()
     app.layout = layout(title, failures, report_formats=report_formats, max_width=max_width)
-    callbacks.register(app, found, initial, renderers=renderers or {}, elements=kinds, report_dialog=report_formats is not None)
+    callbacks.register(app, found, initial, renderers=renderers or {}, elements=kinds, report_dialog=report_formats is not None, pages=app_pages)
     return app

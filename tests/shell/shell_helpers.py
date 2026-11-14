@@ -163,6 +163,13 @@ class Browser:
         outputs = [*(item(i, p, out=True) for i, p in PANEL), item("ck-open", "data", out=True)]
         return dispatch(self.app, key, inputs, [item("ck-state", "data", state), item("ck-place", "data", place)], outputs, [pid(cid(node, "menu", "settings")) + ".n_clicks"])
 
+    def link(self, state: dict, pathname: str, *, follow: bool = False) -> str:
+        """Return the link "Copy link" writes for a state shown at a path."""
+        key = key_of(self.app, "..ck-copy.content")
+        states = [item("ck-state", "data", state), item("ck-url", "pathname", pathname), item("ck-url", "href", "http://localhost:8050" + pathname), item("ck-sparse", "checked", follow)]
+        outputs = [item("ck-copy", "content", out=True), item("ck-link", "href", out=True), item("ck-notes", "children", out=True)]
+        return dispatch(self.app, key, [item("ck-copy", "n_clicks", 1)], states, outputs, ["ck-copy.n_clicks"])["ck-copy"]["content"]
+
     def by_input(self, role: str, key: str = "") -> str:
         found = [k for k, v in self.app.callback_map.items() if any((f'"role":"{role}"' in i["id"] or i["id"] == f"ck-{role}") and (not key or f'"key":"{key}"' in i["id"]) for i in v["inputs"])]
         assert len(found) == 1, (role, key, found)
