@@ -33,7 +33,7 @@ from dash_reportbuilder import (
 )
 
 from dash_cockpit.core.backend import Backend, as_backend, as_lazy
-from dash_cockpit.core.elements import Element, Table
+from dash_cockpit.core.elements import Element, Table, flatten
 from dash_cockpit.core.saved import MAX_JSON, decode_token, read_recipe, write_recipe
 from dash_cockpit.core.shared import Memo
 from dash_cockpit.core.state import (
@@ -216,7 +216,8 @@ def elements(found: dict, backends: object, *, renderers: Renderers | None = Non
     A recipe over several pages gets a heading (level 1) where the page changes. A tile
     that gives only notes (an unknown view, a failure) is left out and named in
     the notes; so is an element that cannot be written. A group's shared step runs once
-    per report and values. An element of a kind outside
+    per report and values. A container's elements are written in its place, in order
+    (``core.elements.flatten``). An element of a kind outside
     ``KINDS`` is written by ``kinds`` when it names the kind, else as its ``table``,
     else skipped with a note.
     """
@@ -240,7 +241,8 @@ def elements(found: dict, backends: object, *, renderers: Renderers | None = Non
             notes.append(f"{name}: " + ("; ".join(str(e.get("data")) for e in result) or "nothing to show"))
             continue
         items.append(HeadingElement(name, level=2))
-        for element in result:
+        # a container's elements, in order (a project kind of its name stays whole)
+        for element in flatten(result, kinds=kinds or {}):
             if isinstance(element, dict) and element.get("title") == name:
                 element = {k: v for k, v in element.items() if k != "title"}  # said by the heading
             mapped, problem = _mapped(element, renderers or {}, node_id, kinds or {})

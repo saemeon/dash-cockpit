@@ -251,3 +251,14 @@ def test_a_report_prepares_each_group_once():
     items, notes = report.elements(recipe, backends)
     assert calls == [3] and notes == []
     assert [i.text for i in items if type(i).__name__ == "ParagraphElement"] == ["shared 6"] * 4
+
+
+def test_a_container_is_written_in_order():
+    def run(values: dict, context: dict) -> list:
+        table = {"kind": "table", "data": {"columns": ["a"], "rows": [[1]]}}
+        return [{"kind": "columns", "data": [[{"kind": "text", "data": "left"}], [table, {"kind": "text", "data": "right"}]]}]
+
+    backends = report.as_backends({"id": "k", "title": "K", "views": {"v": {"label": "V", "run": run}}})
+    items, notes = report.elements(report.recipe(start_state(backends), backends, created=CREATED), backends)
+    assert [type(i).__name__ for i in items] == ["HeadingElement", "ParagraphElement", "TableElement", "ParagraphElement"] and notes == []
+    assert [i.text for i in items if type(i).__name__ == "ParagraphElement"] == ["left", "right"]

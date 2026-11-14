@@ -1,11 +1,15 @@
-"""The component of each kind of element (no Mantine); an unknown kind or a failing renderer draws a note."""
+"""The component of each kind of element (no Mantine); an unknown kind or a failing renderer draws a note.
+
+The containers (``columns``, ``rows``) draw what they hold through the same renderers,
+the project's kinds included.
+"""
 
 import logging
 from collections.abc import Callable, Mapping
 
 from dash import dcc, html
 
-from dash_cockpit.core.elements import Element
+from dash_cockpit.core.elements import CONTAINERS, MAX_NESTING, Element
 from dash_cockpit.kit.ids import cid
 
 logger = logging.getLogger("dash_cockpit")
@@ -43,13 +47,44 @@ def _note(element: Element, id_: dict) -> object:
     return html.P(str(element["data"]), id=id_, className="ck-note", style=NOTE_STYLE)
 
 
-#: The component of each kind of element: ``(element, id) -> component``.
+def _columns(element: Element, id_: dict) -> object:
+    raise NotImplementedError("drawn by render, which passes the renderers on")  # a placeholder a project kind may replace
+
+
+def _rows(element: Element, id_: dict) -> object:
+    raise NotImplementedError("drawn by render, which passes the renderers on")
+
+
+#: The component of each kind of element: ``(element, id) -> component``. The
+#: containers' entries are placeholders: ``render`` draws them.
 RENDERERS: Mapping[str, Callable[[Element, dict], object]] = {
     "figure": _figure,
     "table": _table,
     "text": _text,
     "note": _note,
+    "columns": _columns,
+    "rows": _rows,
 }
+#: The gap between the parts of a container.
+GAP = "12px"
+
+
+def _container(element: Element, id_: dict, renderers: Mapping[str, Callable], depth: int) -> object:
+    """Return a container's parts side by side (``columns``, in proportion to its ``widths``) or one under the other (``rows``), each drawn by ``render``."""
+    data, kind = element.get("data"), element["kind"]
+    if not isinstance(data, list) or not all(isinstance(part, list) for part in data):
+        raise ValueError(f"a {kind} element's data is not a list of lists")
+    parts = []
+    for i, items in enumerate(data):
+        drawn = [render(e, id_["node"], j, renderers=renderers, depth=depth + 1, prefix=f"{id_['key']}.{i}.") for j, e in enumerate(items)]
+        parts.append(html.Div(drawn, className=f"ck-{kind[:-1]}", style={"minWidth": 0}))
+    if kind == "rows":
+        return html.Div(parts, id=id_, className="ck-rows", style={"display": "flex", "flexDirection": "column", "gap": GAP})
+    widths = element.get("widths")
+    if not isinstance(widths, list) or len(widths) != len(parts) or not all(isinstance(w, int | float) and not isinstance(w, bool) and w > 0 for w in widths):
+        widths = [1] * len(parts)
+    columns = " ".join(f"minmax(0, {w:g}fr)" for w in widths)
+    return html.Div(parts, id=id_, className="ck-columns", style={"display": "grid", "gap": GAP, "gridTemplateColumns": columns})
 
 
 def with_kinds(elements: Mapping[str, Callable] | None) -> Mapping[str, Callable[[Element, dict], object]]:
@@ -65,16 +100,30 @@ def with_kinds(elements: Mapping[str, Callable] | None) -> Mapping[str, Callable
     return {**RENDERERS, **found}
 
 
-def render(element: object, node: str, index: int, *, renderers: Mapping[str, Callable] = RENDERERS) -> object:
-    """Return an element's component with its title and caption; a note for an unknown kind or a renderer that fails."""
+def render(element: object, node: str, index: int, *, renderers: Mapping[str, Callable] = RENDERERS, depth: int = 0, prefix: str = "") -> object:
+    """Return an element's component with its title and caption; a note for an unknown kind or a renderer that fails.
+
+    Parameters
+    ----------
+    depth
+        How deep in containers the element sits; deeper than ``MAX_NESTING``: a note.
+    prefix
+        Put before the key of an element without an ``id`` (in a container: the
+        container's key, the part and a dot), so every element of a tile has its own.
+    """
     if not isinstance(element, dict) or element.get("kind") not in renderers:
         kind = element.get("kind") if isinstance(element, dict) else type(element).__name__
-        return _note({"kind": "note", "data": f"Cannot show an element of kind {kind!r}."}, cid(node, "el", str(index)))
+        return _note({"kind": "note", "data": f"Cannot show an element of kind {kind!r}."}, cid(node, "el", prefix + str(index)))
     # a figure's id has the role "el" (its clicks and selections are events); other elements "item"
     role = "el" if element["kind"] == "figure" else "item"
-    id_ = cid(node, role, str(element.get("id", index)))
+    id_ = cid(node, role, str(element["id"]) if "id" in element else prefix + str(index))
+    kind = element["kind"]
+    # a container of the kit's (not replaced by a project kind): its parts through the same renderers
+    contains = kind in CONTAINERS and renderers.get(kind) is RENDERERS[kind]
+    if contains and depth >= MAX_NESTING:
+        return _note({"kind": "note", "data": f"Containers nested deeper than {MAX_NESTING} are not shown."}, id_)
     try:
-        component = renderers[element["kind"]](element, id_)
+        component = _container(element, id_, renderers, depth) if contains else renderers[kind](element, id_)
     except Exception:  # noqa: BLE001 - one element must not break its tile
         logger.exception("renderer failed: node=%s element=%s kind=%s", node, id_["key"], element["kind"])
         return _note({"kind": "note", "data": "This element could not be drawn."}, id_)

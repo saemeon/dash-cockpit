@@ -37,10 +37,14 @@ COLUMNS = {"base": 1, "md": 2, "xl": 3}
 #: The window width from which a layout template is drawn; narrower, its tiles stand in
 #: one column, in the order of their areas.
 TEMPLATE_BREAKPOINT = "62em"
+#: The tile width below which a ``columns`` element stands in one column.
+COLUMNS_MIN = "480px"
 #: The CSS of tile widths: a tile of span 2 takes two columns where the grid has two or
 #: more (one column: the whole row), a tile of span "full" the whole row. A layout
 #: template: its areas (``--ck-areas``) and columns (``--ck-columns``) from the
-#: breakpoint on, each tile in its area (``--ck-area``); below, one column.
+#: breakpoint on, each tile in its area (``--ck-area``); below, one column. A frameless
+#: tile's menu; a ``columns`` element in one column in a tile narrower than
+#: ``COLUMNS_MIN``.
 STYLE = """<style>
 .ck-span-full { grid-column: 1 / -1; }
 @media (min-width: 62em) { .ck-span-2 { grid-column: span 2; } }
@@ -54,7 +58,9 @@ STYLE = """<style>
 .ck-bare > .ck-menu { position: absolute; top: 0; right: 0; z-index: 2; opacity: 0; transition: opacity 0.15s; }
 .ck-bare:hover > .ck-menu, .ck-bare:focus-within > .ck-menu { opacity: 1; }
 @media (hover: none) { .ck-bare > .ck-menu { opacity: 0.6; } }
-</style>""".replace("BREAKPOINT", TEMPLATE_BREAKPOINT)
+.ck-tile { container-type: inline-size; }
+@container (max-width: COLUMNS_MIN) { .ck-columns { grid-template-columns: minmax(0, 1fr) !important; } }
+</style>""".replace("BREAKPOINT", TEMPLATE_BREAKPOINT).replace("COLUMNS_MIN", COLUMNS_MIN)
 #: The step of a tile's measured width in pixels: a tile is re-run when its width
 #: crosses a step, not on every pixel.
 WIDTH_STEP = 50

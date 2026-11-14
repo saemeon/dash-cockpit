@@ -11,6 +11,13 @@ from dash_cockpit.core.controls import Value
 #: a ``Table`` (``table``), a string (``text``, ``note``). A project adds kinds of its
 #: own (any JSON-plain ``data``) by passing their renderers to ``build(elements=...)``.
 KINDS = ("figure", "table", "text", "note")
+#: The kinds that hold other elements: ``columns`` (``data``: a list of columns, each a
+#: list of elements, side by side; optional ``widths``: a positive number per column,
+#: their proportions) and ``rows`` (``data``: a list of rows, each a list of elements,
+#: one under the other). A project kind of the same name replaces one.
+CONTAINERS = ("columns", "rows")
+#: The deepest nesting of containers read (a container in a container: 2).
+MAX_NESTING = 4
 
 
 class Table(TypedDict):
@@ -53,20 +60,92 @@ def table(columns: list[str], rows: list[list[object]]) -> Table:
     return {"columns": [str(c) for c in columns], "rows": clean}
 
 
+def is_container(element: object, kinds: Iterable[str] = ()) -> bool:
+    """Return whether an element is a container (``CONTAINERS``) holding lists of elements, and not a project kind of that name (in ``kinds``)."""
+    if not isinstance(element, dict) or element.get("kind") not in CONTAINERS or element["kind"] in set(kinds):
+        return False
+    data = element.get("data")
+    return isinstance(data, list) and all(isinstance(part, list) for part in data)
+
+
+def flatten(elements: list, *, kinds: Iterable[str] = (), depth: int = 0) -> list:
+    """Return elements with each container replaced by what it holds, in order (column by column, row by row), for downloads and reports.
+
+    A container's ``title`` comes first as a ``text``, its ``caption`` last as a
+    ``note``. Containers nested deeper than ``MAX_NESTING`` are left out.
+
+    Parameters
+    ----------
+    kinds
+        Project kinds; one named like a container is kept as it is.
+    """
+    found = []
+    for element in elements:
+        if not is_container(element, kinds):
+            found.append(element)
+            continue
+        if depth >= MAX_NESTING:
+            continue
+        if element.get("title"):
+            found.append({"kind": "text", "data": str(element["title"])})
+        found += flatten([e for part in element["data"] for e in part], kinds=kinds, depth=depth + 1)
+        if element.get("caption"):
+            found.append(note(str(element["caption"])))
+    return found
+
+
 def check_element(element: object, *, kinds: Iterable[str] = ()) -> list[str]:
     """Return the problems of an element: an unknown kind, a payload of the wrong shape, or data that ``json.dumps`` refuses.
+
+    A container's elements are checked too, to ``MAX_NESTING`` levels.
 
     Parameters
     ----------
     kinds
         The kinds registered beside ``KINDS`` (the keys of ``build(elements=...)``);
-        their ``data`` is checked as JSON only, their ``table``, if any, as a table.
+        their ``data`` is checked as JSON only, their ``table``, if any, as a table. One
+        named like a container replaces it.
     """
+    kinds = frozenset(kinds)
+    problems = _check(element, kinds, 0)
+    if not isinstance(element, dict):
+        return problems
+    try:
+        json.dumps(element, allow_nan=False)
+    except (TypeError, ValueError) as error:
+        problems.append(f"not JSON: {error}")
+    return problems
+
+
+def _check_container(element: dict, kinds: frozenset[str], depth: int) -> list[str]:
+    data, kind = element.get("data"), element["kind"]
+    if not isinstance(data, list) or not all(isinstance(part, list) for part in data):
+        return [f"a {kind} element's data is not a list of lists of elements"]
+    if depth >= MAX_NESTING:
+        return [f"containers nested deeper than {MAX_NESTING}"]
+    problems = []
+    widths = element.get("widths")
+    if widths is not None and (
+        kind != "columns" or not isinstance(widths, list) or len(widths) != len(data)
+        or not all(isinstance(w, int | float) and not isinstance(w, bool) and math.isfinite(w) and w > 0 for w in widths)
+    ):  # fmt: skip
+        problems.append("widths: a positive number per column")
+    part = "column" if kind == "columns" else "row"
+    for i, items in enumerate(data):
+        for j, item in enumerate(items):
+            problems += [f"{part} {i}, element {j}: {p}" for p in _check(item, kinds, depth + 1)]
+    return problems
+
+
+def _check(element: object, kinds: frozenset[str], depth: int) -> list[str]:
+    """Return the problems of an element's shape (JSON is checked once, at the top)."""
     if not isinstance(element, dict):
         return [f"not an element: {type(element).__name__}"]
     kind = element.get("kind")
+    if kind in CONTAINERS and kind not in kinds:
+        return _check_container(element, kinds, depth)
     problems = []
-    if kind not in KINDS and kind not in set(kinds):
+    if kind not in KINDS and kind not in kinds:
         problems.append(f"unknown element kind {kind!r}")
     data = element.get("data")
     if kind == "figure" and not isinstance(data, dict):
@@ -76,10 +155,6 @@ def check_element(element: object, *, kinds: Iterable[str] = ()) -> list[str]:
         problems += [f"table: {p}" for p in _check_table(found)]
     if kind in ("text", "note") and not isinstance(data, str):
         problems.append(f"a {kind}'s data is not a string")
-    try:
-        json.dumps(element, allow_nan=False)
-    except (TypeError, ValueError) as error:
-        problems.append(f"not JSON: {error}")
     return problems
 
 
