@@ -424,8 +424,8 @@ saved formats; `build_report` always reads its recipe that way. In the app, the 
 - `dash_cockpit.report`: reports from recipes, no Dash (extra `report`).
 - `dash_cockpit.grid`: the layout grid, a plug-in of the shell (extra `grid`).
 
-Design: the compute cockpit blueprint (v2) and the migration plan, kept outside this
-repository; the earlier card-based design's notes are in `docs/archive/`.
+Design: the compute cockpit blueprint (v2) and the migration plan in `devdocs/design/`;
+notes on dash-snap-grid from the earlier card-based design in `devdocs/archive/`.
 
 ## License
 
