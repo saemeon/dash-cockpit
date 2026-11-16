@@ -33,6 +33,12 @@ def draw(
 
     Parameters
     ----------
+    state
+        The cockpit state.
+    node_ids
+        The ids of the page's tiles.
+    backends
+        The backends, by id.
     tile
         ``tile(state, node, backends)``: a tile's frame.
     template, areas

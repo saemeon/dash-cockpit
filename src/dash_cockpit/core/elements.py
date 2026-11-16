@@ -76,8 +76,12 @@ def flatten(elements: list, *, kinds: Iterable[str] = (), depth: int = 0) -> lis
 
     Parameters
     ----------
+    elements
+        The elements, containers among them.
     kinds
         Project kinds; one named like a container is kept as it is.
+    depth
+        How deep in containers the elements sit.
     """
     found = []
     for element in elements:
@@ -101,6 +105,8 @@ def check_element(element: object, *, kinds: Iterable[str] = ()) -> list[str]:
 
     Parameters
     ----------
+    element
+        The element to check.
     kinds
         The kinds registered beside ``KINDS`` (the keys of ``build(elements=...)``);
         their ``data`` is checked as JSON only, their ``table``, if any, as a table. One

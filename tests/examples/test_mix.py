@@ -8,11 +8,11 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "shell"))
 
-from shell_helpers import Browser, ids_in, load_example, pid  # noqa: E402
+from shell_helpers import Browser, ids_in, load_example, pid
 
-from dash_cockpit.core.backend import as_backend, check_backend  # noqa: E402
-from dash_cockpit.core.saved import decode_link  # noqa: E402
-from dash_cockpit.kit.ids import cid  # noqa: E402
+from dash_cockpit.core.backend import as_backend, check_backend
+from dash_cockpit.core.saved import decode_link
+from dash_cockpit.kit.ids import cid
 
 
 @pytest.fixture(scope="module")

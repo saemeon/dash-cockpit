@@ -55,6 +55,12 @@ def positions(
 
     Parameters
     ----------
+    state
+        The cockpit state.
+    node_ids
+        The ids of the page's tiles.
+    backends
+        The backends, by id.
     template
         The page's layout template; None: the tiles in reading order by span.
     areas
@@ -90,6 +96,12 @@ def page(
 
     Parameters
     ----------
+    state
+        The cockpit state.
+    node_ids
+        The ids of the page's tiles.
+    backends
+        The backends, by id.
     tile
         ``tile(state, node, backends)``: a tile's frame (``shell.frame.tile``).
     template, areas

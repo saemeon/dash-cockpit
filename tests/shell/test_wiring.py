@@ -157,7 +157,7 @@ def test_a_link_round_trip_gives_the_same_state(two):
 
 
 def test_a_link_that_cannot_be_read_opens_the_start_with_a_note(two):
-    app, start, backends = two
+    app, start, _backends = two
     response = Browser(app).hydrate("?s=@@not-a-token")
     assert response["ck-state"]["data"] == start and response["ck-notes"]["children"].startswith("Link:")
 
@@ -308,7 +308,7 @@ def test_twenty_tiles_within_budget(example, capsys):
 
 
 def test_a_click_on_the_level_writes_months_into_the_group(two):
-    app, start, backends = two
+    app, start, _backends = two
     browser = Browser(app)
     _, held = _drawn(browser, start)
     figures = [(cid("walk-2", "el", "line"), {"points": [{"x": 37, "y": 101.0}]}), (cid("walk-4", "el", "line"), None)]

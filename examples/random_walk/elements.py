@@ -24,7 +24,7 @@ CELL = {"padding": "4px 8px", "textAlign": "right", "whiteSpace": "nowrap"}
 
 
 def rows(element: dict, id_: dict) -> object:
-    """A table of rows, each with a slider and a lock that emit events."""
+    """Render a table of rows, each with a slider and a lock that emit events."""
     data = element["data"]
     columns = data.get("columns", [])
     # the first column is the slider's value, the others the cells
@@ -51,7 +51,7 @@ def _lock_style(locked: bool) -> dict:
 
 
 def chips(element: dict, id_: dict) -> object:
-    """A row of chips; a removable one has a remove button."""
+    """Render a row of chips; a removable one has a remove button."""
     found = []
     for item in element["data"]["items"]:
         color = TONES.get(item.get("tone", "neutral"), TONES["neutral"])

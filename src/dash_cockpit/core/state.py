@@ -298,6 +298,12 @@ def prepare(state: State, group_id: str, backends: Mapping[str, Backend], *, mem
 
     Parameters
     ----------
+    state
+        The cockpit state.
+    group_id
+        The id of the group node.
+    backends
+        The backends, by id.
     memo
         Where results are kept, by group node and values (shared by threads: computed
         once, the others wait); None: computed now, kept nowhere.
@@ -312,7 +318,7 @@ def prepare(state: State, group_id: str, backends: Mapping[str, Backend], *, mem
     def compute() -> tuple[bool, object]:
         try:
             return True, group.prepare(values, {"node": group_id})
-        except Exception:  # noqa: BLE001 - a failing step must not break the app
+        except Exception:
             logger.exception("prepare failed: node=%s backend=%s group=%s time=%s", group_id, backend.id, node.get("group"), time.strftime("%Y-%m-%dT%H:%M:%S"))
             return False, None
 
@@ -363,6 +369,12 @@ def reference(state: State, node_id: str, backends: Mapping[str, Backend], *, me
 
     Parameters
     ----------
+    state
+        The cockpit state.
+    node_id
+        The id of the tile.
+    backends
+        The backends, by id.
     memo
         Where shared steps are kept (``prepare``).
     prepared
@@ -426,6 +438,15 @@ def run_node(
 
     Parameters
     ----------
+    state
+        The cockpit state.
+    node_id
+        The id of the node.
+    backends
+        The backends, by id.
+    export
+        If True, the view's ``export`` runs instead of its ``run``, when the view has
+        one.
     width_px
         The tile's last measured width in pixels (the shell's, in steps); None: not
         measured (before the first measure, downloads, reports).
@@ -463,7 +484,7 @@ def run_node(
     func = view.export if export and view.export else view.run
     try:
         elements = func(values, context)
-    except Exception:  # noqa: BLE001 - a failing view must not break the app
+    except Exception:
         logger.exception("view failed: node=%s backend=%s view=%s time=%s", node_id, backend.id, node.get("view"), time.strftime("%Y-%m-%dT%H:%M:%S"))
         return [note(f"{view.label}: could not be computed (see the log).")]
     if not isinstance(elements, list):
@@ -558,7 +579,7 @@ def handle_event(state: State, node_id: str, event: Event, backends: Mapping[str
     values, _ = resolve(state, node_id, backends)
     try:
         changes = func(values, event, {"node": node_id})
-    except Exception:  # noqa: BLE001 - a failing hook must not break the app
+    except Exception:
         logger.exception("on_event failed: node=%s event=%s", node_id, event.get("type"))
         return state, [f"{node_id}: the event could not be handled (see the log)"]
     if not changes:

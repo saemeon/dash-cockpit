@@ -49,5 +49,5 @@ def test_an_item_reaches_on_event_and_a_link_opens():
 
 @pytest.mark.parametrize("menu", ["x", [{"id": "bad id", "label": "L"}], [{"id": "a", "label": ""}], [{"id": "a", "label": "A"}, {"id": "a", "label": "B"}], [{"id": "a", "label": "A", "href": "javascript:x"}]])
 def test_menu_items_are_checked(menu):
-    with pytest.raises(ValueError, match="menu|href"):
+    with pytest.raises(ValueError, match=r"menu|href"):
         as_backend({**BACKEND, "views": {"v": {"label": "V", "run": _run, "menu": menu}}})

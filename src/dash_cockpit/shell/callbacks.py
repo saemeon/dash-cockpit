@@ -293,8 +293,19 @@ def register(
 
     Parameters
     ----------
+    app
+        The Dash app.
+    backends
+        The backends, by id.
+    start
+        The state the app starts with when the link holds none.
+    renderers
+        House-style files for downloads: ``export_kind -> (extension, function(table,
+        title) -> bytes)``.
     elements
         The renderer of each element kind (``kit.renderers.with_kinds``).
+    report_dialog
+        If True, the layout has the report dialog and its callbacks are registered.
     memo
         Where the groups' shared steps are kept, for the tiles and downloads. None: a
         new one.

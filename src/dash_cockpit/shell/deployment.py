@@ -33,6 +33,6 @@ def deployment() -> dict[str, object]:
         if isinstance(request_id, str) and request_id:
             found["request_id"] = request_id[:MAX_TEXT]
         return found
-    except Exception:  # noqa: BLE001 - the context is optional, never a failure
+    except Exception:
         logger.exception("the request's context could not be read")
         return {}

@@ -55,7 +55,7 @@ def _weights(values: dict) -> dict[str, int]:
 
 
 def prepare(values: dict, context: dict) -> dict:
-    """The group's shared step: each walk, the mix over time and each walk's share of its last level."""
+    """Run the group's shared step: compute each walk, the mix over time and each walk's share of its last level."""
     logger.info("mix: prepared for %s", context.get("node"))
     weights = _weights(values)
     walks = {k: simulate(seed, MONTHS, 0.2, 1.0) for k, (_, seed) in WALKS.items()}
@@ -66,7 +66,7 @@ def prepare(values: dict, context: dict) -> dict:
 
 
 def headline(values: dict, context: dict) -> list[dict]:
-    """The mix's last level, its change over the last year and the largest share, side by side."""
+    """Show the mix's last level, its change over the last year and the largest share, side by side."""
     shared = context["shared"]
     level, shares = shared["level"], shared["shares"]
     change = level[-1] / level[-13] - 1
@@ -81,7 +81,7 @@ def headline(values: dict, context: dict) -> list[dict]:
 
 
 def rows(values: dict, context: dict) -> list[dict]:
-    """A row per walk (its weight's slider, a lock, its last level, its share of the mix) and the locks as chips."""
+    """List a row per walk (its weight's slider, a lock, its last level, its share of the mix) and the locks as chips."""
     weights, locks, shared = _weights(values), values["locks"], context["shared"]
     walks, shares = shared["walks"], shared["shares"]
     found = [
@@ -105,7 +105,7 @@ def rows(values: dict, context: dict) -> list[dict]:
 
 
 def level(values: dict, context: dict) -> list[dict]:
-    """The mix over time."""
+    """Draw the mix over time."""
     y = context["shared"]["level"]
     fig = go.Figure(go.Scatter(x=list(range(1, MONTHS + 1)), y=y, mode="lines"))
     fig.update_layout(margin={"l": 40, "r": 10, "t": 10, "b": 30})
@@ -114,7 +114,7 @@ def level(values: dict, context: dict) -> list[dict]:
 
 
 def shares(values: dict, context: dict) -> list[dict]:
-    """The weights and each walk's share of the mix's last level."""
+    """List the weights and each walk's share of the mix's last level."""
     weights, found = _weights(values), context["shared"]["shares"]
     table = {"columns": ["walk", "weight", "share"], "rows": [[WALKS[k][0], weights[k], round(found[k], 4)] for k in WALKS]}
     last = f"Set last: {WALKS[values['last']][0]}." if values["last"] else "No weight set yet."
@@ -136,7 +136,7 @@ def rebalance(weights: dict[str, int], locked: set[str], target: str, value: flo
 
 
 def rows_event(values: dict, event: dict, context: dict) -> dict:
-    """A row's slider sets its weight (the free others follow); its lock locks it at its weight, the lock again or a chip's remove frees it."""
+    """Handle the rows: a row's slider sets its weight (the free others follow); its lock locks it at its weight, the lock again or a chip's remove frees it."""
     if event["type"] != "element":
         return {}
     data, locks = event["data"], dict(values["locks"])

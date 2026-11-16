@@ -25,6 +25,7 @@ class Backends(Mapping):
         self._locks = {key: threading.Lock() for key in self._lazy}
 
     def __getitem__(self, key: str) -> Backend:
+        """Return the backend of ``key``, loaded on first use; KeyError if it is unknown or cannot be loaded."""
         if key in self._ready:
             return self._ready[key]
         if key not in self._lazy or key in self._failures:
@@ -42,19 +43,22 @@ class Backends(Mapping):
             backend = as_backend(lazy.load())
             if backend.id != key:
                 raise ValueError(f"load returned the backend {backend.id!r}, not {key!r}")
-        except Exception as error:  # noqa: BLE001 - one backend must not stop the app
+        except Exception as error:
             logger.exception("backend %s could not be loaded", key)
             self._failures[key] = f"{type(error).__name__}: {error}"
             return
         self._ready[key] = backend
 
     def __contains__(self, key: object) -> bool:
+        """Return whether ``key`` names a backend, loaded or not."""
         return key in self._ready or key in self._lazy
 
     def __iter__(self) -> Iterator[str]:
+        """Return an iterator over the backend ids: the loaded ones first, then the others."""
         return iter([*self._ready, *(k for k in self._lazy if k not in self._ready)])
 
     def __len__(self) -> int:
+        """Return the number of backends, loaded or not."""
         return len(set(self._ready) | set(self._lazy))
 
     def pending(self, key: str) -> bool:

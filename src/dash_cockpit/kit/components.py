@@ -121,10 +121,16 @@ def control_box(control: Control, node: str, value: Value = None, *, shown: bool
 
     Parameters
     ----------
+    control
+        The control to draw.
     node
         The node whose value it sets (its id's ``node``).
+    value
+        The value to draw it at; None: its default.
     shown
         False: drawn hidden (its ``when`` does not hold).
+    components
+        The function that builds each control kind's component, by kind.
     """
     value = default(control) if value is None else value
     role = "action" if control.kind == "action" else "control"

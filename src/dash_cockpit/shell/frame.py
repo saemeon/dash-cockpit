@@ -180,6 +180,14 @@ def resolved(state: State, node_id: str, backends: Mapping[str, Backend], *, wid
 
     Parameters
     ----------
+    state
+        The cockpit state.
+    node_id
+        The id of the tile.
+    backends
+        The backends, by id.
+    width_px
+        The tile's last measured width in pixels; None: not measured.
     theme
         The colour scheme in force (None: light); hashed, so a switch re-runs every
         tile.
@@ -237,6 +245,12 @@ def tile(state: State, node: Mapping, backends: Mapping[str, Backend], *, placed
 
     Parameters
     ----------
+    state
+        The cockpit state.
+    node
+        The tile's node.
+    backends
+        The backends, by id.
     placed
         The area of a layout template it is placed in; None: a cell of the grid of
         spans.
@@ -347,6 +361,14 @@ def group_body(state: State, group_id: str | None, backends: Mapping[str, Backen
 
     Parameters
     ----------
+    state
+        The cockpit state.
+    group_id
+        The id of the group node; None: the nodes without a parent.
+    backends
+        The backends, by id.
+    extra
+        More tiles drawn with the group's own (on the first page, the loose tiles).
     grid
         Draw the tiles in the optional layout grid (``grid_hook``), placed first as
         the template says; without the plug-in, as usual under a note.
@@ -387,6 +409,12 @@ def main(state: State, page: str | None, backends: Mapping[str, Backend], *, gri
 
     Parameters
     ----------
+    state
+        The cockpit state.
+    page
+        The page (a top-level group's id); None: the loose tiles only.
+    backends
+        The backends, by id.
     grid
         Draw the page group's tiles in the optional layout grid (``group_body``).
     """
@@ -407,6 +435,14 @@ def app_page(state: State, page: Page, pages: list[Page], backends: Mapping[str,
 
     Parameters
     ----------
+    state
+        The cockpit state.
+    page
+        The app page to draw.
+    pages
+        The app's pages.
+    backends
+        The backends, by id.
     grid
         Draw the tiles in the optional layout grid (``grid_hook``), placed first as
         the template says; without the plug-in, in the template under a note.
@@ -469,6 +505,10 @@ def sectioned(node_id: str, controls: list[Control], drawn: Mapping[str, list], 
 
     Parameters
     ----------
+    node_id
+        The id of the node.
+    controls
+        The controls, in order.
     drawn
         The components of each control, by key.
     prefix
@@ -491,8 +531,8 @@ def sectioned(node_id: str, controls: list[Control], drawn: Mapping[str, list], 
             dmc.AccordionItem(
                 [dmc.AccordionControl(name), dmc.AccordionPanel(parts)],
                 value=prefix + name, id=cid(node_id, "section", prefix + name), style=section_style(visible_),
-            )  # fmt: skip
-        )
+            )
+        )  # fmt: skip
     if items:
         opened = [items[0].value]
         # mounted while folded: the callbacks reach every control

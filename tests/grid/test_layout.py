@@ -4,7 +4,7 @@ import pytest
 
 pytest.importorskip("dash_snap_grid")
 
-from dash_cockpit.grid import layout  # noqa: E402
+from dash_cockpit.grid import layout
 
 
 def test_rows_of_a_height():

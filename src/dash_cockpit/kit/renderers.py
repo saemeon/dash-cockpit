@@ -143,6 +143,15 @@ def render(
 
     Parameters
     ----------
+    element
+        The element to draw.
+    node
+        The id of the tile's node.
+    index
+        The element's position in its tile or container; the key of an element without
+        an ``id``.
+    renderers
+        The renderer of each element kind.
     depth
         How deep in containers the element sits; deeper than ``MAX_NESTING``: a note.
     prefix
@@ -167,7 +176,7 @@ def render(
         element = dark(element)
     try:
         component = _container(element, id_, renderers, depth, theme) if contains else renderers[kind](element, id_)
-    except Exception:  # noqa: BLE001 - one element must not break its tile
+    except Exception:
         logger.exception("renderer failed: node=%s element=%s kind=%s", node, id_["key"], element["kind"])
         return _note({"kind": "note", "data": "This element could not be drawn."}, id_)
     parts = []

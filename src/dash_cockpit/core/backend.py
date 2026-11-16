@@ -497,6 +497,8 @@ def check_backend(backend: Backend, *, kinds: Iterable[str] = ()) -> list[str]:
 
     Parameters
     ----------
+    backend
+        The backend to check.
     kinds
         The element kinds the app registers beside ``KINDS`` (the keys of
         ``build(elements=...)``).
@@ -534,7 +536,7 @@ def check_backend(backend: Backend, *, kinds: Iterable[str] = ()) -> list[str]:
             continue
         try:
             result = group.prepare(read_values(group, {**shared, **defaults(group.controls)}), {"node": "check"})
-        except Exception as error:  # noqa: BLE001 - every failure is a problem to report
+        except Exception as error:
             problems.append(f"group {key!r}: prepare raised {type(error).__name__}: {error}")
             continue
         # the views run with the result of the first group with a prepare
@@ -543,7 +545,7 @@ def check_backend(backend: Backend, *, kinds: Iterable[str] = ()) -> list[str]:
         values = {**shared, **defaults(view.controls)}
         try:
             elements = view.run(values, dict(context))
-        except Exception as error:  # noqa: BLE001 - every failure is a problem to report
+        except Exception as error:
             problems.append(f"view {key!r}: run raised {type(error).__name__}: {error}")
             continue
         if not isinstance(elements, list):

@@ -7,6 +7,7 @@ the group's Reset button sets its defaults. With a reference (``pages.py`` adds 
 Plain mappings, the standard library and plotly only; it imports nothing of dash-cockpit.
 """
 
+import itertools
 import json
 import random
 import statistics
@@ -39,11 +40,11 @@ def _series(values: dict) -> list[float]:
 
 
 def _growth(levels: list[float]) -> list[float]:
-    return [b / a - 1 for a, b in zip(levels, levels[1:], strict=False)]
+    return [b / a - 1 for a, b in itertools.pairwise(levels)]
 
 
 def line(values: dict, context: dict) -> list[dict]:
-    """The level over time."""
+    """Draw the level over time."""
     y = _series(values)
     fig = go.Figure(go.Scatter(x=list(range(1, len(y) + 1)), y=y, mode="lines", name="This series"))
     # the reference: the same view settings (months, log scale), its own group values
@@ -59,7 +60,7 @@ def line(values: dict, context: dict) -> list[dict]:
 
 
 def growth(values: dict, context: dict) -> list[dict]:
-    """The distribution of month-on-month growth."""
+    """Draw the distribution of month-on-month growth."""
     g = _growth(_series(values))
     fig = go.Figure(go.Histogram(x=g, nbinsx=values["bins"]))
     fig.update_layout(margin={"l": 40, "r": 10, "t": 10, "b": 30})
@@ -69,7 +70,7 @@ def growth(values: dict, context: dict) -> list[dict]:
 
 
 def summary(values: dict, context: dict) -> list[dict]:
-    """The last level and the mean and spread of growth; the tile's width, as the cockpit measured it."""
+    """List the last level and the mean and spread of growth; show the tile's width, as the cockpit measured it."""
     y = _series(values)
     g = _growth(y)
     rows = [["last level", y[-1]], ["mean growth", statistics.fmean(g)], ["sd of growth", statistics.stdev(g)]]
@@ -85,7 +86,7 @@ def summary(values: dict, context: dict) -> list[dict]:
 
 
 def line_event(values: dict, event: dict, context: dict) -> dict:
-    """A click on a point of the level: the series ends at that month (a whole year, at least one); the menu's "Show 20 years": 240 months."""
+    """Handle a click on a point of the level: the series ends at that month (a whole year, at least one); the menu's "Show 20 years": 240 months."""
     if event["type"] == "menu" and event["source"] == "all":
         return {"months": 240}
     if event["type"] != "click":
@@ -98,7 +99,7 @@ def line_event(values: dict, event: dict, context: dict) -> dict:
 
 
 def series_event(values: dict, event: dict, context: dict) -> dict:
-    """The Reset button: every setting of the series back to its default."""
+    """Handle the Reset button: set every setting of the series back to its default."""
     if event["type"] == "action" and event["source"] == "reset":
         return {c["key"]: c["default"] for c in SERIES if c["kind"] != "action"}
     return {}

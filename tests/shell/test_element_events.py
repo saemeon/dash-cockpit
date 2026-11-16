@@ -96,14 +96,14 @@ def test_a_dragged_slider_holds_its_tile_until_released():
     held = {"rows-2": {"hash": "drawn"}, "rows-3": {"hash": "drawn"}}
     # the redraw of a dragged slider sends nothing
     assert browser.events(state, pid(part) + ".drag_value", drags=[(part, 3, 3)]) == (None, None, {})
-    moved, rev, live = browser.events(state, pid(part) + ".drag_value", drags=[(part, 5, 3)])
+    moved, _rev, live = browser.events(state, pid(part) + ".drag_value", drags=[(part, 5, 3)])
     assert _x(moved) == 5 and live == "rows-2"
     # the router redraws the other tiles, not the held one
     assert set(browser.router(moved, held, live="rows-2")) == {"rows-3"}
     moved, _, live = browser.events(moved, pid(part) + ".drag_value", drags=[(part, 6, 3)], live="rows-2")
     assert _x(moved) == 6 and live == {}
     # released at the last value: nothing more to write, the tile is let go and redrawn
-    found, rev, live = browser.events(moved, pid(part) + ".value", drags=[(part, 6, 6)], live="rows-2")
+    found, _rev, live = browser.events(moved, pid(part) + ".value", drags=[(part, 6, 6)], live="rows-2")
     assert found is None and live is None
     assert "rows-2" in browser.router(moved, held, live=None)
     assert [e["data"]["value"] for e in RECEIVED] == [5, 6, 6]

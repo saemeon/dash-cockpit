@@ -26,10 +26,26 @@ def slider(
 
     Parameters
     ----------
+    element_id
+        The id the element's renderer was given.
+    target
+        The sub-item the slider acts on (a row, a needle).
+    value
+        The value the slider is drawn at.
+    min
+        The lowest value.
+    max
+        The highest value.
+    step
+        The step between values, as ``dcc.Slider`` takes it.
+    action
+        The verb its events carry.
     updatemode
         One of ``UPDATEMODES``: ``mouseup``, an event when the handle is released;
         ``drag``, events while it moves and one on release. While it is held, its tile
         is not redrawn.
+    **props
+        Further properties of the ``dcc.Slider``.
     """
     if updatemode not in UPDATEMODES:
         raise ValueError(f"updatemode is one of {list(UPDATEMODES)}, not {updatemode!r}")

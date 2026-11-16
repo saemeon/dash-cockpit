@@ -97,10 +97,16 @@ def recipe(state: State, backends: object, order: Sequence[str] | None = None, *
 
     Parameters
     ----------
+    state
+        The cockpit state.
+    backends
+        The backends by id, one backend, or a list of them.
     order
         The ids of the tiles, in the report's order; None: the tiles of ``page``.
     page
         The page whose tiles a recipe without ``order`` holds; None: every tile.
+    title
+        The report's title.
     created
         A time stamp (ISO 8601); None: now, in UTC.
     """
@@ -170,7 +176,7 @@ def _rendered(element: Element, renderers: Renderers, node_id: str) -> bytes | N
         return None
     try:
         return renderer[1](data, str(element.get("title", "")))
-    except Exception:  # noqa: BLE001 - one figure must not stop a report
+    except Exception:
         logger.exception("renderer %s failed: node=%s", element.get("export_kind"), node_id)
         return None
 
@@ -184,7 +190,7 @@ def _mapped(element: object, renderers: Renderers, node_id: str, kinds: Kinds) -
     if kind in kinds:
         try:
             found = kinds[kind](element)
-        except Exception:  # noqa: BLE001 - one element must not stop a report
+        except Exception:
             logger.exception("report element %s failed: node=%s", kind, node_id)
             return [], f"a {kind} could not be written"
         return list(found or []), None

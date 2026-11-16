@@ -10,12 +10,12 @@ import pytest
 pytest.importorskip("dash_snap_grid")
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "shell"))
-from shell_helpers import Browser, dispatch, ids_in, item, to_json  # noqa: E402
+from shell_helpers import Browser, dispatch, ids_in, item, to_json
 
-import dash_cockpit  # noqa: E402
-from dash_cockpit.core.saved import decode_link  # noqa: E402
-from dash_cockpit.grid import draw  # noqa: E402
-from dash_cockpit.shell import grid_hook  # noqa: E402
+import dash_cockpit
+from dash_cockpit.core.saved import decode_link
+from dash_cockpit.grid import draw
+from dash_cockpit.shell import grid_hook
 
 RUNS: list[str] = []
 

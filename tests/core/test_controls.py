@@ -63,7 +63,7 @@ def test_defaults_of_each_kind():
     [[[1, 2]], {"a": 1}, [{"a": 1}], object(), float("nan"), float("inf"), "x" * 2000, ("a",), b"bytes"],
 )
 def test_coerce_one_never_raises(value):
-    for control in ALL + [Control("r", "R", "radio", options=["a", "b"]), Control("cl", "C", "checklist", options=["a"])]:
+    for control in [*ALL, Control("r", "R", "radio", options=["a", "b"]), Control("cl", "C", "checklist", options=["a"])]:
         result, _ = coerce_one(control, value)
         json.dumps(result, allow_nan=False)
 

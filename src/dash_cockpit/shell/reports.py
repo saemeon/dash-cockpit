@@ -46,12 +46,12 @@ def dialog(formats: Mapping[str, str]) -> dmc.Modal:
 
 
 def tiles(state: State, backends: Mapping[str, Backend]) -> list[tuple[str, str]]:
-    """Return every tile as ``(id, label)``, page by page in reading order, the label ``page › tile``."""
+    """Return every tile as ``(id, label)``, page by page in reading order, the label the page's title, then U+203A (single right-pointing angle quotation mark), then the tile's title."""
     from dash_cockpit import report
 
     nodes, found, seen = index(state), [], set()
     for page in pages(state) or [None]:
-        prefix = frame.title(page, backends) + " › " if page else ""
+        prefix = frame.title(page, backends) + " › " if page else ""  # noqa: RUF001 - the separator users see in the report dialog
         for node_id in report.tiles(state, page["id"] if page else None):
             if node_id not in seen:
                 seen.add(node_id)
@@ -83,7 +83,7 @@ def download(state: State, chosen: list[str], fmt: str, title: str, backends: Ma
     try:
         recipe = report.recipe(state, backends, order, title=name)
         data = report.build_report(recipe, backends, fmt=fmt, renderers=renderers)
-    except Exception as error:  # noqa: BLE001 - a failed report must not break the app
+    except Exception as error:
         logger.exception("report failed: format=%s tiles=%s", fmt, order)
         return None, f"Report: could not be written ({type(error).__name__}, see the log)."
     found = {"content": base64.b64encode(data).decode(), "filename": f"{slug(name)}.{fmt}", "base64": True}

@@ -57,7 +57,7 @@ def files(
                 extension, draw = renderer
                 try:
                     found[f"{name}.{extension}"] = draw(data, str(element.get("title", "")))
-                except Exception:  # noqa: BLE001 - one file must not break the download
+                except Exception:
                     logger.exception("renderer %s failed: node=%s", element.get("export_kind"), node_id)
     return found
 

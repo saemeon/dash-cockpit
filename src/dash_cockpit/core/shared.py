@@ -77,6 +77,7 @@ class Memo:
                 self._done.popitem(last=False)
 
     def __len__(self) -> int:
+        """Return the number of kept results."""
         with self._lock:
             return len(self._done)
 

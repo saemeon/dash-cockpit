@@ -19,7 +19,10 @@ import os
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
+
+if TYPE_CHECKING:
+    from dash import Dash
 
 # Type aliases for the optional callables `LocalFilePresetStore` accepts.
 # All take no args and read request-scoped state internally.
@@ -522,7 +525,7 @@ def render_preset_section(presets: list[Preset], save_target: str = "") -> objec
 
 
 def register_preset_callbacks(
-    app, store: PresetStore, working_list_store_id: str
+    app: Dash, store: PresetStore, working_list_store_id: str
 ) -> None:
     """Wire load/save callbacks against the configurator's working-list store.
 
@@ -544,7 +547,7 @@ def register_preset_callbacks(
         State(PRESET_PICKER_ID, "value"),
         prevent_initial_call=True,
     )
-    def _load_preset(n_clicks, value):
+    def _load_preset(n_clicks: int | None, value: str | None) -> tuple[Any, Any]:
         if not n_clicks:
             return no_update, no_update
         decoded = _decode_value(value)
@@ -566,7 +569,12 @@ def register_preset_callbacks(
         State(PRESET_SAVE_MODAL_ID, "opened"),
         prevent_initial_call=True,
     )
-    def _toggle_save_modal(open_clicks, cancel_clicks, confirm_clicks, is_open):
+    def _toggle_save_modal(
+        open_clicks: int | None,
+        cancel_clicks: int | None,
+        confirm_clicks: int | None,
+        is_open: bool,
+    ) -> tuple[bool, Any]:
         from dash import callback_context
 
         ctx = callback_context
@@ -586,7 +594,9 @@ def register_preset_callbacks(
         State(working_list_store_id, "data"),
         prevent_initial_call=True,
     )
-    def _save_preset(n_clicks, name, working):
+    def _save_preset(
+        n_clicks: int | None, name: str | None, working: list[dict] | None
+    ) -> tuple[Any, Any, Any]:
         if not n_clicks:
             return no_update, no_update, no_update
         if not name or not name.strip():

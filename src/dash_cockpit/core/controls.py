@@ -228,7 +228,7 @@ def _number(control: Control, value: object) -> tuple[Value, str | None]:
     if control.max is not None and number > control.max:
         number, note = float(control.max), f"{control.label}: at most {control.max:g}"
     whole = control.step is not None and float(control.step).is_integer()
-    return (int(round(number)) if whole else number), note
+    return (round(number) if whole else number), note
 
 
 def _short(value: object) -> str:
@@ -319,7 +319,7 @@ def _coerce_json(control: Control, value: object) -> tuple[Value, str | None]:
     if control.validate is not None:
         try:
             problem = control.validate(found)
-        except Exception as error:  # noqa: BLE001 - a failing check is a problem, never a crash
+        except Exception as error:
             problem = f"not valid ({type(error).__name__})"
         if problem:
             return default(control), f"{control.label}: {problem}"

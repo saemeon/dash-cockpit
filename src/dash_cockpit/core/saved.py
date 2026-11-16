@@ -92,6 +92,8 @@ def encode_token(obj: object, *, compress: bool | None = None) -> str:
 
     Parameters
     ----------
+    obj
+        The object to encode, JSON-plain.
     compress
         True: compressed; False: plain; None: the shorter of the two (plain on a tie).
     """
@@ -111,6 +113,10 @@ def encode_link(state: State, backends: Mapping[str, Backend], *, page: str | No
 
     Parameters
     ----------
+    state
+        The state to link to.
+    backends
+        The backends, by id.
     page
         The page (a top-level group's id) the link opens; None: the first.
     follow_defaults

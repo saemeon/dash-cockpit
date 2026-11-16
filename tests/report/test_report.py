@@ -11,10 +11,10 @@ import pytest
 
 pytest.importorskip("dash_reportbuilder")
 
-from dash_cockpit import report  # noqa: E402
-from dash_cockpit.core.backend import as_backend  # noqa: E402
-from dash_cockpit.core.saved import encode_token  # noqa: E402
-from dash_cockpit.core.state import start_state  # noqa: E402
+from dash_cockpit import report
+from dash_cockpit.core.backend import as_backend
+from dash_cockpit.core.saved import encode_token
+from dash_cockpit.core.state import start_state
 
 EXAMPLE = Path(__file__).resolve().parents[2] / "examples" / "random_walk"
 GOLDEN = Path(__file__).resolve().parent / "golden" / "two_series_recipe_v1.json"

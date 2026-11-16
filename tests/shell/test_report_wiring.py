@@ -58,7 +58,7 @@ def test_the_dialog_checks_the_page_tiles(two):
     assert response["ck-report-tiles"]["value"] == ["walk-2", "walk-6", "walk-4", "walk-7", "walk-5"]
     assert response["ck-report-title"]["value"] == "Seed 1"
     labels = [c["props"]["label"] for c in response["ck-report-tiles"]["children"]["props"]["children"]]
-    assert labels[0] == "Seed 1 › Level"
+    assert labels[0] == "Seed 1 › Level"  # noqa: RUF001 - the separator users see
 
 
 def test_a_word_report_downloads(two):

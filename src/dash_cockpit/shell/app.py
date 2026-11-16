@@ -38,7 +38,7 @@ def load(backends: object) -> tuple[Backends, dict[str, str]]:
     for i, item in enumerate(items):
         try:
             entry = as_lazy(item) or as_backend(item)
-        except Exception as error:  # noqa: BLE001 - one backend must not stop the app
+        except Exception as error:
             name = item.get("id") if isinstance(item, Mapping) else getattr(item, "id", None)
             failures[str(name or i)] = f"{type(error).__name__}: {error}"
             logger.exception("backend %s could not be read", name or i)
@@ -66,6 +66,14 @@ def layout(title: str, failures: Mapping[str, str], *, report_formats: Mapping[s
 
     Parameters
     ----------
+    title
+        The app's title, in the header.
+    failures
+        The error of each backend that could not be read, by name; the header names
+        them.
+    report_formats
+        The report formats of the report dialog, label by extension; None: no report
+        dialog.
     max_width
         The widest the page's content is drawn, in pixels, centred; None: the full width.
     """
@@ -122,14 +130,14 @@ def layout(title: str, failures: Mapping[str, str], *, report_formats: Mapping[s
                     html.Div(id="ck-aside-body"),
                 ],
                 p="md", style={"overflowY": "auto"},
-            ),  # fmt: skip
+            ),
         ],
         header={"height": 56},
         navbar=navbar(),
         aside=callbacks.aside(False),
         padding="md",
         id="ck-appshell",
-    )
+    )  # fmt: skip
     drawer = dmc.Drawer(html.Div(id="ck-drawer-body"), id="ck-drawer", title="", opened=False, position="right", size="md")
     # one dialog for every tile's "About"
     about = dmc.Modal(html.Div(id="ck-about-body"), id="ck-about", title="", opened=False, centered=True, size="md")
