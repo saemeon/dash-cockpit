@@ -103,8 +103,18 @@ scheme; the choice is kept in the browser (`localStorage`), never in links or pr
 Every view gets `context["theme"]`:
 
 ```python
-{"scheme": "dark", "palette": {"background": "#242424", "surface": "#2e2e2e", "text": "#c9c9c9",
- "dimmed": "#828282", "border": "#424242", "grid": "#3b3b3b", "primary": "#1971c2"}}
+{
+    "scheme": "dark",
+    "palette": {
+        "background": "#242424",
+        "surface": "#2e2e2e",
+        "text": "#c9c9c9",
+        "dimmed": "#828282",
+        "border": "#424242",
+        "grid": "#3b3b3b",
+        "primary": "#1971c2",
+    },
+}
 ```
 
 (`dash_cockpit.core.theme`, Mantine's default theme). A switch re-runs every tile (one
@@ -184,12 +194,25 @@ tiles without a group sit on the first. With `pages=`, the app fixes them: group
 what is shared, pages say what is drawn where.
 
 ```python
-dash_cockpit.build(BACKEND, title="Scenario", start=START, pages=[
-    {"id": "overview", "label": "Overview", "template": ["level summary"],
-     "place": {"walk-2": "level", "walk-4": "summary"}},
-    dash_cockpit.Page("detail", "Detail", ["level level", "growth summary"],
-                      {"walk-2": "level", "walk-3": "growth", "walk-4": "summary"}),
-])
+dash_cockpit.build(
+    BACKEND,
+    title="Scenario",
+    start=START,
+    pages=[
+        {
+            "id": "overview",
+            "label": "Overview",
+            "template": ["level summary"],
+            "place": {"walk-2": "level", "walk-4": "summary"},
+        },
+        dash_cockpit.Page(
+            "detail",
+            "Detail",
+            ["level level", "growth summary"],
+            {"walk-2": "level", "walk-3": "growth", "walk-4": "summary"},
+        ),
+    ],
+)
 ```
 
 - `template`: rows of area names, as a group's layout template (one column below
@@ -289,9 +312,9 @@ group, the reference, or `""` (none, the default). Every tile under the group ge
 
 ```python
 context["reference"] = None | {
-    "node": "walk-5",     # the reference group node
-    "values": {...},      # the tile's values as if it sat under that node
-    "shared": ...,        # the result of that chain's prepare, or None
+    "node": "walk-5",  # the reference group node
+    "values": {...},  # the tile's values as if it sat under that node
+    "shared": ...,  # the result of that chain's prepare, or None
 }
 ```
 
@@ -321,19 +344,48 @@ import json
 import plotly.graph_objects as go
 import dash_cockpit
 
+
 def line(values, context):
-    fig = go.Figure(go.Scatter(y=[values["start"] * 1.01**i for i in range(values["months"])]))
+    fig = go.Figure(
+        go.Scatter(y=[values["start"] * 1.01**i for i in range(values["months"])])
+    )
     return [{"kind": "figure", "data": json.loads(fig.to_json()), "title": "Level"}]
+
 
 BACKEND = {
     "id": "demo",
     "title": "Demo",
-    "groups": {"series": {"label": "Series", "controls": [
-        {"key": "months", "label": "Months", "kind": "slider", "default": 24, "min": 12, "max": 120, "step": 12},
-    ]}},
-    "views": {"line": {"label": "Level", "run": line, "controls": [
-        {"key": "start", "label": "Start", "kind": "number", "default": 100, "min": 1},
-    ]}},
+    "groups": {
+        "series": {
+            "label": "Series",
+            "controls": [
+                {
+                    "key": "months",
+                    "label": "Months",
+                    "kind": "slider",
+                    "default": 24,
+                    "min": 12,
+                    "max": 120,
+                    "step": 12,
+                },
+            ],
+        }
+    },
+    "views": {
+        "line": {
+            "label": "Level",
+            "run": line,
+            "controls": [
+                {
+                    "key": "start",
+                    "label": "Start",
+                    "kind": "number",
+                    "default": 100,
+                    "min": 1,
+                },
+            ],
+        }
+    },
 }
 
 dash_cockpit.build(BACKEND, title="Demo").run()

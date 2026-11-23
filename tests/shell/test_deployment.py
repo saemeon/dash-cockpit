@@ -26,7 +26,9 @@ def _tile(app, state, headers) -> str:
         "output": key, "outputs": item(cid("d-1", "body"), "children", out=True), "inputs": [item(cid("d-1", "resolved"), "data", {"values": {}})],
         "state": [item("ck-state", "data", state)], "changedPropIds": [pid(cid("d-1", "resolved")) + ".data"],
     }  # fmt: skip
-    response = app.server.test_client().post("/_dash-update-component", json=body, headers=headers)
+    response = app.server.test_client().post(
+        "/_dash-update-component", json=body, headers=headers
+    )
     found = response.get_json()["response"][pid(cid("d-1", "body"))]["children"]
     return found[0]["props"]["children"][0]["props"]["children"]
 
@@ -39,7 +41,9 @@ def test_a_view_gets_the_requests_locale_id_and_user():
         g.cockpit_user = "ada"
 
     state = Browser(app).hydrate("")["ck-state"]["data"]
-    found = json.loads(_tile(app, state, {"Accept-Language": "de-CH,de;q=0.9", "X-Request-ID": "r-42"}))
+    found = json.loads(
+        _tile(app, state, {"Accept-Language": "de-CH,de;q=0.9", "X-Request-ID": "r-42"})
+    )
     assert found == {"locale": "de-CH", "request_id": "r-42", "user": "ada"}
 
 
@@ -50,4 +54,12 @@ def test_absent_keys_and_headless_get_none():
     assert deployment() == {}  # outside a request
     backends = {"d": as_backend(BACKEND)}
     assert run_node(state, "d-1", backends)[0]["data"] == "{}"
-    assert run_node(state, "d-1", backends, deployment={"locale": "fr", "other": 1, "user": None})[0]["data"] == '{"locale": "fr"}'
+    assert (
+        run_node(
+            state,
+            "d-1",
+            backends,
+            deployment={"locale": "fr", "other": 1, "user": None},
+        )[0]["data"]
+        == '{"locale": "fr"}'
+    )

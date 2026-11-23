@@ -15,7 +15,17 @@ GOLDEN = Path(__file__).resolve().parents[1] / "core" / "golden" / "preset_v1.js
 
 def preset(name: str, group: str = "", seed: int = 1) -> dict:
     """Return a preset in the frozen format (no backends: the values are kept as given)."""
-    state = {"v": 1, "nodes": [{"id": "walk-1", "backend": "walk", "group": "series", "values": {"seed": seed}}]}
+    state = {
+        "v": 1,
+        "nodes": [
+            {
+                "id": "walk-1",
+                "backend": "walk",
+                "group": "series",
+                "values": {"seed": seed},
+            }
+        ],
+    }
     return write_preset(state, {}, group=group, name=name)
 
 
@@ -34,12 +44,42 @@ def test_check_takes_a_written_preset():
 @pytest.mark.parametrize(
     "bad",
     [
-        {"v": 1, "kind": "recipe", "name": "X", "group": "", "state": {"v": 1, "nodes": []}},
-        {"v": 2, "kind": "preset", "name": "X", "group": "", "state": {"v": 1, "nodes": []}},
+        {
+            "v": 1,
+            "kind": "recipe",
+            "name": "X",
+            "group": "",
+            "state": {"v": 1, "nodes": []},
+        },
+        {
+            "v": 2,
+            "kind": "preset",
+            "name": "X",
+            "group": "",
+            "state": {"v": 1, "nodes": []},
+        },
         {"v": 1, "kind": "preset", "name": "X", "group": "", "state": "nope"},
-        {"v": 1, "kind": "preset", "name": "  ", "group": "", "state": {"v": 1, "nodes": []}},
-        {"v": 1, "kind": "preset", "name": "x" * 201, "group": "", "state": {"v": 1, "nodes": []}},
-        {"v": 1, "kind": "preset", "name": "X", "group": 3, "state": {"v": 1, "nodes": []}},
+        {
+            "v": 1,
+            "kind": "preset",
+            "name": "  ",
+            "group": "",
+            "state": {"v": 1, "nodes": []},
+        },
+        {
+            "v": 1,
+            "kind": "preset",
+            "name": "x" * 201,
+            "group": "",
+            "state": {"v": 1, "nodes": []},
+        },
+        {
+            "v": 1,
+            "kind": "preset",
+            "name": "X",
+            "group": 3,
+            "state": {"v": 1, "nodes": []},
+        },
         ["not", "a", "dict"],
     ],
 )
@@ -74,7 +114,9 @@ def test_a_slash_and_an_underscore_no_longer_collide(tmp_path):
 
 
 def test_groups_with_a_slash_and_an_underscore_no_longer_collide(tmp_path):
-    store = FileStore(tmp_path, visible=lambda: ["a/b", "a_b"], writable_groups=lambda: ["a/b", "a_b"])
+    store = FileStore(
+        tmp_path, visible=lambda: ["a/b", "a_b"], writable_groups=lambda: ["a/b", "a_b"]
+    )
     store.put(preset("X", "a/b", seed=1))
     store.put(preset("X", "a_b", seed=2))
     assert seed_of(store.get("a/b", "X")) == 1
@@ -160,7 +202,9 @@ class TestFileStoreDefaults:
         assert FileStore(tmp_path, user_env="MY_USER_VAR").save_group() == "user:bob"
 
     def test_a_save_group_that_is_not_writable_means_no_saving(self, tmp_path):
-        store = FileStore(tmp_path, writable_groups=lambda: ["a"], save_group=lambda: "b")
+        store = FileStore(
+            tmp_path, writable_groups=lambda: ["a"], save_group=lambda: "b"
+        )
         assert store.save_group() is None
 
 
@@ -173,12 +217,20 @@ class TestFileStoreGroups:
             tmp_path,
             visible=lambda: ["global", "team:finance", "user:alice"],
             writable_groups=lambda: ["user:alice", "team:finance"],
-            seed=[preset("A", "global"), preset("B", "team:finance"), preset("C", "team:other")],
+            seed=[
+                preset("A", "global"),
+                preset("B", "team:finance"),
+                preset("C", "team:other"),
+            ],
         )
         assert set(store.keys()) == {("global", "A"), ("team:finance", "B")}
 
     def test_a_team_preset_goes_into_the_team_folder(self, tmp_path):
-        store = FileStore(tmp_path, visible=lambda: ["team:finance"], writable_groups=lambda: ["team:finance"])
+        store = FileStore(
+            tmp_path,
+            visible=lambda: ["team:finance"],
+            writable_groups=lambda: ["team:finance"],
+        )
         store.put(preset("Q1", "team:finance"))
         assert (tmp_path / "team_finance-7123cc3e" / "Q1-32d833f3.json").is_file()
         assert not list(tmp_path.rglob("*.tmp"))
@@ -189,15 +241,27 @@ class TestFileStoreGroups:
             store.put(preset("X", "team:finance"))
 
     def test_remove_in_a_group_not_writable_raises(self, tmp_path):
-        writer = FileStore(tmp_path, visible=lambda: ["team:finance"], writable_groups=lambda: ["team:finance"])
+        writer = FileStore(
+            tmp_path,
+            visible=lambda: ["team:finance"],
+            writable_groups=lambda: ["team:finance"],
+        )
         writer.put(preset("X", "team:finance"))
-        store = FileStore(tmp_path, visible=lambda: ["team:finance"], writable_groups=lambda: ["user:alice"])
+        store = FileStore(
+            tmp_path,
+            visible=lambda: ["team:finance"],
+            writable_groups=lambda: ["user:alice"],
+        )
         with pytest.raises(PermissionError, match="not writable"):
             store.remove("team:finance", "X")
         assert not store.writable("team:finance", "X")
 
     def test_seeded_presets_are_read_only(self, tmp_path):
-        store = FileStore(tmp_path, seed=[preset("Standard", "global")], writable_groups=lambda: ["global"])
+        store = FileStore(
+            tmp_path,
+            seed=[preset("Standard", "global")],
+            writable_groups=lambda: ["global"],
+        )
         with pytest.raises(PermissionError, match="seeded"):
             store.put(preset("Standard", "global"))
         with pytest.raises(PermissionError, match="seeded"):
@@ -207,7 +271,11 @@ class TestFileStoreGroups:
 
     def test_two_users_are_apart(self, tmp_path):
         current = {"user": "alice"}
-        store = FileStore(tmp_path, visible=lambda: [f"user:{current['user']}"], writable_groups=lambda: [f"user:{current['user']}"])
+        store = FileStore(
+            tmp_path,
+            visible=lambda: [f"user:{current['user']}"],
+            writable_groups=lambda: [f"user:{current['user']}"],
+        )
         store.put(preset("my_view", "user:alice"))
         current["user"] = "bob"
         store.put(preset("my_view", "user:bob"))
@@ -217,14 +285,22 @@ class TestFileStoreGroups:
 
     def test_a_group_path_traversal_stays_inside(self, tmp_path):
         root = tmp_path / "root"
-        store = FileStore(root, visible=lambda: ["../../../etc"], writable_groups=lambda: ["../../../etc"])
+        store = FileStore(
+            root,
+            visible=lambda: ["../../../etc"],
+            writable_groups=lambda: ["../../../etc"],
+        )
         store.put(preset("../x", "../../../etc"))
         files = list(tmp_path.rglob("*.json"))
         assert len(files) == 1 and root in files[0].parents
         assert store.keys() == [("../../../etc", "../x")]
 
     def test_the_seed_shows_only_in_a_visible_group(self, tmp_path):
-        store = FileStore(tmp_path, seed=[preset("A", "global"), preset("B", "team:hidden")], visible=lambda: ["global"])
+        store = FileStore(
+            tmp_path,
+            seed=[preset("A", "global"), preset("B", "team:hidden")],
+            visible=lambda: ["global"],
+        )
         assert store.keys() == [("global", "A")]
         with pytest.raises(KeyError):
             store.get("team:hidden", "B")
@@ -234,7 +310,12 @@ class TestFileStoreGroups:
         store = FileStore(tmp_path, seed=[preset("Shipped", "global")])
         for name in ("zeta", "Alpha", "beta"):
             store.put(preset(name))
-        assert store.keys() == [("global", "Shipped"), ("", "Alpha"), ("", "beta"), ("", "zeta")]
+        assert store.keys() == [
+            ("global", "Shipped"),
+            ("", "Alpha"),
+            ("", "beta"),
+            ("", "zeta"),
+        ]
 
 
 # ---------------------------------------------------------------- file store: root check and reading
@@ -247,7 +328,9 @@ class TestFileStoreRoot:
         outside.mkdir()
         (root / safe_name("team")).symlink_to(outside, target_is_directory=True)
         shutil.copy(GOLDEN, outside / f"{safe_name('Seed one and two')}.json")
-        store = FileStore(root, visible=lambda: ["team"], writable_groups=lambda: ["team"])
+        store = FileStore(
+            root, visible=lambda: ["team"], writable_groups=lambda: ["team"]
+        )
         with pytest.raises(PermissionError, match="outside"):
             store.put(preset("X", "team"))
         assert store.keys() == []
@@ -255,7 +338,9 @@ class TestFileStoreRoot:
             store.get("team", "Seed one and two")
         with pytest.raises(PermissionError, match="outside"):
             store.remove("team", "Seed one and two")
-        assert list(outside.iterdir()) == [outside / f"{safe_name('Seed one and two')}.json"]
+        assert list(outside.iterdir()) == [
+            outside / f"{safe_name('Seed one and two')}.json"
+        ]
 
     def test_the_golden_preset_reads_from_a_file(self, tmp_path):
         folder = tmp_path / safe_name("team")
@@ -280,7 +365,9 @@ class TestFileStoreRoot:
         with pytest.raises(KeyError):
             store.get("", "X")
 
-    @pytest.mark.parametrize("content", ["{not json", '{"v": 1, "kind": "preset"}', "[1, 2]", '"text"'])
+    @pytest.mark.parametrize(
+        "content", ["{not json", '{"v": 1, "kind": "preset"}', "[1, 2]", '"text"']
+    )
     def test_a_file_that_cannot_be_read_is_skipped(self, tmp_path, caplog, content):
         (tmp_path / "broken.json").write_text(content)
         FileStore(tmp_path, visible=lambda: [""]).put(preset("ok"))

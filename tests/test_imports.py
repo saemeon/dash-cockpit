@@ -14,7 +14,9 @@ DASH = ("dash", "dash_mantine_components", "dash_snap_grid", "plotly")
 
 def _loaded_after(statement: str) -> list[str]:
     code = f"import sys; {statement}; print(','.join(m for m in {DASH!r} if m in sys.modules))"
-    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
+    out = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True
+    )
     lines = out.stdout.strip().splitlines()  # Dash may print a line of its own first
     return [m for m in lines[-1].split(",") if m] if lines else []
 
@@ -30,17 +32,30 @@ def test_the_report_is_dash_free():
 
 def test_the_report_imports_the_core_and_reportbuilder_only():
     allowed = set(sys.stdlib_module_names) | {"dash_reportbuilder"}
-    outside = {m for m in _imports(SRC / "report.py") if m.split(".")[0] not in allowed and not m.startswith("dash_cockpit.core")}
+    outside = {
+        m
+        for m in _imports(SRC / "report.py")
+        if m.split(".")[0] not in allowed and not m.startswith("dash_cockpit.core")
+    }
     assert outside == set()
 
 
 def test_the_root_is_lazy():
-    assert _loaded_after("import dash_cockpit; dash_cockpit.Backend; dash_cockpit.__version__") == []
-    assert "dash_mantine_components" in _loaded_after("import dash_cockpit; dash_cockpit.build")
+    assert (
+        _loaded_after(
+            "import dash_cockpit; dash_cockpit.Backend; dash_cockpit.__version__"
+        )
+        == []
+    )
+    assert "dash_mantine_components" in _loaded_after(
+        "import dash_cockpit; dash_cockpit.build"
+    )
 
 
 def test_the_kit_imports_no_mantine():
-    loaded = _loaded_after("import dash_cockpit.kit, dash_cockpit.kit.components, dash_cockpit.kit.renderers")
+    loaded = _loaded_after(
+        "import dash_cockpit.kit, dash_cockpit.kit.components, dash_cockpit.kit.renderers"
+    )
     assert "dash" in loaded and "dash_mantine_components" not in loaded
 
 
@@ -54,16 +69,31 @@ def _imports(path: Path) -> set[str]:
     return found
 
 
-@pytest.mark.parametrize("path", sorted((SRC / "core").glob("*.py")), ids=lambda p: p.name)
+@pytest.mark.parametrize(
+    "path", sorted((SRC / "core").glob("*.py")), ids=lambda p: p.name
+)
 def test_core_modules_import_the_standard_library_only(path):
-    outside = {m for m in _imports(path) if m.split(".")[0] not in sys.stdlib_module_names and not m.startswith("dash_cockpit.core")}
+    outside = {
+        m
+        for m in _imports(path)
+        if m.split(".")[0] not in sys.stdlib_module_names
+        and not m.startswith("dash_cockpit.core")
+    }
     assert outside == set()
 
 
-@pytest.mark.parametrize("path", sorted((SRC / "kit").glob("*.py")), ids=lambda p: p.name)
+@pytest.mark.parametrize(
+    "path", sorted((SRC / "kit").glob("*.py")), ids=lambda p: p.name
+)
 def test_kit_modules_import_no_mantine_and_no_shell(path):
     found = _imports(path)
-    assert not {m for m in found if m.startswith(("dash_mantine_components", "dash_cockpit.shell", "dash_cockpit._"))}
+    assert not {
+        m
+        for m in found
+        if m.startswith(
+            ("dash_mantine_components", "dash_cockpit.shell", "dash_cockpit._")
+        )
+    }
 
 
 def test_the_example_depends_on_no_other_project():
@@ -72,14 +102,21 @@ def test_the_example_depends_on_no_other_project():
     for name in ("backend.py", "mix.py"):
         assert {m.split(".")[0] for m in _imports(EXAMPLE / name)} <= allowed, name
     for path in EXAMPLE.glob("*.py"):
-        assert {m.split(".")[0] for m in _imports(path)} <= allowed | {"dash_cockpit", "dash", "elements", "mix"}, path.name
+        assert {m.split(".")[0] for m in _imports(path)} <= allowed | {
+            "dash_cockpit",
+            "dash",
+            "elements",
+            "mix",
+        }, path.name
 
 
 _BACKEND = "{'id': 'b', 'title': 'B', 'groups': {'g': {'label': 'G'}}, 'views': {'v': {'label': 'V', 'run': lambda v, c: []}}}"
 
 
 def test_the_shell_loads_no_grid_without_grid_pages():
-    assert "dash_snap_grid" not in _loaded_after(f"import dash_cockpit; dash_cockpit.build({_BACKEND}, title='T')")
+    assert "dash_snap_grid" not in _loaded_after(
+        f"import dash_cockpit; dash_cockpit.build({_BACKEND}, title='T')"
+    )
 
 
 def test_the_shell_and_core_run_without_the_grid_package():
@@ -106,18 +143,34 @@ def test_only_the_grid_and_its_hook_import_the_grid():
     for path in SRC.rglob("*.py"):
         if "grid" in path.relative_to(SRC).parts[:1] or path in hook:
             continue
-        found = {m for m in _imports(path) if m.startswith(("dash_cockpit.grid", "dash_snap_grid"))}
+        found = {
+            m
+            for m in _imports(path)
+            if m.startswith(("dash_cockpit.grid", "dash_snap_grid"))
+        }
         assert found == set(), path
 
 
 def test_the_preset_store_and_actions_are_dash_free():
-    assert _loaded_after("import dash_cockpit.presets, dash_cockpit.presets.store, dash_cockpit.presets.actions") == []
-    assert "dash_mantine_components" in _loaded_after("import dash_cockpit.presets; dash_cockpit.presets.plugin")
+    assert (
+        _loaded_after(
+            "import dash_cockpit.presets, dash_cockpit.presets.store, dash_cockpit.presets.actions"
+        )
+        == []
+    )
+    assert "dash_mantine_components" in _loaded_after(
+        "import dash_cockpit.presets; dash_cockpit.presets.plugin"
+    )
 
 
 @pytest.mark.parametrize("name", ["store.py", "actions.py"])
 def test_the_preset_store_and_actions_import_the_core_only(name):
-    outside = {m for m in _imports(SRC / "presets" / name) if m.split(".")[0] not in sys.stdlib_module_names and not m.startswith(("dash_cockpit.core", "dash_cockpit.presets"))}
+    outside = {
+        m
+        for m in _imports(SRC / "presets" / name)
+        if m.split(".")[0] not in sys.stdlib_module_names
+        and not m.startswith(("dash_cockpit.core", "dash_cockpit.presets"))
+    }
     assert outside == set()
 
 
@@ -125,4 +178,6 @@ def test_nothing_outside_the_presets_imports_them():
     for path in SRC.rglob("*.py"):
         if "presets" in path.relative_to(SRC).parts[:1]:
             continue
-        assert not {m for m in _imports(path) if m.startswith("dash_cockpit.presets")}, path
+        assert not {
+            m for m in _imports(path) if m.startswith("dash_cockpit.presets")
+        }, path

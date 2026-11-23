@@ -25,10 +25,26 @@ def test_check_backend_passes(backend):
     assert check_backend(backend) == []
 
 
-@pytest.mark.parametrize("values", [{"seed": 7, "months": 240, "trend": -1.0, "noise": 5.0, "log": True, "bins": 60}, {"months": 12, "noise": 0.0, "bins": 5}])
+@pytest.mark.parametrize(
+    "values",
+    [
+        {
+            "seed": 7,
+            "months": 240,
+            "trend": -1.0,
+            "noise": 5.0,
+            "log": True,
+            "bins": 60,
+        },
+        {"months": 12, "noise": 0.0, "bins": 5},
+    ],
+)
 def test_every_element_is_json_at_other_values(backend, values):
     for key, view in backend.views.items():
-        elements = view.run({**group_defaults(backend), **defaults(view.controls), **values}, {"node": "t"})
+        elements = view.run(
+            {**group_defaults(backend), **defaults(view.controls), **values},
+            {"node": "t"},
+        )
         assert elements, key
         for element in elements:
             assert check_element(element) == [], key

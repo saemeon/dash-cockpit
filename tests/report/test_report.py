@@ -18,7 +18,9 @@ from dash_cockpit.core.state import start_state
 
 EXAMPLE = Path(__file__).resolve().parents[2] / "examples" / "random_walk"
 GOLDEN = Path(__file__).resolve().parent / "golden" / "two_series_recipe_v1.json"
-TINY_PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC")
+TINY_PNG = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+)
 CREATED = "2026-11-13T10:00:00Z"
 
 
@@ -26,7 +28,9 @@ def load_example(name: str) -> object:
     """Return a module of the example, imported by path (the example is not a package)."""
     sys.path.insert(0, str(EXAMPLE))
     try:
-        spec = importlib.util.spec_from_file_location(f"random_walk_report_{name}", EXAMPLE / f"{name}.py")
+        spec = importlib.util.spec_from_file_location(
+            f"random_walk_report_{name}", EXAMPLE / f"{name}.py"
+        )
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
     finally:
@@ -51,14 +55,18 @@ def two_series():
 
 @pytest.fixture(scope="module")
 def default_recipe(backends):
-    return report.recipe(start_state(backends), backends, title="Random walk", created=CREATED)
+    return report.recipe(
+        start_state(backends), backends, title="Random walk", created=CREATED
+    )
 
 
 @pytest.fixture
 def no_kaleido(monkeypatch):
     from dash_reportbuilder import figures
 
-    monkeypatch.setattr(figures, "to_png", lambda *a, **k: (None, "kaleido is not installed"))
+    monkeypatch.setattr(
+        figures, "to_png", lambda *a, **k: (None, "kaleido is not installed")
+    )
 
 
 def _docx(data: bytes):
@@ -68,14 +76,18 @@ def _docx(data: bytes):
 
 
 def _headings(doc) -> list[str]:
-    return [p.text for p in doc.paragraphs if p.style.name.startswith(("Heading", "Title"))]
+    return [
+        p.text for p in doc.paragraphs if p.style.name.startswith(("Heading", "Title"))
+    ]
 
 
 # ---------------------------------------------------------------- recipe
 
 
 def test_the_recipe_of_a_page_is_golden(backends, two_series):
-    found = report.recipe(two_series, backends, page="walk-1", title="Two series", created=CREATED)
+    found = report.recipe(
+        two_series, backends, page="walk-1", title="Two series", created=CREATED
+    )
     assert found == json.loads(GOLDEN.read_text())
 
 
@@ -88,11 +100,33 @@ def test_the_golden_recipe_reads_back(backends):
 
 
 def test_tiles_of_a_page_in_reading_order(two_series):
-    assert report.tiles(two_series, "walk-1") == ["walk-2", "walk-6", "walk-4", "walk-7", "walk-5"]
-    assert report.tiles(two_series) == ["walk-2", "walk-6", "walk-4", "walk-7", "walk-5"]
+    assert report.tiles(two_series, "walk-1") == [
+        "walk-2",
+        "walk-6",
+        "walk-4",
+        "walk-7",
+        "walk-5",
+    ]
+    assert report.tiles(two_series) == [
+        "walk-2",
+        "walk-6",
+        "walk-4",
+        "walk-7",
+        "walk-5",
+    ]
 
 
-@pytest.mark.parametrize("source", ["not json {", "{}", '{"v": 2, "kind": "recipe"}', "!!", b"\xff" * 10, "x" * 20_000])
+@pytest.mark.parametrize(
+    "source",
+    [
+        "not json {",
+        "{}",
+        '{"v": 2, "kind": "recipe"}',
+        "!!",
+        b"\xff" * 10,
+        "x" * 20_000,
+    ],
+)
 def test_what_is_not_a_recipe_reads_as_none(source):
     found, notes = report.read(source)
     assert found is None and notes
@@ -128,15 +162,23 @@ def test_elements_heading_then_the_export_elements(default_recipe, backends):
     ]  # fmt: skip
     assert notes == []
     table = items[5]
-    assert table.headers == ["measure", "value"] and all(isinstance(c, str) for row in table.rows for c in row)
+    assert table.headers == ["measure", "value"] and all(
+        isinstance(c, str) for row in table.rows for c in row
+    )
 
 
 def test_a_failing_tile_is_a_note_at_the_end(backends, default_recipe):
     state = json.loads(json.dumps(default_recipe["state"]))
-    state["nodes"].append({"id": "walk-9", "backend": "walk", "view": "gone", "values": {}})
+    state["nodes"].append(
+        {"id": "walk-9", "backend": "walk", "view": "gone", "values": {}}
+    )
     recipe = {**default_recipe, "order": ["walk-9", "walk-4"], "state": state}
     items, notes = report.elements(report.read(recipe)[0], backends)
-    assert [type(i).__name__ for i in items] == ["HeadingElement", "TableElement", "ParagraphElement"]
+    assert [type(i).__name__ for i in items] == [
+        "HeadingElement",
+        "TableElement",
+        "ParagraphElement",
+    ]
     assert len(notes) == 1 and notes[0].startswith("gone: Not available")
     doc = _docx(report.build_report(recipe, backends, fmt="docx"))
     assert _headings(doc)[-1] == "Notes"
@@ -150,10 +192,33 @@ def test_a_renderer_draws_the_figure_in_house_style(no_kaleido):
         drawn.append((len(table["rows"]), title))
         return TINY_PNG
 
-    figure = {"kind": "figure", "data": {"data": [], "layout": {}}, "title": "T", "table": {"columns": ["x"], "rows": [[1]]}, "export_kind": "house"}
-    styled = {"id": "styled", "title": "Styled", "views": {"one": {"label": "One", "run": lambda v, c: [figure]}}}
-    found = report.recipe({"v": 1, "nodes": [{"id": "styled-1", "backend": "styled", "view": "one", "values": {}}]}, styled, created=CREATED)
-    doc = _docx(report.build_report(found, styled, fmt="docx", renderers={"house": ("png", house)}))
+    figure = {
+        "kind": "figure",
+        "data": {"data": [], "layout": {}},
+        "title": "T",
+        "table": {"columns": ["x"], "rows": [[1]]},
+        "export_kind": "house",
+    }
+    styled = {
+        "id": "styled",
+        "title": "Styled",
+        "views": {"one": {"label": "One", "run": lambda v, c: [figure]}},
+    }
+    found = report.recipe(
+        {
+            "v": 1,
+            "nodes": [
+                {"id": "styled-1", "backend": "styled", "view": "one", "values": {}}
+            ],
+        },
+        styled,
+        created=CREATED,
+    )
+    doc = _docx(
+        report.build_report(
+            found, styled, fmt="docx", renderers={"house": ("png", house)}
+        )
+    )
     assert drawn == [(1, "T")]
     assert len(doc.inline_shapes) == 1
 
@@ -166,11 +231,19 @@ def test_a_word_report_of_the_example(backends, default_recipe):
     items, _ = report.elements(default_recipe, backends)
     figures = sum(type(i).__name__ == "FigureElement" for i in items)
     # the backend as a plain mapping, as a script passes it
-    doc = _docx(report.build_report(default_recipe, load_example("backend").BACKEND, fmt="docx"))
+    doc = _docx(
+        report.build_report(default_recipe, load_example("backend").BACKEND, fmt="docx")
+    )
     assert figures == 2
     assert len(doc.inline_shapes) == figures
     assert len(doc.tables) == 1
-    assert _headings(doc) == ["Random walk", "Level", "Growth", "Month-on-month growth", "Summary"]
+    assert _headings(doc) == [
+        "Random walk",
+        "Level",
+        "Growth",
+        "Month-on-month growth",
+        "Summary",
+    ]
 
 
 def test_a_powerpoint_report_of_the_example(backends, default_recipe):
@@ -178,13 +251,17 @@ def test_a_powerpoint_report_of_the_example(backends, default_recipe):
     pytest.importorskip("kaleido")
     from pptx import Presentation
 
-    prs = Presentation(io.BytesIO(report.build_report(default_recipe, backends, fmt="pptx")))
+    prs = Presentation(
+        io.BytesIO(report.build_report(default_recipe, backends, fmt="pptx"))
+    )
     shapes = [s for slide in prs.slides for s in slide.shapes]
     assert sum(s.shape_type == 13 for s in shapes) == 2  # 13: a picture
     assert sum(s.has_table for s in shapes) == 1
 
 
-def test_an_html_report_without_kaleido_embeds_the_figures(backends, default_recipe, no_kaleido):
+def test_an_html_report_without_kaleido_embeds_the_figures(
+    backends, default_recipe, no_kaleido
+):
     page = report.build_report(default_recipe, backends, fmt="html").decode()
     assert page.count('class="plotly-graph-div"') == 2
     assert "<table>" in page and "<h1>Random walk</h1>" in page
@@ -202,17 +279,31 @@ def test_a_recipe_over_two_pages_gets_page_headings(backends):
         {"id": "walk-3", "backend": "walk", "group": "series", "title": "Second", "values": {"seed": 2}},
         {"id": "walk-4", "backend": "walk", "view": "summary", "parent": "walk-3", "values": {}},
     ]}  # fmt: skip
-    items, _ = report.elements(report.recipe(state, backends, created=CREATED), backends)
-    headings = [(i.level, i.text) for i in items if type(i).__name__ == "HeadingElement"]
+    items, _ = report.elements(
+        report.recipe(state, backends, created=CREATED), backends
+    )
+    headings = [
+        (i.level, i.text) for i in items if type(i).__name__ == "HeadingElement"
+    ]
     assert headings == [(1, "First"), (2, "Summary"), (1, "Second"), (2, "Summary")]
 
 
 def _custom_backend() -> dict:
     def run(values: dict, context: dict) -> list:
-        chips = {"kind": "chips", "id": "binds", "data": {"items": []}, "title": "Binds", "table": {"columns": ["id", "share"], "rows": [["a", 0.5]]}}
+        chips = {
+            "kind": "chips",
+            "id": "binds",
+            "data": {"items": []},
+            "title": "Binds",
+            "table": {"columns": ["id", "share"], "rows": [["a", 0.5]]},
+        }
         return [chips, {"kind": "meter", "id": "plaus", "data": {"value": 1.9}}]
 
-    return {"id": "custom", "title": "Custom", "views": {"v": {"label": "Custom", "run": run}}}
+    return {
+        "id": "custom",
+        "title": "Custom",
+        "views": {"v": {"label": "Custom", "run": run}},
+    }
 
 
 def test_a_custom_kind_is_written_as_its_table_or_by_its_mapping():
@@ -224,11 +315,19 @@ def test_a_custom_kind_is_written_as_its_table_or_by_its_mapping():
     assert notes == ["Custom: an element of kind 'meter' without a table skipped"]
     from dash_reportbuilder import ParagraphElement
 
-    kinds = {"meter": lambda element: [ParagraphElement(f"{element['data']['value']} sigma")]}
+    kinds = {
+        "meter": lambda element: [ParagraphElement(f"{element['data']['value']} sigma")]
+    }
     items, notes = report.elements(recipe, backends, kinds=kinds)
-    assert [type(i).__name__ for i in items] == ["HeadingElement", "TableElement", "ParagraphElement"] and notes == []
+    assert [type(i).__name__ for i in items] == [
+        "HeadingElement",
+        "TableElement",
+        "ParagraphElement",
+    ] and notes == []
     # a mapping that fails: a note, the report goes on
-    items, notes = report.elements(recipe, backends, kinds={"meter": lambda element: 1 / 0})
+    items, notes = report.elements(
+        recipe, backends, kinds={"meter": lambda element: 1 / 0}
+    )
     assert len(items) == 2 and notes == ["Custom: a meter could not be written"]
     assert report.build_report(recipe, backends, fmt="html", kinds=kinds)
 
@@ -250,15 +349,37 @@ def test_a_report_prepares_each_group_once():
     recipe = report.recipe(start_state(backends), backends, created=CREATED)
     items, notes = report.elements(recipe, backends)
     assert calls == [3] and notes == []
-    assert [i.text for i in items if type(i).__name__ == "ParagraphElement"] == ["shared 6"] * 4
+    assert [i.text for i in items if type(i).__name__ == "ParagraphElement"] == [
+        "shared 6"
+    ] * 4
 
 
 def test_a_container_is_written_in_order():
     def run(values: dict, context: dict) -> list:
         table = {"kind": "table", "data": {"columns": ["a"], "rows": [[1]]}}
-        return [{"kind": "columns", "data": [[{"kind": "text", "data": "left"}], [table, {"kind": "text", "data": "right"}]]}]
+        return [
+            {
+                "kind": "columns",
+                "data": [
+                    [{"kind": "text", "data": "left"}],
+                    [table, {"kind": "text", "data": "right"}],
+                ],
+            }
+        ]
 
-    backends = report.as_backends({"id": "k", "title": "K", "views": {"v": {"label": "V", "run": run}}})
-    items, notes = report.elements(report.recipe(start_state(backends), backends, created=CREATED), backends)
-    assert [type(i).__name__ for i in items] == ["HeadingElement", "ParagraphElement", "TableElement", "ParagraphElement"] and notes == []
-    assert [i.text for i in items if type(i).__name__ == "ParagraphElement"] == ["left", "right"]
+    backends = report.as_backends(
+        {"id": "k", "title": "K", "views": {"v": {"label": "V", "run": run}}}
+    )
+    items, notes = report.elements(
+        report.recipe(start_state(backends), backends, created=CREATED), backends
+    )
+    assert [type(i).__name__ for i in items] == [
+        "HeadingElement",
+        "ParagraphElement",
+        "TableElement",
+        "ParagraphElement",
+    ] and notes == []
+    assert [i.text for i in items if type(i).__name__ == "ParagraphElement"] == [
+        "left",
+        "right",
+    ]

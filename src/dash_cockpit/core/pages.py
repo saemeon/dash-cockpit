@@ -63,15 +63,28 @@ def as_pages(raw: object) -> tuple[Page, ...]:
         areas = {c for row in template for c in row} - {"."}
         place = _get(item, "place") or {}
         if not isinstance(place, Mapping):
-            raise ValueError(f"page {page_id!r}: 'place' is a mapping of node id -> area")
+            raise ValueError(
+                f"page {page_id!r}: 'place' is a mapping of node id -> area"
+            )
         for node_id, area in place.items():
             if not isinstance(node_id, str) or not ID.match(node_id):
-                raise ValueError(f"page {page_id!r}: node id {node_id!r} does not match {ID.pattern}")
+                raise ValueError(
+                    f"page {page_id!r}: node id {node_id!r} does not match {ID.pattern}"
+                )
             if not isinstance(area, str) or not AREA.match(area) or area not in areas:
-                raise ValueError(f"page {page_id!r}: {node_id!r} placed in {area!r}, not an area of its template")
+                raise ValueError(
+                    f"page {page_id!r}: {node_id!r} placed in {area!r}, not an area of its template"
+                )
         if len(set(place.values())) < len(place):
             raise ValueError(f"page {page_id!r}: two tiles in one area")
-        found.append(Page(id=page_id, label=str(label or page_id), template=template, place=dict(place)))
+        found.append(
+            Page(
+                id=page_id,
+                label=str(label or page_id),
+                template=template,
+                place=dict(place),
+            )
+        )
     return tuple(found)
 
 
@@ -98,7 +111,11 @@ def placed(page: Page, state: State) -> list[tuple[str, str]]:
     """Return ``(node id, area)`` of the page's tiles that the state holds, in the order of the template's areas (the order of one column)."""
     nodes = index(state)
     order = list(dict.fromkeys(c for row in page.template for c in row if c != "."))
-    by_area = {area: node_id for node_id, area in page.place.items() if node_id in nodes and not is_group(nodes[node_id])}
+    by_area = {
+        area: node_id
+        for node_id, area in page.place.items()
+        if node_id in nodes and not is_group(nodes[node_id])
+    }
     return [(by_area[a], a) for a in order if a in by_area]
 
 

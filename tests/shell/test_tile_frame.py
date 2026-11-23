@@ -52,15 +52,27 @@ def test_heights_and_a_frameless_tile():
     state = browser.hydrate("")["ck-state"]["data"]
     main = browser.page(state)["ck-main"]["children"]
     tiles = _tiles(main)
-    assert tiles["f-2"]["props"]["style"]["minHeight"] == "280px" and tiles["f-2"]["type"] == "Paper"
+    assert (
+        tiles["f-2"]["props"]["style"]["minHeight"] == "280px"
+        and tiles["f-2"]["type"] == "Paper"
+    )
     assert tiles["f-3"]["props"]["style"]["minHeight"] == frame.TALL
     assert tiles["f-4"]["props"]["style"]["height"] == "120px"
     bare = tiles["f-5"]
     # no frame, no title; the menu in a corner, its settings still reachable
-    assert bare["type"] == "Div" and "ck-bare" in bare["props"]["className"] and "ck-tile" in bare["props"]["className"]
+    assert (
+        bare["type"] == "Div"
+        and "ck-bare" in bare["props"]["className"]
+        and "ck-tile" in bare["props"]["className"]
+    )
     assert bare["props"]["style"]["minHeight"] == 0
     assert "Headline" not in json.dumps(bare)
-    assert [i["key"] for i in ids_in(bare, "menu")] == ["settings", "refresh", "download", "about"]
+    assert [i["key"] for i in ids_in(bare, "menu")] == [
+        "settings",
+        "refresh",
+        "download",
+        "about",
+    ]
     assert bare["props"]["children"][0]["props"]["className"] == "ck-menu"
     assert ".ck-bare:hover > .ck-menu" in frame.STYLE
 

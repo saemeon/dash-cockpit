@@ -19,7 +19,19 @@ ID = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
 #: The kinds of control. ``action`` is a button: it holds no value; ``json`` holds a
 #: JSON object or list; ``ref`` names another group node (a reference) or none (``""``).
 KINDS = frozenset(
-    {"select", "multiselect", "radio", "checklist", "switch", "slider", "range", "number", "action", "json", "ref"}
+    {
+        "select",
+        "multiselect",
+        "radio",
+        "checklist",
+        "switch",
+        "slider",
+        "range",
+        "number",
+        "action",
+        "json",
+        "ref",
+    }
 )
 #: Kinds that choose among ``options``.
 CHOICE_KINDS = frozenset({"select", "multiselect", "radio", "checklist"})
@@ -111,20 +123,30 @@ def controls_of(spec: Iterable["Control | Mapping"]) -> list[Control]:
         if isinstance(item, Mapping):
             unknown = set(item) - _FIELDS
             if unknown:
-                raise ValueError(f"control {item.get('key')!r}: unknown fields {sorted(unknown)}")
+                raise ValueError(
+                    f"control {item.get('key')!r}: unknown fields {sorted(unknown)}"
+                )
             item = Control(**item)
         if not isinstance(item, Control):
             raise ValueError(f"not a control: {item!r}")
         if item.kind not in KINDS:
             raise ValueError(f"control {item.key!r}: unknown kind {item.kind!r}")
         if item.updatemode not in UPDATEMODES:
-            raise ValueError(f"control {item.key!r}: updatemode is one of {list(UPDATEMODES)}")
+            raise ValueError(
+                f"control {item.key!r}: updatemode is one of {list(UPDATEMODES)}"
+            )
         if not isinstance(item.hidden, bool):
             raise ValueError(f"control {item.key!r}: hidden is True or False")
-        if item.validate is not None and (item.kind != "json" or not callable(item.validate)):
-            raise ValueError(f"control {item.key!r}: validate is a function, of a json control")
+        if item.validate is not None and (
+            item.kind != "json" or not callable(item.validate)
+        ):
+            raise ValueError(
+                f"control {item.key!r}: validate is a function, of a json control"
+            )
         options = None if item.options is None else tuple(_pairs(item.options))
-        found.append(Control(**{**_asdict(item), "options": options, "when": _when(item.when)}))
+        found.append(
+            Control(**{**_asdict(item), "options": options, "when": _when(item.when)})
+        )
     keys = [c.key for c in found]
     twice = sorted({k for k in keys if keys.count(k) > 1})
     if twice:
@@ -151,7 +173,11 @@ def _pairs(options: Sequence | Mapping) -> list[tuple[Value, str]]:
 def _when(when: object) -> Condition | tuple[Condition, ...] | None:
     if when is None:
         return None
-    if isinstance(when, list | tuple) and len(when) == 2 and isinstance(when[0], str | frozenset):
+    if (
+        isinstance(when, list | tuple)
+        and len(when) == 2
+        and isinstance(when[0], str | frozenset)
+    ):
         return (when[0], tuple(when[1]))
     return tuple((key, tuple(allowed)) for key, allowed in when)
 
@@ -184,10 +210,16 @@ def default(control: Control) -> Value:
     if control.kind == "ref":
         return ""
     if control.options:
-        return [] if control.kind in ("checklist", "multiselect") else options(control)[0][0]
+        return (
+            []
+            if control.kind in ("checklist", "multiselect")
+            else options(control)[0][0]
+        )
     if control.min is not None:
         return [control.min, control.max] if control.kind == "range" else control.min
-    return {"switch": False, "checklist": [], "multiselect": [], "range": []}.get(control.kind)
+    return {"switch": False, "checklist": [], "multiselect": [], "range": []}.get(
+        control.kind
+    )
 
 
 def defaults(controls: Sequence[Control]) -> dict[str, Value]:
@@ -263,7 +295,9 @@ def coerce_one(control: Control, value: object) -> tuple[Value, str | None]:
     if control.kind in LIST_KINDS:
         return _coerce_list(control, value)
     if not _scalar(value):
-        return default(control), f"{control.label}: {_short(value)} is not a single value"
+        return default(
+            control
+        ), f"{control.label}: {_short(value)} is not a single value"
     if control.kind == "switch":
         if isinstance(value, bool):
             return value, None
@@ -312,7 +346,9 @@ def _coerce_json(control: Control, value: object) -> tuple[Value, str | None]:
         except (ValueError, RecursionError):
             return default(control), f"{control.label}: not JSON"
     if not isinstance(value, dict | list | tuple):
-        return default(control), f"{control.label}: {_short(value)} is not a JSON object or list"
+        return default(
+            control
+        ), f"{control.label}: {_short(value)} is not a JSON object or list"
     if problem := json_problem(value):
         return default(control), f"{control.label}: {problem}"
     found = plain(value)
@@ -331,8 +367,12 @@ def _coerce_list(control: Control, value: object) -> tuple[Value, str | None]:
         value = list(value)
     if control.kind != "range" and _scalar(value) and value != "":
         value = [value]
-    if not isinstance(value, list) or not all(_scalar(v) and v is not None for v in value):
-        return default(control), f"{control.label}: {_short(value)} is not a list of values"
+    if not isinstance(value, list) or not all(
+        _scalar(v) and v is not None for v in value
+    ):
+        return default(
+            control
+        ), f"{control.label}: {_short(value)} is not a list of values"
     if control.kind == "range":
         numbers = [_number(control, v) for v in value]
         if len(numbers) < 2 or any(_bad_number(v) for v in value):
@@ -346,7 +386,9 @@ def _coerce_list(control: Control, value: object) -> tuple[Value, str | None]:
             chosen.append(option)
         elif not known:
             unknown.append(item)
-    note = f"{control.label}: {_short(unknown)} not among the options" if unknown else None
+    note = (
+        f"{control.label}: {_short(unknown)} not among the options" if unknown else None
+    )
     # a multiselect left empty takes its default: something is always chosen
     if control.kind == "multiselect" and not chosen:
         return default(control), note
@@ -362,7 +404,9 @@ def _bad_number(value: object) -> bool:
         return True
 
 
-def coerce(controls: Sequence[Control], raw: Mapping[str, object]) -> tuple[dict[str, Value], list[str]]:
+def coerce(
+    controls: Sequence[Control], raw: Mapping[str, object]
+) -> tuple[dict[str, Value], list[str]]:
     """Return every control's value (missing: the default) and the notes on values that had to change.
 
     Keys of ``raw`` that no control declares are dropped; actions hold no value. Never
@@ -378,15 +422,21 @@ def coerce(controls: Sequence[Control], raw: Mapping[str, object]) -> tuple[dict
     return values, notes
 
 
-def visible(controls: Sequence[Control], values: Mapping[str, Value]) -> dict[str, bool]:
+def visible(
+    controls: Sequence[Control], values: Mapping[str, Value]
+) -> dict[str, bool]:
     """Return whether each control is shown, given the values (its ``when``)."""
     return {
-        c.key: all(_met(values, other, allowed) for other, allowed in conditions(c.when))
+        c.key: all(
+            _met(values, other, allowed) for other, allowed in conditions(c.when)
+        )
         for c in controls
     }
 
 
-def _met(values: Mapping[str, Value], other: str | frozenset[str], allowed: tuple) -> bool:
+def _met(
+    values: Mapping[str, Value], other: str | frozenset[str], allowed: tuple
+) -> bool:
     if isinstance(other, frozenset):
         return any(_holds(values.get(key), allowed) for key in other)
     return _holds(values.get(other), allowed)

@@ -16,10 +16,25 @@ from dash_cockpit.core.state import handle_event, resolve
 
 
 def _pins(value):
-    return None if all(isinstance(v, int | float) for v in value.values()) else "pins are numbers"
+    return (
+        None
+        if all(isinstance(v, int | float) for v in value.values())
+        else "pins are numbers"
+    )
 
 
-PINS = controls_of([{"key": "pins", "label": "Pins", "kind": "json", "default": {}, "hidden": True, "validate": _pins}])[0]
+PINS = controls_of(
+    [
+        {
+            "key": "pins",
+            "label": "Pins",
+            "kind": "json",
+            "default": {},
+            "hidden": True,
+            "validate": _pins,
+        }
+    ]
+)[0]
 ANY = controls_of([{"key": "any", "label": "Any", "kind": "json"}])[0]
 
 
@@ -34,7 +49,10 @@ def test_a_json_value_is_coerced():
     assert coerce_one(ANY, "{not json") == ({}, "Any: not JSON")
     assert coerce_one(ANY, {"x": float("nan")}) == ({}, "Any: not JSON")
     assert coerce_one(ANY, {"x": object()}) == ({}, "Any: not JSON")
-    assert coerce_one(ANY, {"x": "y" * JSON_SIZE}) == ({}, f"Any: over {JSON_SIZE} characters")
+    assert coerce_one(ANY, {"x": "y" * JSON_SIZE}) == (
+        {},
+        f"Any: over {JSON_SIZE} characters",
+    )
     deep: object = 1
     for _ in range(JSON_DEPTH + 1):
         deep = [deep]
@@ -59,20 +77,42 @@ def _event(values, event, context):
     return {"pins": {**values["pins"], event["source"]: 1}}
 
 
-BACKEND = as_backend({"id": "j", "groups": {"g": {"label": "G", "controls": [PINS], "on_event": _event}}, "views": {"v": {"label": "V", "run": _run}}})
+BACKEND = as_backend(
+    {
+        "id": "j",
+        "groups": {"g": {"label": "G", "controls": [PINS], "on_event": _event}},
+        "views": {"v": {"label": "V", "run": _run}},
+    }
+)
 BACKENDS = {"j": BACKEND}
-STATE = {"v": 1, "nodes": [{"id": "j-1", "backend": "j", "group": "g", "values": {}}, {"id": "j-2", "backend": "j", "view": "v", "parent": "j-1", "values": {}}]}
+STATE = {
+    "v": 1,
+    "nodes": [
+        {"id": "j-1", "backend": "j", "group": "g", "values": {}},
+        {"id": "j-2", "backend": "j", "view": "v", "parent": "j-1", "values": {}},
+    ],
+}
 
 
 def test_a_json_value_written_by_an_event_round_trips_in_links_and_presets():
     assert check_backend(BACKEND) == []
-    state, notes = handle_event(STATE, "j-1", {"type": "action", "source": "a", "data": 1}, BACKENDS)
+    state, notes = handle_event(
+        STATE, "j-1", {"type": "action", "source": "a", "data": 1}, BACKENDS
+    )
     assert notes == [] and state["nodes"][0]["values"] == {"pins": {"a": 1}}
     for follow in (False, True):
-        found, _, notes = decode_link(encode_link(state, BACKENDS, follow_defaults=follow))
+        found, _, notes = decode_link(
+            encode_link(state, BACKENDS, follow_defaults=follow)
+        )
         assert notes == [] and found["nodes"][0]["values"] == {"pins": {"a": 1}}
     preset, notes = read_preset(write_preset(state, BACKENDS, group="team", name="p"))
     assert notes == [] and preset["state"]["nodes"][0]["values"] == {"pins": {"a": 1}}
     # a value that fails its check: the default and a note when resolved
-    bad = {**STATE, "nodes": [{**STATE["nodes"][0], "values": {"pins": {"a": "x"}}}, STATE["nodes"][1]]}
+    bad = {
+        **STATE,
+        "nodes": [
+            {**STATE["nodes"][0], "values": {"pins": {"a": "x"}}},
+            STATE["nodes"][1],
+        ],
+    }
     assert resolve(bad, "j-2", BACKENDS) == ({"pins": {}}, ["Pins: pins are numbers"])

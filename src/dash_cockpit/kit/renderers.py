@@ -16,7 +16,11 @@ from dash_cockpit.kit.ids import cid
 
 logger = logging.getLogger("dash_cockpit")
 
-NOTE_STYLE = {"color": "var(--mantine-color-dimmed, #868e96)", "fontSize": "0.85em", "margin": "4px 0"}
+NOTE_STYLE = {
+    "color": "var(--mantine-color-dimmed, #868e96)",
+    "fontSize": "0.85em",
+    "margin": "4px 0",
+}
 #: The background colours of a light template (plotly's default and white ones).
 LIGHT = {None, "white", "#fff", "#ffffff", "rgb(255,255,255)", "rgb(255, 255, 255)"}
 TRANSPARENT = "rgba(0,0,0,0)"
@@ -27,7 +31,9 @@ def _dark_template() -> dict:
     import plotly.io as pio
     from plotly.utils import PlotlyJSONEncoder
 
-    return json.loads(json.dumps(pio.templates["plotly_dark"].to_plotly_json(), cls=PlotlyJSONEncoder))
+    return json.loads(
+        json.dumps(pio.templates["plotly_dark"].to_plotly_json(), cls=PlotlyJSONEncoder)
+    )
 
 
 def _is_light(template: object) -> bool:
@@ -59,14 +65,26 @@ def _figure(element: Element, id_: dict) -> object:
     # zoom and selections survive a redraw of the same tile
     layout.setdefault("uirevision", id_["node"])
     figure["layout"] = layout
-    return dcc.Graph(figure=figure, id=id_, config={"displaylogo": False}, style={"height": "100%", "minHeight": "220px"})
+    return dcc.Graph(
+        figure=figure,
+        id=id_,
+        config={"displaylogo": False},
+        style={"height": "100%", "minHeight": "220px"},
+    )
 
 
 def _table(element: Element, id_: dict) -> object:
     data = element["data"]
     head = html.Thead(html.Tr([html.Th(str(c)) for c in data["columns"]]))
-    body = html.Tbody([html.Tr([html.Td(_cell(v)) for v in row]) for row in data["rows"]])
-    return html.Table([head, body], id=id_, className="ck-table", style={"borderCollapse": "collapse", "width": "100%"})
+    body = html.Tbody(
+        [html.Tr([html.Td(_cell(v)) for v in row]) for row in data["rows"]]
+    )
+    return html.Table(
+        [head, body],
+        id=id_,
+        className="ck-table",
+        style={"borderCollapse": "collapse", "width": "100%"},
+    )
 
 
 def _cell(value: object) -> str:
@@ -84,7 +102,9 @@ def _note(element: Element, id_: dict) -> object:
 
 
 def _columns(element: Element, id_: dict) -> object:
-    raise NotImplementedError("drawn by render, which passes the renderers on")  # a placeholder a project kind may replace
+    raise NotImplementedError(
+        "drawn by render, which passes the renderers on"
+    )  # a placeholder a project kind may replace
 
 
 def _stack(element: Element, id_: dict) -> object:
@@ -105,25 +125,67 @@ RENDERERS: Mapping[str, Callable[[Element, dict], object]] = {
 GAP = "12px"
 
 
-def _container(element: Element, id_: dict, renderers: Mapping[str, Callable], depth: int, theme: str | None = None) -> object:
+def _container(
+    element: Element,
+    id_: dict,
+    renderers: Mapping[str, Callable],
+    depth: int,
+    theme: str | None = None,
+) -> object:
     """Return a container's parts side by side (``columns``, in proportion to its ``widths``) or one under the other (``stack``), each drawn by ``render``."""
     data, kind = element.get("data"), element["kind"]
     if not isinstance(data, list) or not all(isinstance(part, list) for part in data):
         raise ValueError(f"a {kind} element's data is not a list of lists")
     parts = []
     for i, items in enumerate(data):
-        drawn = [render(e, id_["node"], j, renderers=renderers, depth=depth + 1, prefix=f"{id_['key']}.{i}.", theme=theme) for j, e in enumerate(items)]
-        parts.append(html.Div(drawn, className="ck-column" if kind == "columns" else "ck-row", style={"minWidth": 0}))
+        drawn = [
+            render(
+                e,
+                id_["node"],
+                j,
+                renderers=renderers,
+                depth=depth + 1,
+                prefix=f"{id_['key']}.{i}.",
+                theme=theme,
+            )
+            for j, e in enumerate(items)
+        ]
+        parts.append(
+            html.Div(
+                drawn,
+                className="ck-column" if kind == "columns" else "ck-row",
+                style={"minWidth": 0},
+            )
+        )
     if kind == "stack":
-        return html.Div(parts, id=id_, className="ck-stack", style={"display": "flex", "flexDirection": "column", "gap": GAP})
+        return html.Div(
+            parts,
+            id=id_,
+            className="ck-stack",
+            style={"display": "flex", "flexDirection": "column", "gap": GAP},
+        )
     widths = element.get("widths")
-    if not isinstance(widths, list) or len(widths) != len(parts) or not all(isinstance(w, int | float) and not isinstance(w, bool) and w > 0 for w in widths):
+    if (
+        not isinstance(widths, list)
+        or len(widths) != len(parts)
+        or not all(
+            isinstance(w, int | float) and not isinstance(w, bool) and w > 0
+            for w in widths
+        )
+    ):
         widths = [1] * len(parts)
     columns = " ".join(f"minmax(0, {w:g}fr)" for w in widths)
-    return html.Div(parts, id=id_, className="ck-columns", style={"display": "grid", "gap": GAP, "gridTemplateColumns": columns})
+    return html.Div(
+        parts,
+        id=id_,
+        className="ck-columns",
+        style={"display": "grid", "gap": GAP, "gridTemplateColumns": columns},
+    )
 
 
-def with_kinds(elements: Mapping[str, Callable] | None) -> Mapping[str, Callable[[Element, dict], object]]:
+def with_kinds(
+    elements: Mapping[str, Callable] | None,
+) -> Mapping[str, Callable[[Element, dict], object]]:
     """Return the renderers with a project's element kinds merged over ``RENDERERS``.
 
     Raises ``ValueError`` on a kind that is not a string or a renderer that is not
@@ -132,12 +194,21 @@ def with_kinds(elements: Mapping[str, Callable] | None) -> Mapping[str, Callable
     found = dict(elements or {})
     for kind, renderer in found.items():
         if not isinstance(kind, str) or not kind or not callable(renderer):
-            raise ValueError(f"element kind {kind!r}: a name and a function (element, id) -> component")
+            raise ValueError(
+                f"element kind {kind!r}: a name and a function (element, id) -> component"
+            )
     return {**RENDERERS, **found}
 
 
 def render(
-    element: object, node: str, index: int, *, renderers: Mapping[str, Callable] = RENDERERS, depth: int = 0, prefix: str = "", theme: str | None = None
+    element: object,
+    node: str,
+    index: int,
+    *,
+    renderers: Mapping[str, Callable] = RENDERERS,
+    depth: int = 0,
+    prefix: str = "",
+    theme: str | None = None,
 ) -> object:
     """Return an element's component with its title and caption; a note for an unknown kind or a renderer that fails.
 
@@ -162,32 +233,71 @@ def render(
         (``dark``); a project's renderer of ``figure`` gets the element as it is.
     """
     if not isinstance(element, dict) or element.get("kind") not in renderers:
-        kind = element.get("kind") if isinstance(element, dict) else type(element).__name__
-        return _note({"kind": "note", "data": f"Cannot show an element of kind {kind!r}."}, cid(node, "el", prefix + str(index)))
+        kind = (
+            element.get("kind") if isinstance(element, dict) else type(element).__name__
+        )
+        return _note(
+            {"kind": "note", "data": f"Cannot show an element of kind {kind!r}."},
+            cid(node, "el", prefix + str(index)),
+        )
     # a figure's id has the role "el" (its clicks and selections are events); other elements "item"
     role = "el" if element["kind"] == "figure" else "item"
-    id_ = cid(node, role, str(element["id"]) if "id" in element else prefix + str(index))
+    id_ = cid(
+        node, role, str(element["id"]) if "id" in element else prefix + str(index)
+    )
     kind = element["kind"]
     # a container of the kit's (not replaced by a project kind): its parts through the same renderers
     contains = kind in CONTAINERS and renderers.get(kind) is RENDERERS[kind]
     if contains and depth >= MAX_NESTING:
-        return _note({"kind": "note", "data": f"Containers nested deeper than {MAX_NESTING} are not shown."}, id_)
+        return _note(
+            {
+                "kind": "note",
+                "data": f"Containers nested deeper than {MAX_NESTING} are not shown.",
+            },
+            id_,
+        )
     if kind == "figure" and theme == "dark" and renderers.get(kind) is RENDERERS[kind]:
         element = dark(element)
     try:
-        component = _container(element, id_, renderers, depth, theme) if contains else renderers[kind](element, id_)
+        component = (
+            _container(element, id_, renderers, depth, theme)
+            if contains
+            else renderers[kind](element, id_)
+        )
     except Exception:
-        logger.exception("renderer failed: node=%s element=%s kind=%s", node, id_["key"], element["kind"])
+        logger.exception(
+            "renderer failed: node=%s element=%s kind=%s",
+            node,
+            id_["key"],
+            element["kind"],
+        )
         return _note({"kind": "note", "data": "This element could not be drawn."}, id_)
     parts = []
     if element.get("title"):
-        parts.append(html.Div(str(element["title"]), className="ck-title", style={"fontWeight": 600, "marginBottom": "4px"}))
+        parts.append(
+            html.Div(
+                str(element["title"]),
+                className="ck-title",
+                style={"fontWeight": 600, "marginBottom": "4px"},
+            )
+        )
     parts.append(component)
     if element.get("caption"):
-        parts.append(html.Div(str(element["caption"]), className="ck-caption", style=NOTE_STYLE))
+        parts.append(
+            html.Div(str(element["caption"]), className="ck-caption", style=NOTE_STYLE)
+        )
     return html.Div(parts, className=f"ck-element ck-{element['kind']}")
 
 
-def render_elements(elements: list, node: str, *, renderers: Mapping[str, Callable] = RENDERERS, theme: str | None = None) -> list:
+def render_elements(
+    elements: list,
+    node: str,
+    *,
+    renderers: Mapping[str, Callable] = RENDERERS,
+    theme: str | None = None,
+) -> list:
     """Return the components of a node's elements, in order (``theme``: the colour scheme, as ``render``'s)."""
-    return [render(e, node, i, renderers=renderers, theme=theme) for i, e in enumerate(elements)]
+    return [
+        render(e, node, i, renderers=renderers, theme=theme)
+        for i, e in enumerate(elements)
+    ]

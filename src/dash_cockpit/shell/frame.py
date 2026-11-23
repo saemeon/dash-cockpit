@@ -85,7 +85,9 @@ STYLE = """<style>
   --Dash-Shading-Weak: rgba(0, 0, 0, 0.4);
 }
 @container (max-width: COLUMNS_MIN) { .ck-columns { grid-template-columns: minmax(0, 1fr) !important; } }
-</style>""".replace("BREAKPOINT", TEMPLATE_BREAKPOINT).replace("COLUMNS_MIN", COLUMNS_MIN)
+</style>""".replace("BREAKPOINT", TEMPLATE_BREAKPOINT).replace(
+    "COLUMNS_MIN", COLUMNS_MIN
+)
 #: The step of a tile's measured width in pixels: a tile is re-run when its width
 #: crosses a step, not on every pixel.
 WIDTH_STEP = 50
@@ -154,7 +156,9 @@ WIDTH_SCRIPT = """<script>
     });
   }).observe(document.documentElement, {childList: true, subtree: true});
 })();
-</script>""".replace("WIDTH_STEP", str(WIDTH_STEP)).replace("WIDTH_DELAY", str(WIDTH_DELAY))
+</script>""".replace("WIDTH_STEP", str(WIDTH_STEP)).replace(
+    "WIDTH_DELAY", str(WIDTH_DELAY)
+)
 
 
 def span_class(width: int | str) -> str:
@@ -164,18 +168,32 @@ def span_class(width: int | str) -> str:
 
 def digest(values: object) -> str:
     """Return a short hash of JSON-plain data."""
-    return hashlib.sha256(json.dumps(values, sort_keys=True, default=str).encode()).hexdigest()[:16]
+    return hashlib.sha256(
+        json.dumps(values, sort_keys=True, default=str).encode()
+    ).hexdigest()[:16]
 
 
 def width_step(px: object) -> int | None:
     """Return a measured width in pixels rounded to ``WIDTH_STEP``; None for anything but a positive finite number."""
-    if isinstance(px, bool) or not isinstance(px, int | float) or not math.isfinite(px) or px <= 0:
+    if (
+        isinstance(px, bool)
+        or not isinstance(px, int | float)
+        or not math.isfinite(px)
+        or px <= 0
+    ):
         return None
     # half up, as the browser's Math.round
     return int(math.floor(px / WIDTH_STEP + 0.5) * WIDTH_STEP) or None
 
 
-def resolved(state: State, node_id: str, backends: Mapping[str, Backend], *, width_px: int | None = None, theme: str | None = None) -> dict:
+def resolved(
+    state: State,
+    node_id: str,
+    backends: Mapping[str, Backend],
+    *,
+    width_px: int | None = None,
+    theme: str | None = None,
+) -> dict:
     """Return what a tile's ``resolved`` store holds: its values in force, their notes, its width (``width_px``), the colour scheme (``theme``) and a hash of what its run depends on (with its shared step's group values).
 
     Parameters
@@ -198,14 +216,27 @@ def resolved(state: State, node_id: str, backends: Mapping[str, Backend], *, wid
     version = backend.version if backend else None
     scheme = "dark" if theme == "dark" else "light"
     # the light scheme hashes as before: a page without a switch re-runs nothing
-    depends = [node.get("backend"), version, node.get("view"), values, *([width_px] if width_px is not None else []), *([scheme] if scheme == "dark" else [])]
+    depends = [
+        node.get("backend"),
+        version,
+        node.get("view"),
+        values,
+        *([width_px] if width_px is not None else []),
+        *([scheme] if scheme == "dark" else []),
+    ]
     # the group's values its shared step reads: a tile that owns a key still follows them
     shared = shared_key(state, node_id, backends)
     depends += [list(shared)] if shared is not None else []
     # the reference's values and shared step: a change of the reference group re-runs the tile
     compared = reference_key(state, node_id, backends)
     depends += [["reference", *compared]] if compared is not None else []
-    found = {"values": values, "notes": notes, "width_px": width_px, "theme": scheme, "hash": digest(depends)}
+    found = {
+        "values": values,
+        "notes": notes,
+        "width_px": width_px,
+        "theme": scheme,
+        "hash": digest(depends),
+    }
     return found
 
 
@@ -233,14 +264,42 @@ def menu(node_id: str, view: object = None) -> dmc.Menu:
         if entry.href:
             own.append(dmc.MenuItem(entry.label, href=entry.href, target="_blank"))
         else:
-            own.append(dmc.MenuItem(entry.label, id=cid(node_id, "custom", entry.id), n_clicks=0))
-    standard = (("settings", "Settings"), ("refresh", "Refresh"), ("download", "Download"), ("about", "About"))
-    items = [*own, *([dmc.MenuDivider()] if own else []), *(dmc.MenuItem(label, id=cid(node_id, "menu", key), n_clicks=0) for key, label in standard)]
-    target = dmc.ActionIcon("⋯", variant="subtle", color="gray", size="sm", **{"aria-label": "Menu"})
-    return dmc.Menu([dmc.MenuTarget(target), dmc.MenuDropdown(items)], position="bottom-end", shadow="md")
+            own.append(
+                dmc.MenuItem(
+                    entry.label, id=cid(node_id, "custom", entry.id), n_clicks=0
+                )
+            )
+    standard = (
+        ("settings", "Settings"),
+        ("refresh", "Refresh"),
+        ("download", "Download"),
+        ("about", "About"),
+    )
+    items = [
+        *own,
+        *([dmc.MenuDivider()] if own else []),
+        *(
+            dmc.MenuItem(label, id=cid(node_id, "menu", key), n_clicks=0)
+            for key, label in standard
+        ),
+    ]
+    target = dmc.ActionIcon(
+        "⋯", variant="subtle", color="gray", size="sm", **{"aria-label": "Menu"}
+    )
+    return dmc.Menu(
+        [dmc.MenuTarget(target), dmc.MenuDropdown(items)],
+        position="bottom-end",
+        shadow="md",
+    )
 
 
-def tile(state: State, node: Mapping, backends: Mapping[str, Backend], *, placed: str | None = None) -> object:
+def tile(
+    state: State,
+    node: Mapping,
+    backends: Mapping[str, Backend],
+    *,
+    placed: str | None = None,
+) -> object:
     """Return a tile's frame: title and menu, its ``resolved`` store (filled by the router) and its body (filled by the tile callback); a view without ``chrome``: the menu in a corner and the body.
 
     Parameters
@@ -261,18 +320,44 @@ def tile(state: State, node: Mapping, backends: Mapping[str, Backend], *, placed
     store = dcc.Store(id=cid(node["id"], "resolved"))
     # a view that refreshes itself: a timer per tile, none for the others
     if view is not None and view.refresh:
-        store = html.Div([store, dcc.Interval(id=cid(node["id"], "interval"), interval=view.refresh * 1000, n_intervals=0)])
-    body = dcc.Loading(html.Div(id=cid(node["id"], "body"), style={"height": "100%"}), type="dot", delay_show=300)
+        store = html.Div(
+            [
+                store,
+                dcc.Interval(
+                    id=cid(node["id"], "interval"),
+                    interval=view.refresh * 1000,
+                    n_intervals=0,
+                ),
+            ]
+        )
+    body = dcc.Loading(
+        html.Div(id=cid(node["id"], "body"), style={"height": "100%"}),
+        type="dot",
+        delay_show=300,
+    )
     width = span_class(span(node, backends)) if placed is None else "ck-area"
     style = tile_style(view.height if view is not None else "auto", chrome=chrome)
     style.update({"--ck-area": placed} if placed is not None else {})
-    scroll = {"overflow": "auto", "minHeight": 0} if isinstance(style.get("height"), str) else {}
+    scroll = (
+        {"overflow": "auto", "minHeight": 0}
+        if isinstance(style.get("height"), str)
+        else {}
+    )
     inner = html.Div(body, style={"flex": 1, **scroll})
     # its id and class: the browser measures its width (``WIDTH_SCRIPT``)
     if not chrome:
-        bare = html.Div([html.Div(menu(node["id"], view), className="ck-menu"), store, inner], id=cid(node["id"], "tile"), className=f"ck-tile ck-bare {width}", style=style)
+        bare = html.Div(
+            [html.Div(menu(node["id"], view), className="ck-menu"), store, inner],
+            id=cid(node["id"], "tile"),
+            className=f"ck-tile ck-bare {width}",
+            style=style,
+        )
         return bare
-    head = dmc.Group([dmc.Text(title(node, backends), fw=600, size="sm"), menu(node["id"], view)], justify="space-between", wrap="nowrap")
+    head = dmc.Group(
+        [dmc.Text(title(node, backends), fw=600, size="sm"), menu(node["id"], view)],
+        justify="space-between",
+        wrap="nowrap",
+    )
     paper = dmc.Paper(
         [head, store, inner],
         id=cid(node["id"], "tile"), withBorder=True, radius="md", p="sm", className=f"ck-tile {width}", style=style,
@@ -282,7 +367,11 @@ def tile(state: State, node: Mapping, backends: Mapping[str, Backend], *, placed
 
 def _view(node: Mapping, backends: Mapping[str, Backend]) -> object:
     backend = backends.get(node.get("backend"))
-    return backend.views.get(node.get("view")) if backend is not None and not is_group(node) else None
+    return (
+        backend.views.get(node.get("view"))
+        if backend is not None and not is_group(node)
+        else None
+    )
 
 
 def about(node: Mapping, backends: Mapping[str, Backend]) -> list:
@@ -293,13 +382,36 @@ def about(node: Mapping, backends: Mapping[str, Backend]) -> list:
     if view is not None and view.description:
         parts.append(dmc.Text(view.description, size="sm"))
     if view is not None and view.link:
-        parts.append(dmc.Anchor("Open the source", href=view.link, target="_blank", size="sm"))
+        parts.append(
+            dmc.Anchor("Open the source", href=view.link, target="_blank", size="sm")
+        )
     if backend is not None:
-        source = [dmc.Text(["From ", html.Strong(backend.title)], size="sm", c="dimmed")]
-        source += [dmc.Text(backend.description, size="sm", c="dimmed")] if backend.description else []
-        source += [dmc.Anchor(f"Open {backend.title}", href=backend.link, target="_blank", size="sm")] if backend.link else []
+        source = [
+            dmc.Text(["From ", html.Strong(backend.title)], size="sm", c="dimmed")
+        ]
+        source += (
+            [dmc.Text(backend.description, size="sm", c="dimmed")]
+            if backend.description
+            else []
+        )
+        source += (
+            [
+                dmc.Anchor(
+                    f"Open {backend.title}",
+                    href=backend.link,
+                    target="_blank",
+                    size="sm",
+                )
+            ]
+            if backend.link
+            else []
+        )
         parts += [dmc.Divider(my=4), *source] if parts else source
-    return [dmc.Stack(parts or [dmc.Text("Nothing more to say.", c="dimmed", size="sm")], gap="xs")]
+    return [
+        dmc.Stack(
+            parts or [dmc.Text("Nothing more to say.", c="dimmed", size="sm")], gap="xs"
+        )
+    ]
 
 
 def tile_style(height: int | str, *, chrome: bool = True) -> dict:
@@ -312,16 +424,26 @@ def tile_style(height: int | str, *, chrome: bool = True) -> dict:
 
 
 def _grid(items: list) -> list:
-    return [dmc.SimpleGrid(items, cols=COLUMNS, spacing="md", className="ck-grid")] if items else []
+    return (
+        [dmc.SimpleGrid(items, cols=COLUMNS, spacing="md", className="ck-grid")]
+        if items
+        else []
+    )
 
 
 def spans(state: State, node_ids: list[str], backends: Mapping[str, Backend]) -> list:
     """Return the width of each tile of a page, in order: a change redraws the page."""
     nodes = index(state)
-    return [span(nodes[i], backends) for i in node_ids if i in nodes and not is_group(nodes[i])]
+    return [
+        span(nodes[i], backends)
+        for i in node_ids
+        if i in nodes and not is_group(nodes[i])
+    ]
 
 
-def arrangement(state: State, node_ids: list[str], backends: Mapping[str, Backend]) -> list:
+def arrangement(
+    state: State, node_ids: list[str], backends: Mapping[str, Backend]
+) -> list:
     """Return how a page's nodes are placed, in order: each tile's span and area, each group's layout template: a change redraws the page."""
     nodes = index(state)
     found = []
@@ -337,7 +459,12 @@ def arrangement(state: State, node_ids: list[str], backends: Mapping[str, Backen
     return found
 
 
-def _templated(rows: tuple[tuple[str, ...], ...], tiles: list[Mapping], state: State, backends: Mapping[str, Backend]) -> tuple[list, list[Mapping]]:
+def _templated(
+    rows: tuple[tuple[str, ...], ...],
+    tiles: list[Mapping],
+    state: State,
+    backends: Mapping[str, Backend],
+) -> tuple[list, list[Mapping]]:
     """Return a layout template with the tiles placed in their areas (in the order of the areas: the order of one column), and the tiles left over."""
     order = list(dict.fromkeys(c for row in rows for c in row if c != "."))
     placed: dict[str, Mapping] = {}
@@ -351,12 +478,26 @@ def _templated(rows: tuple[tuple[str, ...], ...], tiles: list[Mapping], state: S
     if not placed:
         return [], rest
     areas = " ".join('"' + " ".join(row) + '"' for row in rows)
-    style = {"--ck-areas": areas, "--ck-columns": f"repeat({len(rows[0])}, minmax(0, 1fr))"}
-    drawn = [tile(state, placed[name], backends, placed=name) for name in order if name in placed]
+    style = {
+        "--ck-areas": areas,
+        "--ck-columns": f"repeat({len(rows[0])}, minmax(0, 1fr))",
+    }
+    drawn = [
+        tile(state, placed[name], backends, placed=name)
+        for name in order
+        if name in placed
+    ]
     return [html.Div(drawn, className="ck-template", style=style)], rest
 
 
-def group_body(state: State, group_id: str | None, backends: Mapping[str, Backend], *, extra: list | None = None, grid: bool = False) -> list:
+def group_body(
+    state: State,
+    group_id: str | None,
+    backends: Mapping[str, Backend],
+    *,
+    extra: list | None = None,
+    grid: bool = False,
+) -> list:
     """Return a group's tiles, in its layout template (the tiles of no area of it after, in a grid) or in a grid, then its nested groups as bands.
 
     Parameters
@@ -378,33 +519,72 @@ def group_body(state: State, group_id: str | None, backends: Mapping[str, Backen
     chosen = template(index(state).get(group_id or "", {}), backends)
     if grid and tiles:
         areas = {n["id"]: area(n, backends) for n in tiles}
-        drawn = grid_hook.draw(state, [n["id"] for n in tiles], backends, tile=tile, template=chosen[1] if chosen else None, areas=areas)
+        drawn = grid_hook.draw(
+            state,
+            [n["id"] for n in tiles],
+            backends,
+            tile=tile,
+            template=chosen[1] if chosen else None,
+            areas=areas,
+        )
         if drawn is not None:
             return [*drawn, *bands]
-        return [*grid_hook.missing(), *group_body(state, group_id, backends, extra=extra)]
-    placed, tiles = _templated(chosen[1], tiles, state, backends) if chosen else ([], tiles)
+        return [
+            *grid_hook.missing(),
+            *group_body(state, group_id, backends, extra=extra),
+        ]
+    placed, tiles = (
+        _templated(chosen[1], tiles, state, backends) if chosen else ([], tiles)
+    )
     return [*placed, *_grid([tile(state, n, backends) for n in tiles]), *bands]
 
 
 def band(state: State, node: Mapping, backends: Mapping[str, Backend]) -> dmc.Paper:
     """Return a nested group: a titled band with its own ``⚙``, its tiles and groups inside."""
-    gear = dmc.ActionIcon("⚙", id=cid(node["id"], "menu", "settings"), n_clicks=0, variant="subtle", color="gray", size="sm", **{"aria-label": "Group settings"})
+    gear = dmc.ActionIcon(
+        "⚙",
+        id=cid(node["id"], "menu", "settings"),
+        n_clicks=0,
+        variant="subtle",
+        color="gray",
+        size="sm",
+        **{"aria-label": "Group settings"},
+    )
     head = dmc.Group([dmc.Text(title(node, backends), fw=600), gear], gap="xs")
-    return dmc.Paper([head, *group_body(state, node["id"], backends)], withBorder=True, radius="md", p="sm", mt="md", className="ck-band")
+    return dmc.Paper(
+        [head, *group_body(state, node["id"], backends)],
+        withBorder=True,
+        radius="md",
+        p="sm",
+        mt="md",
+        className="ck-band",
+    )
 
 
-def failures(state: State, node_ids: list[str], backends: Mapping[str, Backend]) -> list:
+def failures(
+    state: State, node_ids: list[str], backends: Mapping[str, Backend]
+) -> list:
     """Return a note per lazy backend of these nodes that could not be loaded."""
     failure = getattr(backends, "failure", None)
     if failure is None:
         return []
     nodes = index(state)
     found = dict.fromkeys(nodes[i].get("backend") for i in node_ids if i in nodes)
-    notes = [f"{backends.title(b)}: could not be loaded (see the log)." for b in found if b in backends and failure(b)]
+    notes = [
+        f"{backends.title(b)}: could not be loaded (see the log)."
+        for b in found
+        if b in backends and failure(b)
+    ]
     return [dmc.Alert(n, color="red", mb="md") for n in notes]
 
 
-def main(state: State, page: str | None, backends: Mapping[str, Backend], *, grid: bool = False) -> list:
+def main(
+    state: State,
+    page: str | None,
+    backends: Mapping[str, Backend],
+    *,
+    grid: bool = False,
+) -> list:
     """Return a page's main area: the page group's tiles and bands; on the first page also the loose tiles; a note per backend that could not be loaded.
 
     Parameters
@@ -419,7 +599,9 @@ def main(state: State, page: str | None, backends: Mapping[str, Backend], *, gri
         Draw the page group's tiles in the optional layout grid (``group_body``).
     """
     if page is None:
-        drawn = _grid([tile(state, n, backends) for n in loose(state)]) or [dmc.Text("Nothing to show.", c="dimmed")]
+        drawn = _grid([tile(state, n, backends) for n in loose(state)]) or [
+            dmc.Text("Nothing to show.", c="dimmed")
+        ]
         return [*failures(state, [n["id"] for n in loose(state)], backends), *drawn]
     extra = loose(state) if page == page_of(state, None) else []
     # drawing a page loads its lazy backends: the first visit
@@ -427,7 +609,14 @@ def main(state: State, page: str | None, backends: Mapping[str, Backend], *, gri
     return [*failures(state, on_page(state, page), backends), *drawn]
 
 
-def app_page(state: State, page: Page, pages: list[Page], backends: Mapping[str, Backend], *, grid: bool = False) -> tuple[list, list, list[str]]:
+def app_page(
+    state: State,
+    page: Page,
+    pages: list[Page],
+    backends: Mapping[str, Backend],
+    *,
+    grid: bool = False,
+) -> tuple[list, list, list[str]]:
     """Return an app page (``build(pages=...)``): its main area (the tiles in the areas of its template), its navbar (the controls of every group its tiles sit in, each once, in reading order) and the ids of the nodes it draws.
 
     A placed node the state lacks is named in a note; on the first page, so are the
@@ -451,42 +640,93 @@ def app_page(state: State, page: Page, pages: list[Page], backends: Mapping[str,
     tiles = placed(page, state)
     groups = page_groups(state, [n for n, _ in tiles])
     # the groups compared with are edited here too, after the page's own
-    groups += [g for g in compared(state, [n for n, _ in tiles], backends) if g not in groups]
-    notes = [f"{page.label}: no tile {node_id!r} (renamed or dropped by a link)." for node_id in missing(page, state)]
+    groups += [
+        g for g in compared(state, [n for n, _ in tiles], backends) if g not in groups
+    ]
+    notes = [
+        f"{page.label}: no tile {node_id!r} (renamed or dropped by a link)."
+        for node_id in missing(page, state)
+    ]
     if page.id == pages[0].id and (rest := unplaced(pages, state)):
-        notes.append("Not on any page: " + ", ".join(title(nodes[n], backends) for n in rest) + ".")
+        notes.append(
+            "Not on any page: "
+            + ", ".join(title(nodes[n], backends) for n in rest)
+            + "."
+        )
     drawn = []
     if tiles and grid:
-        drawn = grid_hook.draw(state, [n for n, _ in tiles], backends, tile=tile, template=page.template, areas=dict(tiles)) or []
+        drawn = (
+            grid_hook.draw(
+                state,
+                [n for n, _ in tiles],
+                backends,
+                tile=tile,
+                template=page.template,
+                areas=dict(tiles),
+            )
+            or []
+        )
         notes += [] if drawn else [grid_hook.MISSING]
     if tiles and not drawn:
         rows = page.template
         areas = " ".join('"' + " ".join(row) + '"' for row in rows)
-        style = {"--ck-areas": areas, "--ck-columns": f"repeat({len(rows[0])}, minmax(0, 1fr))"}
-        drawn = [html.Div([tile(state, nodes[n], backends, placed=a) for n, a in tiles], className="ck-template", style=style)]
+        style = {
+            "--ck-areas": areas,
+            "--ck-columns": f"repeat({len(rows[0])}, minmax(0, 1fr))",
+        }
+        drawn = [
+            html.Div(
+                [tile(state, nodes[n], backends, placed=a) for n, a in tiles],
+                className="ck-template",
+                style=style,
+            )
+        ]
     ids = [n for n, _ in tiles]
-    main = [*failures(state, ids, backends), *(dmc.Alert(n, color="gray", mb="md") for n in notes), *(drawn or [dmc.Text("Nothing to show.", c="dimmed")])]
-    navbar = [part for i, group in enumerate(groups) for part in ([dmc.Divider(my="sm")] if i else []) + controls_panel(state, group, backends)]
+    main = [
+        *failures(state, ids, backends),
+        *(dmc.Alert(n, color="gray", mb="md") for n in notes),
+        *(drawn or [dmc.Text("Nothing to show.", c="dimmed")]),
+    ]
+    navbar = [
+        part
+        for i, group in enumerate(groups)
+        for part in ([dmc.Divider(my="sm")] if i else [])
+        + controls_panel(state, group, backends)
+    ]
     return main, navbar, [*groups, *ids]
 
 
 def app_nav(pages: list[Page], current: str | None) -> list:
     """Return a link to every app page, the current one marked."""
     return [
-        dcc.Link(dmc.Badge(p.label, variant="filled" if p.id == current else "light", style={"cursor": "pointer"}), href="/" + p.id, refresh=False)
+        dcc.Link(
+            dmc.Badge(
+                p.label,
+                variant="filled" if p.id == current else "light",
+                style={"cursor": "pointer"},
+            ),
+            href="/" + p.id,
+            refresh=False,
+        )
         for p in pages
     ]
 
 
-def with_choices(control: Control, state: State, node_id: str, backends: Mapping[str, Backend]) -> Control:
+def with_choices(
+    control: Control, state: State, node_id: str, backends: Mapping[str, Backend]
+) -> Control:
     """Return a control as drawn at a node: a ``ref`` control with the group nodes it may name as its options (``core.state.ref_choices``), any other as it is."""
     if control.kind != "ref":
         return control
-    choices = tuple((n["id"], title(n, backends)) for n in ref_choices(state, node_id, backends))
+    choices = tuple(
+        (n["id"], title(n, backends)) for n in ref_choices(state, node_id, backends)
+    )
     return dataclasses.replace(control, options=choices)
 
 
-def compared(state: State, node_ids: list[str], backends: Mapping[str, Backend]) -> list[str]:
+def compared(
+    state: State, node_ids: list[str], backends: Mapping[str, Backend]
+) -> list[str]:
     """Return the group nodes these tiles compare with (their references), each once, in reading order."""
     found = set()
     for node_id in node_ids:
@@ -500,7 +740,14 @@ def section_style(shown: bool) -> dict:
     return {} if shown else {"display": "none"}
 
 
-def sectioned(node_id: str, controls: list[Control], drawn: Mapping[str, list], *, prefix: str = "", shown: Mapping[str, bool] | None = None) -> list:
+def sectioned(
+    node_id: str,
+    controls: list[Control],
+    drawn: Mapping[str, list],
+    *,
+    prefix: str = "",
+    shown: Mapping[str, bool] | None = None,
+) -> list:
     """Return drawn controls grouped by their ``section``: those without one first, then one collapsible section each, in first-seen order (the first open).
 
     Parameters
@@ -536,11 +783,23 @@ def sectioned(node_id: str, controls: list[Control], drawn: Mapping[str, list], 
     if items:
         opened = [items[0].value]
         # mounted while folded: the callbacks reach every control
-        found.append(dmc.Accordion(items, multiple=True, value=opened, keepMounted=True, variant="contained", id=cid(node_id, "sections", prefix), persistence=True))
+        found.append(
+            dmc.Accordion(
+                items,
+                multiple=True,
+                value=opened,
+                keepMounted=True,
+                variant="contained",
+                id=cid(node_id, "sections", prefix),
+                persistence=True,
+            )
+        )
     return found
 
 
-def controls_panel(state: State, node_id: str, backends: Mapping[str, Backend], *, heading: bool = True) -> list:
+def controls_panel(
+    state: State, node_id: str, backends: Mapping[str, Backend], *, heading: bool = True
+) -> list:
     """Return a node's own controls at its values in force (hidden where their ``when`` does not hold; a ``hidden`` control not drawn), by section."""
     node = index(state).get(node_id)
     if node is None:
@@ -548,7 +807,17 @@ def controls_panel(state: State, node_id: str, backends: Mapping[str, Backend], 
     controls = [c for c in own_controls(node, backends) if not c.hidden]
     values, _ = resolve(state, node_id, backends)
     shown = visible(controls, values)
-    boxes = {c.key: [control_box(with_choices(c, state, node_id, backends), node_id, values.get(c.key), shown=shown[c.key])] for c in controls}
+    boxes = {
+        c.key: [
+            control_box(
+                with_choices(c, state, node_id, backends),
+                node_id,
+                values.get(c.key),
+                shown=shown[c.key],
+            )
+        ]
+        for c in controls
+    }
     head = [dmc.Text(title(node, backends), fw=600, mb="sm")] if heading else []
     if node.get("backend") not in backends:
         return [*head, dmc.Text("Not available.", c="dimmed", size="sm")]
@@ -563,5 +832,15 @@ def nav(state: State, page: str | None, backends: Mapping[str, Backend]) -> list
     for node in pages(state):
         href = "/" + node["id"]
         label = title(node, backends)
-        links.append(dcc.Link(dmc.Badge(label, variant="filled" if node["id"] == page else "light", style={"cursor": "pointer"}), href=href, refresh=False))
+        links.append(
+            dcc.Link(
+                dmc.Badge(
+                    label,
+                    variant="filled" if node["id"] == page else "light",
+                    style={"cursor": "pointer"},
+                ),
+                href=href,
+                refresh=False,
+            )
+        )
     return links

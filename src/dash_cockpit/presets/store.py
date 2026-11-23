@@ -241,10 +241,14 @@ class FileStore:
             raise PermissionError(f"preset {group!r}/{name!r} is seeded and read-only")
         writable = self._writable()
         if group not in writable:
-            raise PermissionError(f"group {group!r} is not writable (writable: {writable})")
+            raise PermissionError(
+                f"group {group!r} is not writable (writable: {writable})"
+            )
         path = self.path(group, name)
         if not self._inside(path):
-            raise PermissionError(f"preset {group!r}/{name!r} lies outside the store's root")
+            raise PermissionError(
+                f"preset {group!r}/{name!r} lies outside the store's root"
+            )
         return path
 
     def put(self, preset: dict) -> None:
@@ -253,9 +257,13 @@ class FileStore:
         target = self._check_writable(preset["group"], preset["name"])
         target.parent.mkdir(parents=True, exist_ok=True)
         if not self._inside(target):
-            raise PermissionError(f"preset {preset['group']!r}/{preset['name']!r} lies outside the store's root")
+            raise PermissionError(
+                f"preset {preset['group']!r}/{preset['name']!r} lies outside the store's root"
+            )
         temporary = target.with_suffix(".json.tmp")
-        temporary.write_text(json.dumps(preset, indent=1, sort_keys=True), encoding="utf-8")
+        temporary.write_text(
+            json.dumps(preset, indent=1, sort_keys=True), encoding="utf-8"
+        )
         temporary.replace(target)
 
     def remove(self, group: str, name: str) -> None:

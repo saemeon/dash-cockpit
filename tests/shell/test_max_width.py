@@ -7,7 +7,11 @@ from shell_helpers import to_json
 
 import dash_cockpit
 
-BACKEND = {"id": "w", "title": "W", "views": {"v": {"label": "V", "run": lambda values, context: []}}}
+BACKEND = {
+    "id": "w",
+    "title": "W",
+    "views": {"v": {"label": "V", "run": lambda values, context: []}},
+}
 
 
 def _main_style(app) -> dict:
@@ -30,8 +34,16 @@ def _main_style(app) -> dict:
 
 
 def test_max_width_centres_the_content():
-    assert _main_style(dash_cockpit.build(BACKEND, title="T")) == {"maxWidth": "1600px", "marginLeft": "auto", "marginRight": "auto", "width": "100%"}
-    assert _main_style(dash_cockpit.build(BACKEND, title="T", max_width=900))["maxWidth"] == "900px"
+    assert _main_style(dash_cockpit.build(BACKEND, title="T")) == {
+        "maxWidth": "1600px",
+        "marginLeft": "auto",
+        "marginRight": "auto",
+        "width": "100%",
+    }
+    assert (
+        _main_style(dash_cockpit.build(BACKEND, title="T", max_width=900))["maxWidth"]
+        == "900px"
+    )
     assert _main_style(dash_cockpit.build(BACKEND, title="T", max_width=None)) == {}
 
 

@@ -16,7 +16,9 @@ SIZE = 32
 
 def digest(data: object) -> str:
     """Return a short hash of JSON-plain data (keys sorted)."""
-    return hashlib.sha256(json.dumps(data, sort_keys=True, default=str).encode()).hexdigest()[:16]
+    return hashlib.sha256(
+        json.dumps(data, sort_keys=True, default=str).encode()
+    ).hexdigest()[:16]
 
 
 class Memo:

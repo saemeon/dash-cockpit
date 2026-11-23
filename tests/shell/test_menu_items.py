@@ -21,11 +21,19 @@ def _on_event(values, event, context):
     return {"n": 0} if event == {"type": "menu", "source": "zero", "data": None} else {}
 
 
-MENU = [{"id": "zero", "label": "Set to zero"}, MenuItem("docs", "Documentation", href="https://example.org/docs")]
+MENU = [
+    {"id": "zero", "label": "Set to zero"},
+    MenuItem("docs", "Documentation", href="https://example.org/docs"),
+]
 BACKEND = {
     "id": "m",
     "title": "M",
-    "groups": {"g": {"label": "G", "controls": [{"key": "n", "label": "N", "kind": "number", "default": 5}]}},
+    "groups": {
+        "g": {
+            "label": "G",
+            "controls": [{"key": "n", "label": "N", "kind": "number", "default": 5}],
+        }
+    },
     "views": {"v": {"label": "V", "run": _run, "on_event": _on_event, "menu": MENU}},
 }
 
@@ -42,12 +50,33 @@ def test_an_item_reaches_on_event_and_a_link_opens():
     assert '"href": "https://example.org/docs"' in text and '"target": "_blank"' in text
     key = browser.by_input("custom")
     outputs = [item("ck-state", "data", out=True), item("ck-rev", "data", out=True)]
-    response = dispatch(app, key, [[item(zero, "n_clicks", 1)]], [item("ck-state", "data", state), item("ck-rev", "data", 0)], outputs, [pid(zero) + ".n_clicks"])
+    response = dispatch(
+        app,
+        key,
+        [[item(zero, "n_clicks", 1)]],
+        [item("ck-state", "data", state), item("ck-rev", "data", 0)],
+        outputs,
+        [pid(zero) + ".n_clicks"],
+    )
     assert RECEIVED == [{"type": "menu", "source": "zero", "data": None}]
-    assert response["ck-state"]["data"]["nodes"][0]["values"] == {"n": 0} and response["ck-rev"]["data"] == 1
+    assert (
+        response["ck-state"]["data"]["nodes"][0]["values"] == {"n": 0}
+        and response["ck-rev"]["data"] == 1
+    )
 
 
-@pytest.mark.parametrize("menu", ["x", [{"id": "bad id", "label": "L"}], [{"id": "a", "label": ""}], [{"id": "a", "label": "A"}, {"id": "a", "label": "B"}], [{"id": "a", "label": "A", "href": "javascript:x"}]])
+@pytest.mark.parametrize(
+    "menu",
+    [
+        "x",
+        [{"id": "bad id", "label": "L"}],
+        [{"id": "a", "label": ""}],
+        [{"id": "a", "label": "A"}, {"id": "a", "label": "B"}],
+        [{"id": "a", "label": "A", "href": "javascript:x"}],
+    ],
+)
 def test_menu_items_are_checked(menu):
     with pytest.raises(ValueError, match=r"menu|href"):
-        as_backend({**BACKEND, "views": {"v": {"label": "V", "run": _run, "menu": menu}}})
+        as_backend(
+            {**BACKEND, "views": {"v": {"label": "V", "run": _run, "menu": menu}}}
+        )

@@ -82,10 +82,19 @@ class State(_StateRequired, total=False):
 
 def is_pos(value: object) -> bool:
     """Return whether a value is a grid position: four integers ``[x, y, w, h]``, ``x`` and ``y`` at least 0, ``w`` and ``h`` at least 1, none over ``MAX_POS``."""
-    if not isinstance(value, list) or len(value) != 4 or not all(isinstance(v, int) and not isinstance(v, bool) for v in value):
+    if (
+        not isinstance(value, list)
+        or len(value) != 4
+        or not all(isinstance(v, int) and not isinstance(v, bool) for v in value)
+    ):
         return False
     x, y, w, h = value
-    return 0 <= x <= MAX_POS and 0 <= y <= MAX_POS and 1 <= w <= MAX_POS and 1 <= h <= MAX_POS
+    return (
+        0 <= x <= MAX_POS
+        and 0 <= y <= MAX_POS
+        and 1 <= w <= MAX_POS
+        and 1 <= h <= MAX_POS
+    )
 
 
 def index(state: State) -> dict[str, Node]:
@@ -151,11 +160,15 @@ def _chain_of_backend(state: State, node_id: str) -> tuple[list[Node], list[str]
         if node.get("backend") == backend:
             kept.append(node)
         else:
-            notes.append(f"{node_id}: group {node['id']!r} is of another backend, skipped")
+            notes.append(
+                f"{node_id}: group {node['id']!r} is of another backend, skipped"
+            )
     return kept, notes
 
 
-def declared(state: State, node_id: str, backends: Mapping[str, Backend]) -> tuple[dict[str, Control], list[str]]:
+def declared(
+    state: State, node_id: str, backends: Mapping[str, Backend]
+) -> tuple[dict[str, Control], list[str]]:
     """Return the controls in force at a node by key (the chain's groups', then its own; nearest wins), and notes.
 
     A node of another backend in the chain is skipped with a note.
@@ -172,7 +185,9 @@ def span(node: Mapping, backends: Mapping[str, Backend]) -> int | str:
     if is_span(node.get("span")):
         return node["span"]
     backend = backends.get(node.get("backend"))
-    view = backend.views.get(node.get("view")) if backend and not is_group(node) else None
+    view = (
+        backend.views.get(node.get("view")) if backend and not is_group(node) else None
+    )
     return view.span if view is not None else 1
 
 
@@ -181,25 +196,39 @@ def area(node: Mapping, backends: Mapping[str, Backend]) -> str:
     if isinstance(node.get("area"), str) and AREA.match(node["area"]):
         return node["area"]
     backend = backends.get(node.get("backend"))
-    view = backend.views.get(node.get("view")) if backend and not is_group(node) else None
+    view = (
+        backend.views.get(node.get("view")) if backend and not is_group(node) else None
+    )
     return (view.area if view is not None else None) or str(node.get("view") or "")
 
 
-def template(node: Mapping, backends: Mapping[str, Backend]) -> tuple[str, tuple[tuple[str, ...], ...]] | None:
+def template(
+    node: Mapping, backends: Mapping[str, Backend]
+) -> tuple[str, tuple[tuple[str, ...], ...]] | None:
     """Return a group node's layout template as ``(name, rows)``: the node's ``layout`` if its group declares it, else the group's first; None without one."""
     backend = backends.get(node.get("backend"))
-    group = backend.groups.get(node.get("group")) if backend and is_group(node) else None
+    group = (
+        backend.groups.get(node.get("group")) if backend and is_group(node) else None
+    )
     if group is None or not group.layouts:
         return None
-    name = node.get("layout") if node.get("layout") in group.layouts else next(iter(group.layouts))
+    name = (
+        node.get("layout")
+        if node.get("layout") in group.layouts
+        else next(iter(group.layouts))
+    )
     return name, group.layouts[name]
 
 
-def set_layout(state: State, node_id: str, name: str, backends: Mapping[str, Backend]) -> State:
+def set_layout(
+    state: State, node_id: str, name: str, backends: Mapping[str, Backend]
+) -> State:
     """Return the state with a group node's layout template chosen (unchanged if its group declares no template of that name)."""
     node = index(state).get(node_id)
     backend = backends.get(node.get("backend")) if node else None
-    group = backend.groups.get(node.get("group")) if backend and is_group(node) else None
+    group = (
+        backend.groups.get(node.get("group")) if backend and is_group(node) else None
+    )
     if group is None or name not in group.layouts or node.get("layout") == name:
         return state
     new = copy.deepcopy(state)
@@ -216,12 +245,16 @@ def ownable(node: Mapping, backends: Mapping[str, Backend]) -> frozenset[str] | 
     return None if view is None or view.ownable is None else frozenset(view.ownable)
 
 
-def inherited(state: State, node_id: str, backends: Mapping[str, Backend]) -> list[Control]:
+def inherited(
+    state: State, node_id: str, backends: Mapping[str, Backend]
+) -> list[Control]:
     """Return the controls a node inherits from the groups above it (each key once, nearest) that it may set itself ("Own"): a tile only those its view's ``ownable`` names; none ``hidden``."""
     return [c for c in _inherited(state, node_id, backends) if not c.hidden]
 
 
-def _inherited(state: State, node_id: str, backends: Mapping[str, Backend]) -> list[Control]:
+def _inherited(
+    state: State, node_id: str, backends: Mapping[str, Backend]
+) -> list[Control]:
     """Return the inherited controls a node may hold a value of, hidden ones too."""
     nodes, _ = _chain_of_backend(state, node_id)
     if not nodes:
@@ -232,10 +265,16 @@ def _inherited(state: State, node_id: str, backends: Mapping[str, Backend]) -> l
     own = {c.key for c in own_controls(nodes[-1], backends)}
     allowed = ownable(nodes[-1], backends)
     # an action holds no value: nothing to own
-    return [c for k, c in found.items() if k not in own and c.kind != "action" and (allowed is None or k in allowed)]
+    return [
+        c
+        for k, c in found.items()
+        if k not in own and c.kind != "action" and (allowed is None or k in allowed)
+    ]
 
 
-def resolve(state: State, node_id: str, backends: Mapping[str, Backend]) -> tuple[Values, list[str]]:
+def resolve(
+    state: State, node_id: str, backends: Mapping[str, Backend]
+) -> tuple[Values, list[str]]:
     """Return a node's values in force and notes.
 
     The chain's values are merged root first (the nearest node wins), then coerced
@@ -260,7 +299,9 @@ def resolve(state: State, node_id: str, backends: Mapping[str, Backend]) -> tupl
     return {**fallback, **coerced}, notes + coerce_notes
 
 
-def prepared_group(state: State, node_id: str, backends: Mapping[str, Backend]) -> Node | None:
+def prepared_group(
+    state: State, node_id: str, backends: Mapping[str, Backend]
+) -> Node | None:
     """Return the nearest group node of a tile's chain whose group has a ``prepare`` (the tile's shared step), or None."""
     nodes, _ = _chain_of_backend(state, node_id)
     backend = backends.get(nodes[-1].get("backend")) if nodes else None
@@ -273,7 +314,9 @@ def prepared_group(state: State, node_id: str, backends: Mapping[str, Backend]) 
     return None
 
 
-def shared_key(state: State, node_id: str, backends: Mapping[str, Backend]) -> tuple | None:
+def shared_key(
+    state: State, node_id: str, backends: Mapping[str, Backend]
+) -> tuple | None:
     """Return the key of a tile's shared step: its group node's backend, version, kind and id and a hash of the values its ``prepare`` reads; None without one."""
     group = prepared_group(state, node_id, backends)
     if group is None:
@@ -284,10 +327,22 @@ def shared_key(state: State, node_id: str, backends: Mapping[str, Backend]) -> t
 
 
 def _key(backend: Backend, group: Mapping, values: Values) -> tuple:
-    return (backend.id, backend.version, group.get("group"), group["id"], digest(values))
+    return (
+        backend.id,
+        backend.version,
+        group.get("group"),
+        group["id"],
+        digest(values),
+    )
 
 
-def prepare(state: State, group_id: str, backends: Mapping[str, Backend], *, memo: Memo | None = None) -> tuple[bool, object]:
+def prepare(
+    state: State,
+    group_id: str,
+    backends: Mapping[str, Backend],
+    *,
+    memo: Memo | None = None,
+) -> tuple[bool, object]:
     """Return whether a group node's shared step succeeded, and its result: ``prepare(values, {"node": id})`` with the group's values in force (those its ``reads`` names).
 
     The result is kept by group node and the values it reads: a change of a key the
@@ -310,7 +365,9 @@ def prepare(state: State, group_id: str, backends: Mapping[str, Backend], *, mem
     """
     node = index(state).get(group_id)
     backend = backends.get(node.get("backend")) if node else None
-    group = backend.groups.get(node.get("group")) if backend and is_group(node) else None
+    group = (
+        backend.groups.get(node.get("group")) if backend and is_group(node) else None
+    )
     if group is None or group.prepare is None:
         return False, None
     values = read_values(group, resolve(state, group_id, backends)[0])
@@ -319,7 +376,13 @@ def prepare(state: State, group_id: str, backends: Mapping[str, Backend], *, mem
         try:
             return True, group.prepare(values, {"node": group_id})
         except Exception:
-            logger.exception("prepare failed: node=%s backend=%s group=%s time=%s", group_id, backend.id, node.get("group"), time.strftime("%Y-%m-%dT%H:%M:%S"))
+            logger.exception(
+                "prepare failed: node=%s backend=%s group=%s time=%s",
+                group_id,
+                backend.id,
+                node.get("group"),
+                time.strftime("%Y-%m-%dT%H:%M:%S"),
+            )
             return False, None
 
     if memo is None:
@@ -327,7 +390,9 @@ def prepare(state: State, group_id: str, backends: Mapping[str, Backend], *, mem
     return memo.get(_key(backend, node, values), compute)  # type: ignore[return-value]
 
 
-def _ref_holder(state: State, node_id: str, backends: Mapping[str, Backend]) -> tuple[Node | None, Control | None]:
+def _ref_holder(
+    state: State, node_id: str, backends: Mapping[str, Backend]
+) -> tuple[Node | None, Control | None]:
     """Return the nearest group node of a node's chain (itself included) whose group declares a ``ref`` control, and that control; ``(None, None)`` without one."""
     nodes, _ = _chain_of_backend(state, node_id)
     for node in reversed(nodes):
@@ -338,13 +403,22 @@ def _ref_holder(state: State, node_id: str, backends: Mapping[str, Backend]) -> 
     return None, None
 
 
-def ref_choices(state: State, node_id: str, backends: Mapping[str, Backend]) -> list[Node]:
+def ref_choices(
+    state: State, node_id: str, backends: Mapping[str, Backend]
+) -> list[Node]:
     """Return the group nodes a node's reference may name: those of the same backend and group as the group that declares the ``ref`` control, other than the nodes of its own chain, in reading order."""
     holder, _ = _ref_holder(state, node_id, backends)
     if holder is None:
         return []
     own = {n["id"] for n in chain(state, node_id)[0]}
-    return [n for n in state["nodes"] if is_group(n) and n.get("backend") == holder.get("backend") and n.get("group") == holder.get("group") and n["id"] not in own]
+    return [
+        n
+        for n in state["nodes"]
+        if is_group(n)
+        and n.get("backend") == holder.get("backend")
+        and n.get("group") == holder.get("group")
+        and n["id"] not in own
+    ]
 
 
 def _virtual(state: State, node_id: str, target: str) -> tuple[State, str]:
@@ -355,7 +429,14 @@ def _virtual(state: State, node_id: str, target: str) -> tuple[State, str]:
     return {**state, "nodes": [*state["nodes"], placed]}, copy_id
 
 
-def reference(state: State, node_id: str, backends: Mapping[str, Backend], *, memo: Memo | None = None, prepared: bool = True) -> tuple[dict | None, list[str]]:
+def reference(
+    state: State,
+    node_id: str,
+    backends: Mapping[str, Backend],
+    *,
+    memo: Memo | None = None,
+    prepared: bool = True,
+) -> tuple[dict | None, list[str]]:
     """Return a tile's reference, ``{"node", "values", "shared"}``, or None, and notes.
 
     The reference is the value of the ``ref`` control in force: the id of a group node
@@ -390,8 +471,15 @@ def reference(state: State, node_id: str, backends: Mapping[str, Backend], *, me
     nodes = index(state)
     other = nodes.get(target)
     own = {n["id"] for n in chain(state, node_id)[0]}
-    if other is None or not is_group(other) or other.get("backend") != holder.get("backend") or other.get("group") != holder.get("group"):
-        return None, [f"{control.label}: no group {target!r} like {holder['id']!r} to compare with"]
+    if (
+        other is None
+        or not is_group(other)
+        or other.get("backend") != holder.get("backend")
+        or other.get("group") != holder.get("group")
+    ):
+        return None, [
+            f"{control.label}: no group {target!r} like {holder['id']!r} to compare with"
+        ]
     if target in own:
         return None, [f"{control.label}: {target!r} is in this tile's own chain"]
     virtual, copy_id = _virtual(state, node_id, target)
@@ -404,13 +492,19 @@ def reference(state: State, node_id: str, backends: Mapping[str, Backend], *, me
     return {"node": target, "values": found, "shared": shared}, notes
 
 
-def reference_key(state: State, node_id: str, backends: Mapping[str, Backend]) -> tuple | None:
+def reference_key(
+    state: State, node_id: str, backends: Mapping[str, Backend]
+) -> tuple | None:
     """Return what a tile's reference depends on: its node, its values and its shared step's key; None without a reference."""
     found, _ = reference(state, node_id, backends, prepared=False)
     if found is None:
         return None
     virtual, copy_id = _virtual(state, node_id, found["node"])
-    return (found["node"], digest(found["values"]), shared_key(virtual, copy_id, backends))
+    return (
+        found["node"],
+        digest(found["values"]),
+        shared_key(virtual, copy_id, backends),
+    )
 
 
 def run_node(
@@ -471,24 +565,50 @@ def run_node(
     if view is None:
         return [note(f"Not available: view {node.get('view')!r} of {backend.title}.")]
     values, notes = resolve(state, node_id, backends)
-    context: dict[str, object] = {"node": node_id, "span": span(node, backends), "width_px": width_px, "theme": theme_of(theme)}
-    context.update({k: v for k, v in (deployment or {}).items() if k in DEPLOYMENT and v is not None})
+    context: dict[str, object] = {
+        "node": node_id,
+        "span": span(node, backends),
+        "width_px": width_px,
+        "theme": theme_of(theme),
+    }
+    context.update(
+        {
+            k: v
+            for k, v in (deployment or {}).items()
+            if k in DEPLOYMENT and v is not None
+        }
+    )
     group = prepared_group(state, node_id, backends)
     if group is not None:
         ok, context["shared"] = prepare(state, group["id"], backends, memo=memo)
         if not ok:
             label = backend.groups[group["group"]].label
-            return [note(f"{group.get('title') or label}: the shared step failed (see the log).")]
+            return [
+                note(
+                    f"{group.get('title') or label}: the shared step failed (see the log)."
+                )
+            ]
     context["reference"], ref_notes = reference(state, node_id, backends, memo=memo)
     notes = notes + ref_notes
     func = view.export if export and view.export else view.run
     try:
         elements = func(values, context)
     except Exception:
-        logger.exception("view failed: node=%s backend=%s view=%s time=%s", node_id, backend.id, node.get("view"), time.strftime("%Y-%m-%dT%H:%M:%S"))
+        logger.exception(
+            "view failed: node=%s backend=%s view=%s time=%s",
+            node_id,
+            backend.id,
+            node.get("view"),
+            time.strftime("%Y-%m-%dT%H:%M:%S"),
+        )
         return [note(f"{view.label}: could not be computed (see the log).")]
     if not isinstance(elements, list):
-        logger.error("view returned %s, not a list: node=%s view=%s", type(elements).__name__, node_id, node.get("view"))
+        logger.error(
+            "view returned %s, not a list: node=%s view=%s",
+            type(elements).__name__,
+            node_id,
+            node.get("view"),
+        )
         return [note(f"{view.label}: returned no elements.")]
     return elements + ([note("; ".join(notes))] if notes else [])
 
@@ -525,7 +645,12 @@ def set_values(state: State, node_id: str, changes: Mapping[str, object]) -> Sta
     return new
 
 
-def write(state: State, node_id: str, changes: Mapping[str, object], backends: Mapping[str, Backend]) -> tuple[State, list[str]]:
+def write(
+    state: State,
+    node_id: str,
+    changes: Mapping[str, object],
+    backends: Mapping[str, Backend],
+) -> tuple[State, list[str]]:
     """Return the state with value changes written from a node up its chain, and notes.
 
     Each key goes into the nearest node of the chain that declares it (its own view's or
@@ -537,7 +662,9 @@ def write(state: State, node_id: str, changes: Mapping[str, object], backends: M
     for key, value in changes.items():
         target = None
         for node in reversed(nodes):
-            controls = {c.key: c for c in own_controls(node, backends) if c.kind != "action"}
+            controls = {
+                c.key: c for c in own_controls(node, backends) if c.kind != "action"
+            }
             if key in controls:
                 target = (node["id"], controls[key])
                 break
@@ -547,7 +674,9 @@ def write(state: State, node_id: str, changes: Mapping[str, object], backends: M
                     target = (node["id"], held[key])
                     break
         if target is None:
-            notes.append(f"{node_id}: {key!r} is declared by no node of its chain, dropped")
+            notes.append(
+                f"{node_id}: {key!r} is declared by no node of its chain, dropped"
+            )
             continue
         coerced, note_ = coerce_one(target[1], value)
         notes += [note_] if note_ else []
@@ -561,11 +690,17 @@ def hook(node: Mapping, backends: Mapping[str, Backend]) -> object:
     backend = backends.get(node.get("backend"))
     if backend is None:
         return None
-    owner = backend.groups.get(node.get("group")) if is_group(node) else backend.views.get(node.get("view"))
+    owner = (
+        backend.groups.get(node.get("group"))
+        if is_group(node)
+        else backend.views.get(node.get("view"))
+    )
     return getattr(owner, "on_event", None)
 
 
-def handle_event(state: State, node_id: str, event: Event, backends: Mapping[str, Backend]) -> tuple[State, list[str]]:
+def handle_event(
+    state: State, node_id: str, event: Event, backends: Mapping[str, Backend]
+) -> tuple[State, list[str]]:
     """Return the state after a node's ``on_event`` (its view's or group's) answered an event, and notes.
 
     The hook gets the node's values in force; the keys it returns are written by
@@ -580,12 +715,18 @@ def handle_event(state: State, node_id: str, event: Event, backends: Mapping[str
     try:
         changes = func(values, event, {"node": node_id})
     except Exception:
-        logger.exception("on_event failed: node=%s event=%s", node_id, event.get("type"))
+        logger.exception(
+            "on_event failed: node=%s event=%s", node_id, event.get("type")
+        )
         return state, [f"{node_id}: the event could not be handled (see the log)"]
     if not changes:
         return state, []
     if not isinstance(changes, Mapping):
-        logger.error("on_event returned %s, not a mapping: node=%s", type(changes).__name__, node_id)
+        logger.error(
+            "on_event returned %s, not a mapping: node=%s",
+            type(changes).__name__,
+            node_id,
+        )
         return state, [f"{node_id}: the event returned no changes"]
     return write(state, node_id, changes, backends)
 
@@ -598,9 +739,22 @@ def start_state(backends: Mapping[str, Backend]) -> State:
         if backend.groups:
             parent = new_id(state, backend.id)
             group = next(iter(backend.groups))
-            state["nodes"].append({"id": parent, "backend": backend.id, "group": group, "values": {}, "title": backend.title})
+            state["nodes"].append(
+                {
+                    "id": parent,
+                    "backend": backend.id,
+                    "group": group,
+                    "values": {},
+                    "title": backend.title,
+                }
+            )
         for view in backend.views:
-            tile: Node = {"id": new_id(state, backend.id), "backend": backend.id, "view": view, "values": {}}
+            tile: Node = {
+                "id": new_id(state, backend.id),
+                "backend": backend.id,
+                "view": view,
+                "values": {},
+            }
             if parent:
                 tile["parent"] = parent
             state["nodes"].append(tile)
@@ -629,7 +783,12 @@ def page_of(state: State, pathname: str | None) -> str | None:
 def loose(state: State) -> list[dict]:
     """Return the tiles that sit in no group (no parent, or a parent that is not a group node): they show on the first page."""
     nodes = index(state)
-    return [n for n in state["nodes"] if not is_group(n) and not is_group(nodes.get(n.get("parent") or "", {"view": ""}))]
+    return [
+        n
+        for n in state["nodes"]
+        if not is_group(n)
+        and not is_group(nodes.get(n.get("parent") or "", {"view": ""}))
+    ]
 
 
 def on_page(state: State, page: str | None) -> list[str]:

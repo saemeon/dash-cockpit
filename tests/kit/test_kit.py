@@ -52,28 +52,57 @@ def test_a_control_round_trips_through_its_component(control):
 
 def test_hidden_control_and_switch_label():
     box = control_box(CONTROLS[4], "n1", False, shown=False)
-    assert box.style == {"display": "none"} and len(box.children) == 1 and box.id == cid("n1", "box", "w")
+    assert (
+        box.style == {"display": "none"}
+        and len(box.children) == 1
+        and box.id == cid("n1", "box", "w")
+    )
     assert isinstance(box.children[0], dcc.Checklist) and box.children[0].value == []
 
 
 def test_ids():
-    assert cid("walk-1", "body") == {"type": "ck", "node": "walk-1", "role": "body", "key": ""}
+    assert cid("walk-1", "body") == {
+        "type": "ck",
+        "node": "walk-1",
+        "role": "body",
+        "key": "",
+    }
     assert pattern("menu", key="settings")["key"] == "settings"
 
 
-FIGURE = {"kind": "figure", "id": "line", "data": {"data": [{"type": "scatter", "y": [1, 2]}], "layout": {}}, "title": "Level"}
+FIGURE = {
+    "kind": "figure",
+    "id": "line",
+    "data": {"data": [{"type": "scatter", "y": [1, 2]}], "layout": {}},
+    "title": "Level",
+}
 
 
 def test_every_element_kind_renders():
     assert set(RENDERERS) == {"figure", "table", "text", "note", "columns", "stack"}
     graph = render(FIGURE, "walk-2", 0).children[1]
     assert isinstance(graph, dcc.Graph) and graph.id == cid("walk-2", "el", "line")
-    assert graph.figure["layout"]["uirevision"] == "walk-2" and FIGURE["data"]["layout"] == {}
-    table = render({"kind": "table", "data": {"columns": ["a", "b"], "rows": [[1.23456, None]]}}, "n", 0)
-    assert isinstance(table.children[0], html.Table) and table.children[0].id == cid("n", "item", "0")
-    assert json.loads(json.dumps(table.to_plotly_json(), default=lambda o: o.to_plotly_json()))
-    assert isinstance(render({"kind": "text", "data": "hi"}, "n", 1).children[0], html.P)
-    assert render({"kind": "note", "data": "x"}, "n", 2).children[0].className == "ck-note"
+    assert (
+        graph.figure["layout"]["uirevision"] == "walk-2"
+        and FIGURE["data"]["layout"] == {}
+    )
+    table = render(
+        {"kind": "table", "data": {"columns": ["a", "b"], "rows": [[1.23456, None]]}},
+        "n",
+        0,
+    )
+    assert isinstance(table.children[0], html.Table) and table.children[0].id == cid(
+        "n", "item", "0"
+    )
+    assert json.loads(
+        json.dumps(table.to_plotly_json(), default=lambda o: o.to_plotly_json())
+    )
+    assert isinstance(
+        render({"kind": "text", "data": "hi"}, "n", 1).children[0], html.P
+    )
+    assert (
+        render({"kind": "note", "data": "x"}, "n", 2).children[0].className == "ck-note"
+    )
 
 
 def test_unknown_kinds_and_failing_renderers_draw_notes():
@@ -86,19 +115,42 @@ def test_unknown_kinds_and_failing_renderers_draw_notes():
 
 
 def _chips(element: dict, id_: dict) -> object:
-    return html.Div([html.Span(item["label"]) for item in element["data"]["items"]], id=id_)
+    return html.Div(
+        [html.Span(item["label"]) for item in element["data"]["items"]], id=id_
+    )
 
 
 def test_registered_kinds_render_and_unknown_kinds_stay_notes():
     renderers = with_kinds({"chips": _chips})
-    assert set(renderers) == {"figure", "table", "text", "note", "columns", "stack", "chips"} and "chips" not in RENDERERS
-    drawn = render({"kind": "chips", "id": "binds", "data": {"items": [{"label": "A"}]}, "title": "Binds"}, "n", 0, renderers=renderers)
-    assert drawn.className == "ck-element ck-chips" and drawn.children[1].id == cid("n", "item", "binds")
+    assert (
+        set(renderers)
+        == {"figure", "table", "text", "note", "columns", "stack", "chips"}
+        and "chips" not in RENDERERS
+    )
+    drawn = render(
+        {
+            "kind": "chips",
+            "id": "binds",
+            "data": {"items": [{"label": "A"}]},
+            "title": "Binds",
+        },
+        "n",
+        0,
+        renderers=renderers,
+    )
+    assert drawn.className == "ck-element ck-chips" and drawn.children[1].id == cid(
+        "n", "item", "binds"
+    )
     assert render({"kind": "chips", "data": {}}, "n", 0).className == "ck-note"
     # a renderer that fails draws a note
-    assert render({"kind": "chips", "data": {}}, "n", 0, renderers=renderers).className == "ck-note"
+    assert (
+        render({"kind": "chips", "data": {}}, "n", 0, renderers=renderers).className
+        == "ck-note"
+    )
     # a kind of the kit may be replaced
-    assert with_kinds({"text": _chips})["text"] is _chips and with_kinds(None) == dict(RENDERERS)
+    assert with_kinds({"text": _chips})["text"] is _chips and with_kinds(None) == dict(
+        RENDERERS
+    )
     for bad in ({"chips": "not a function"}, {"": _chips}, {1: _chips}):
         with pytest.raises(ValueError, match="element kind"):
             with_kinds(bad)
@@ -108,11 +160,28 @@ def test_part_ids_and_redraws():
     from dash_cockpit.kit.ids import part, part_pattern, redrawn
 
     id_ = part(cid("n", "item", "rows"), "a", "set", on="release", drawn=[1, 2])
-    assert id_ == {"type": "ck", "node": "n", "role": "el", "key": "rows", "target": "a", "action": "set", "on": "release", "drawn": "[1, 2]"}
-    assert set(part_pattern("drag")) == set(id_) and part_pattern("drag")["on"] == "drag"
+    assert id_ == {
+        "type": "ck",
+        "node": "n",
+        "role": "el",
+        "key": "rows",
+        "target": "a",
+        "action": "set",
+        "on": "release",
+        "drawn": "[1, 2]",
+    }
+    assert (
+        set(part_pattern("drag")) == set(id_) and part_pattern("drag")["on"] == "drag"
+    )
     assert redrawn(id_, [1, 2]) and not redrawn(id_, [2, 1])
     number = part(cid("n", "item", "rows"), "a", "set", on="release", drawn=4)
-    assert redrawn(number, 4.0) and not redrawn(number, 4.5) and not redrawn(part(cid("n", "item", "r"), "a", "x", on="release", drawn=1), True)
+    assert (
+        redrawn(number, 4.0)
+        and not redrawn(number, 4.5)
+        and not redrawn(
+            part(cid("n", "item", "r"), "a", "x", on="release", drawn=1), True
+        )
+    )
     with pytest.raises(ValueError, match="on is one of"):
         part(id_, "a", "set", on="hover")
 
@@ -125,6 +194,10 @@ def test_a_slider_sends_on_release_or_while_it_moves():
         {"key": "b", "label": "B", "kind": "slider", "min": 0, "max": 1, "updatemode": "drag"},
         {"key": "c", "label": "C", "kind": "range", "min": 0, "max": 1, "updatemode": "drag"},
     ])  # fmt: skip
-    assert [control_box(c, "n").children[-1].updatemode for c in (slow, live, span)] == ["mouseup", "drag", "drag"]
+    assert [
+        control_box(c, "n").children[-1].updatemode for c in (slow, live, span)
+    ] == ["mouseup", "drag", "drag"]
     with pytest.raises(ValueError, match="updatemode"):
-        controls_of([{"key": "a", "label": "A", "kind": "slider", "updatemode": "hover"}])
+        controls_of(
+            [{"key": "a", "label": "A", "kind": "slider", "updatemode": "hover"}]
+        )

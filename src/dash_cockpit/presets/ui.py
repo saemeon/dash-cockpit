@@ -57,7 +57,9 @@ def dialog() -> dmc.Modal:
         dmc.Text("A preset of the same name is replaced.", c="dimmed", size="xs"),
         dmc.Text(id=STATUS, size="sm", mt="md"),
     ]  # fmt: skip
-    return dmc.Modal(body, id=MODAL, title="Presets", opened=False, centered=True, size="md")
+    return dmc.Modal(
+        body, id=MODAL, title="Presets", opened=False, centered=True, size="md"
+    )
 
 
 def register(app: Dash, store: Store, backends: Mapping[str, Backend]) -> None:
@@ -86,7 +88,14 @@ def register(app: Dash, store: Store, backends: Mapping[str, Backend]) -> None:
     def open_presets(n: int | None) -> tuple:
         if not n:
             return (no_update,) * 6
-        return True, actions.options(store), None, actions.destination(store), store.save_group() is None, ""
+        return (
+            True,
+            actions.options(store),
+            None,
+            actions.destination(store),
+            store.save_group() is None,
+            "",
+        )
 
     @app.callback(
         Output(LOAD, "disabled"),
@@ -132,7 +141,13 @@ def register(app: Dash, store: Store, backends: Mapping[str, Backend]) -> None:
         if state is None:
             return no_update, no_update, no_update, message, no_update
         # the header names only what the limits changed (and drops an older note)
-        return state, (rev or 0) + 1, False, message, ("Preset: " + "; ".join(notes)) if notes else ""
+        return (
+            state,
+            (rev or 0) + 1,
+            False,
+            message,
+            ("Preset: " + "; ".join(notes)) if notes else "",
+        )
 
     @app.callback(
         Output(LIST, "data", allow_duplicate=True),

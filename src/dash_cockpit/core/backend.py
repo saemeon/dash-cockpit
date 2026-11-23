@@ -296,9 +296,24 @@ def _menu(key: str, raw: object) -> tuple[MenuItem, ...]:
     found = []
     for item in raw:
         item_id, label = _get(item, "id"), _get(item, "label")
-        if not isinstance(item_id, str) or not ID.match(item_id) or not isinstance(label, str) or not label:
-            raise ValueError(f"view {key!r}: a menu item needs an id matching {ID.pattern} and a label")
-        found.append(MenuItem(id=item_id, label=label, href=link_of(f"view {key!r}, menu item {item_id!r}", "href", _get(item, "href"))))
+        if (
+            not isinstance(item_id, str)
+            or not ID.match(item_id)
+            or not isinstance(label, str)
+            or not label
+        ):
+            raise ValueError(
+                f"view {key!r}: a menu item needs an id matching {ID.pattern} and a label"
+            )
+        found.append(
+            MenuItem(
+                id=item_id,
+                label=label,
+                href=link_of(
+                    f"view {key!r}, menu item {item_id!r}", "href", _get(item, "href")
+                ),
+            )
+        )
     ids = [i.id for i in found]
     if len(set(ids)) < len(ids):
         raise ValueError(f"view {key!r}: menu item ids used twice")
@@ -309,7 +324,9 @@ def _description(where: str, raw: object) -> str:
     if raw is None:
         return ""
     if not isinstance(raw, str) or len(raw) > MAX_DESCRIPTION:
-        raise ValueError(f"{where}: 'description' is text of at most {MAX_DESCRIPTION} characters")
+        raise ValueError(
+            f"{where}: 'description' is text of at most {MAX_DESCRIPTION} characters"
+        )
     return raw
 
 
@@ -320,22 +337,41 @@ def link_of(where: str, name: str, raw: object) -> str | None:
     """
     if raw is None:
         return None
-    safe = isinstance(raw, str) and len(raw) <= MAX_LINK and (raw.startswith(("http://", "https://")) or (raw.startswith("/") and not raw.startswith("//")))
+    safe = (
+        isinstance(raw, str)
+        and len(raw) <= MAX_LINK
+        and (
+            raw.startswith(("http://", "https://"))
+            or (raw.startswith("/") and not raw.startswith("//"))
+        )
+    )
     if not safe:
-        raise ValueError(f"{where}: {name!r} is a link from http://, https:// or /, at most {MAX_LINK} characters")
+        raise ValueError(
+            f"{where}: {name!r} is a link from http://, https:// or /, at most {MAX_LINK} characters"
+        )
     return raw
 
 
 def _refresh(key: str, raw: object) -> int | None:
-    if raw is None or (isinstance(raw, int) and not isinstance(raw, bool) and REFRESH_S[0] <= raw <= REFRESH_S[1]):
+    if raw is None or (
+        isinstance(raw, int)
+        and not isinstance(raw, bool)
+        and REFRESH_S[0] <= raw <= REFRESH_S[1]
+    ):
         return raw
     raise ValueError(f"view {key!r}: 'refresh' is None or seconds in {list(REFRESH_S)}")
 
 
 def _height(key: str, raw: object) -> int | str:
-    if raw in HEIGHTS or (isinstance(raw, int) and not isinstance(raw, bool) and HEIGHT_PX[0] <= raw <= HEIGHT_PX[1]):
+    if raw in HEIGHTS or (
+        isinstance(raw, int)
+        and not isinstance(raw, bool)
+        and HEIGHT_PX[0] <= raw <= HEIGHT_PX[1]
+    ):
         return raw
-    raise ValueError(f"view {key!r}: 'height' is one of {list(HEIGHTS)} or pixels in {list(HEIGHT_PX)}")
+    raise ValueError(
+        f"view {key!r}: 'height' is one of {list(HEIGHTS)} or pixels in {list(HEIGHT_PX)}"
+    )
 
 
 def _flag(key: str, name: str, raw: object) -> bool:
@@ -377,13 +413,31 @@ def template_of(where: str, rows: object) -> tuple[tuple[str, ...], ...]:
     """
     if isinstance(rows, str) or not isinstance(rows, Sequence) or not rows:
         raise ValueError(f"{where}: rows of area names")
-    grid = tuple(tuple(row.split()) if isinstance(row, str) else tuple(row) for row in rows)
-    if len(grid) > MAX_TEMPLATE or not grid[0] or len(grid[0]) > MAX_TEMPLATE or any(len(row) != len(grid[0]) for row in grid):
-        raise ValueError(f"{where}: rows of the same length, at most {MAX_TEMPLATE} by {MAX_TEMPLATE}")
-    if not all(isinstance(c, str) and (c == "." or AREA.match(c)) for row in grid for c in row):
-        raise ValueError(f"{where}: cells are area names matching {AREA.pattern} or '.'")
+    grid = tuple(
+        tuple(row.split()) if isinstance(row, str) else tuple(row) for row in rows
+    )
+    if (
+        len(grid) > MAX_TEMPLATE
+        or not grid[0]
+        or len(grid[0]) > MAX_TEMPLATE
+        or any(len(row) != len(grid[0]) for row in grid)
+    ):
+        raise ValueError(
+            f"{where}: rows of the same length, at most {MAX_TEMPLATE} by {MAX_TEMPLATE}"
+        )
+    if not all(
+        isinstance(c, str) and (c == "." or AREA.match(c)) for row in grid for c in row
+    ):
+        raise ValueError(
+            f"{where}: cells are area names matching {AREA.pattern} or '.'"
+        )
     for area in {c for row in grid for c in row} - {"."}:
-        cells = {(r, c) for r, row in enumerate(grid) for c, cell in enumerate(row) if cell == area}
+        cells = {
+            (r, c)
+            for r, row in enumerate(grid)
+            for c, cell in enumerate(row)
+            if cell == area
+        }
         rows_, cols = {r for r, _ in cells}, {c for _, c in cells}
         if len(cells) != (max(rows_) - min(rows_) + 1) * (max(cols) - min(cols) + 1):
             raise ValueError(f"{where}: area {area!r} is not a rectangle")
@@ -391,7 +445,11 @@ def template_of(where: str, rows: object) -> tuple[tuple[str, ...], ...]:
 
 
 def _events(key: str, raw: object) -> tuple[str, ...]:
-    if isinstance(raw, str) or not isinstance(raw, Sequence | set | frozenset) or not set(raw) <= set(FIGURE_EVENTS):
+    if (
+        isinstance(raw, str)
+        or not isinstance(raw, Sequence | set | frozenset)
+        or not set(raw) <= set(FIGURE_EVENTS)
+    ):
         raise ValueError(f"view {key!r}: 'events' is a list of {list(FIGURE_EVENTS)}")
     return tuple(raw)
 
@@ -410,7 +468,11 @@ def _span(key: str, raw: object) -> int | str:
 def _ownable(key: str, raw: object) -> tuple[str, ...] | None:
     if raw is None:
         return None
-    if isinstance(raw, str) or not isinstance(raw, Sequence | set | frozenset) or not all(isinstance(k, str) for k in raw):
+    if (
+        isinstance(raw, str)
+        or not isinstance(raw, Sequence | set | frozenset)
+        or not all(isinstance(k, str) for k in raw)
+    ):
         raise ValueError(f"view {key!r}: 'ownable' is a list of keys")
     return tuple(raw)
 
@@ -432,7 +494,11 @@ def _group(key: str, obj: object) -> Group:
 def _reads(key: str, raw: object) -> tuple[str, ...] | None:
     if raw is None:
         return None
-    if isinstance(raw, str) or not isinstance(raw, Sequence | set | frozenset) or not all(isinstance(k, str) for k in raw):
+    if (
+        isinstance(raw, str)
+        or not isinstance(raw, Sequence | set | frozenset)
+        or not all(isinstance(k, str) for k in raw)
+    ):
         raise ValueError(f"group {key!r}: 'reads' is a list of keys")
     return tuple(raw)
 
@@ -514,30 +580,67 @@ def check_backend(backend: Backend, *, kinds: Iterable[str] = ()) -> list[str]:
             for other, _ in conditions(control.when):
                 names = other if isinstance(other, frozenset) else {other}
                 if missing := sorted(set(names) - scope):
-                    problems.append(f"{owner}: 'when' of {control.key!r} names undeclared {missing}")
+                    problems.append(
+                        f"{owner}: 'when' of {control.key!r} names undeclared {missing}"
+                    )
             kind = group_keys.get(control.key)
             if kind is not None and kind != control.kind:
-                problems.append(f"{owner}: {control.key!r} is a {control.kind} here and a {kind} in a group")
+                problems.append(
+                    f"{owner}: {control.key!r} is a {control.kind} here and a {kind} in a group"
+                )
     for key, view in backend.views.items():
-        if view.ownable is not None and (unknown := sorted(set(view.ownable) - set(group_keys))):
-            problems.append(f"view {key!r}: 'ownable' names keys no group declares: {unknown}")
-    refs = [(f"group {k!r}", c.key) for k, g in backend.groups.items() for c in g.controls if c.kind == "ref"]
-    refs += [(f"view {k!r}", c.key) for k, v in backend.views.items() for c in v.controls if c.kind == "ref"]
-    problems += [f"{owner}: the ref control {key!r} belongs to a group" for owner, key in refs if owner.startswith("view")]
+        if view.ownable is not None and (
+            unknown := sorted(set(view.ownable) - set(group_keys))
+        ):
+            problems.append(
+                f"view {key!r}: 'ownable' names keys no group declares: {unknown}"
+            )
+    refs = [
+        (f"group {k!r}", c.key)
+        for k, g in backend.groups.items()
+        for c in g.controls
+        if c.kind == "ref"
+    ]
+    refs += [
+        (f"view {k!r}", c.key)
+        for k, v in backend.views.items()
+        for c in v.controls
+        if c.kind == "ref"
+    ]
+    problems += [
+        f"{owner}: the ref control {key!r} belongs to a group"
+        for owner, key in refs
+        if owner.startswith("view")
+    ]
     if len(refs) > 1:
-        problems.append(f"at most one ref control per backend, not {len(refs)}: {[k for _, k in refs]}")
+        problems.append(
+            f"at most one ref control per backend, not {len(refs)}: {[k for _, k in refs]}"
+        )
     for key, group in backend.groups.items():
-        if group.reads is not None and (unknown := sorted(set(group.reads) - set(group_keys))):
-            problems.append(f"group {key!r}: 'reads' names keys no group declares: {unknown}")
+        if group.reads is not None and (
+            unknown := sorted(set(group.reads) - set(group_keys))
+        ):
+            problems.append(
+                f"group {key!r}: 'reads' names keys no group declares: {unknown}"
+            )
     shared = group_defaults(backend)
-    context: dict[str, object] = {"node": "check", "theme": theme_of(), "reference": None}
+    context: dict[str, object] = {
+        "node": "check",
+        "theme": theme_of(),
+        "reference": None,
+    }
     for key, group in backend.groups.items():
         if group.prepare is None:
             continue
         try:
-            result = group.prepare(read_values(group, {**shared, **defaults(group.controls)}), {"node": "check"})
+            result = group.prepare(
+                read_values(group, {**shared, **defaults(group.controls)}),
+                {"node": "check"},
+            )
         except Exception as error:
-            problems.append(f"group {key!r}: prepare raised {type(error).__name__}: {error}")
+            problems.append(
+                f"group {key!r}: prepare raised {type(error).__name__}: {error}"
+            )
             continue
         # the views run with the result of the first group with a prepare
         context.setdefault("shared", result)
@@ -549,13 +652,27 @@ def check_backend(backend: Backend, *, kinds: Iterable[str] = ()) -> list[str]:
             problems.append(f"view {key!r}: run raised {type(error).__name__}: {error}")
             continue
         if not isinstance(elements, list):
-            problems.append(f"view {key!r}: run returned {type(elements).__name__}, not a list")
+            problems.append(
+                f"view {key!r}: run returned {type(elements).__name__}, not a list"
+            )
             continue
-        problems += [f"view {key!r}, element {i}: {p}" for i, e in enumerate(elements) for p in check_element(e, kinds=kinds)]
+        problems += [
+            f"view {key!r}, element {i}: {p}"
+            for i, e in enumerate(elements)
+            for p in check_element(e, kinds=kinds)
+        ]
     return problems
 
 
-def _owners(backend: Backend, group_keys: Mapping[str, str]) -> list[tuple[str, Sequence[Control], set[str]]]:
-    owners = [(f"group {k!r}", g.controls, {c.key for c in g.controls}) for k, g in backend.groups.items()]
-    owners += [(f"view {k!r}", v.controls, {c.key for c in v.controls} | set(group_keys)) for k, v in backend.views.items()]
+def _owners(
+    backend: Backend, group_keys: Mapping[str, str]
+) -> list[tuple[str, Sequence[Control], set[str]]]:
+    owners = [
+        (f"group {k!r}", g.controls, {c.key for c in g.controls})
+        for k, g in backend.groups.items()
+    ]
+    owners += [
+        (f"view {k!r}", v.controls, {c.key for c in v.controls} | set(group_keys))
+        for k, v in backend.views.items()
+    ]
     return owners

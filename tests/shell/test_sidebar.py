@@ -7,7 +7,11 @@ from shell_helpers import to_json
 import dash_cockpit
 from dash_cockpit.shell import app as shell_app
 
-BACKEND = {"id": "s", "title": "S", "views": {"v": {"label": "V", "run": lambda values, context: []}}}
+BACKEND = {
+    "id": "s",
+    "title": "S",
+    "views": {"v": {"label": "V", "run": lambda values, context: []}},
+}
 
 
 def test_the_burgers_collapse_the_navbar_clientside_and_the_state_stays_in_the_browser():
@@ -15,12 +19,27 @@ def test_the_burgers_collapse_the_navbar_clientside_and_the_state_stays_in_the_b
     layout = json.dumps(to_json(app.layout))
     for name in ("ck-burger-mobile", "ck-burger-desktop", "ck-appshell", "ck-sidebar"):
         assert f'"{name}"' in layout
-    assert shell_app.navbar() == {"width": 280, "breakpoint": "sm", "collapsed": {"mobile": True, "desktop": False}}
-    assert shell_app.navbar(mobile=True, desktop=False)["collapsed"] == {"mobile": False, "desktop": True}
+    assert shell_app.navbar() == {
+        "width": 280,
+        "breakpoint": "sm",
+        "collapsed": {"mobile": True, "desktop": False},
+    }
+    assert shell_app.navbar(mobile=True, desktop=False)["collapsed"] == {
+        "mobile": False,
+        "desktop": True,
+    }
     (key,) = [k for k in app.callback_map if "ck-appshell.navbar" in k]
     spec = app.callback_map[key]
-    assert {i["id"] for i in spec["inputs"]} == {"ck-burger-mobile", "ck-burger-desktop", "ck-sidebar"}
+    assert {i["id"] for i in spec["inputs"]} == {
+        "ck-burger-mobile",
+        "ck-burger-desktop",
+        "ck-sidebar",
+    }
     assert "ck-sidebar.data" in key
     # the store is local: never in the state, links or presets
-    store = next(c for c in to_json(app.layout)["props"]["children"] if c.get("props", {}).get("id") == "ck-sidebar")
+    store = next(
+        c
+        for c in to_json(app.layout)["props"]["children"]
+        if c.get("props", {}).get("id") == "ck-sidebar"
+    )
     assert store["props"]["storage_type"] == "local"

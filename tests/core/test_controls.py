@@ -18,19 +18,52 @@ from dash_cockpit.core.controls import (
     visible,
 )
 
-STAT = Control("stat", "Statistic", "multiselect", default=["median"], options={"median": "Median", "quantile": "Quantile", "huber": "Huber"})
-Q = Control("q", "Quantiles", "range", default=[0.1, 0.9], min=0.0, max=1.0, step=0.05, when=("stat", ("quantile",)))
-HUBER_C = Control("c", "Huber c", "slider", default=1.5, min=0.5, max=3.0, step=0.5, when=("stat", ("huber",)))
+STAT = Control(
+    "stat",
+    "Statistic",
+    "multiselect",
+    default=["median"],
+    options={"median": "Median", "quantile": "Quantile", "huber": "Huber"},
+)
+Q = Control(
+    "q",
+    "Quantiles",
+    "range",
+    default=[0.1, 0.9],
+    min=0.0,
+    max=1.0,
+    step=0.05,
+    when=("stat", ("quantile",)),
+)
+HUBER_C = Control(
+    "c",
+    "Huber c",
+    "slider",
+    default=1.5,
+    min=0.5,
+    max=3.0,
+    step=0.5,
+    when=("stat", ("huber",)),
+)
 MIN_COUNT = Control("min_count", "Minimum", "number", default=100, min=0, step=1)
 K = Control("k", "k", "slider", default=2, min=1, max=5, step=1)
 VIEW = Control("view", "View", "select", options={"fan": "Fan", "ridges": "Ridges"})
-SMOOTH = Control("smooth", "Smooth", "switch", when=(frozenset({"view", "view2"}), ("ridges",)))
+SMOOTH = Control(
+    "smooth", "Smooth", "switch", when=(frozenset({"view", "view2"}), ("ridges",))
+)
 ALL = [STAT, Q, HUBER_C, MIN_COUNT, K, VIEW, SMOOTH]
 
 
 def test_coerce_clamps_sorts_and_drops_unknown_choices():
-    values, notes = coerce(ALL, {"min_count": -5, "q": [0.9, 0.1], "stat": ["nothing"], "k": "3"})
-    assert values["min_count"] == 0 and values["q"] == [0.1, 0.9] and values["stat"] == ["median"] and values["k"] == 3
+    values, notes = coerce(
+        ALL, {"min_count": -5, "q": [0.9, 0.1], "stat": ["nothing"], "k": "3"}
+    )
+    assert (
+        values["min_count"] == 0
+        and values["q"] == [0.1, 0.9]
+        and values["stat"] == ["median"]
+        and values["k"] == 3
+    )
     # the minimum clamped, the unknown statistic noted (none left: the default)
     assert len(notes) == 2
     assert values == json.loads(json.dumps(values))
@@ -40,7 +73,9 @@ def test_visible_follows_when():
     values, _ = coerce(ALL, {})
     shown = visible(ALL, values)
     assert not shown["q"] and not shown["c"] and not shown["smooth"] and shown["stat"]
-    shown = visible(ALL, {**values, "stat": ["median", "quantile", "huber"], "view": "ridges"})
+    shown = visible(
+        ALL, {**values, "stat": ["median", "quantile", "huber"], "view": "ridges"}
+    )
     assert shown["q"] and shown["c"] and shown["smooth"]
     # a frozenset of keys: any of them
     assert visible([SMOOTH], {"view2": "ridges"})["smooth"]
@@ -60,16 +95,33 @@ def test_defaults_of_each_kind():
 
 @pytest.mark.parametrize(
     "value",
-    [[[1, 2]], {"a": 1}, [{"a": 1}], object(), float("nan"), float("inf"), "x" * 2000, ("a",), b"bytes"],
+    [
+        [[1, 2]],
+        {"a": 1},
+        [{"a": 1}],
+        object(),
+        float("nan"),
+        float("inf"),
+        "x" * 2000,
+        ("a",),
+        b"bytes",
+    ],
 )
 def test_coerce_one_never_raises(value):
-    for control in [*ALL, Control("r", "R", "radio", options=["a", "b"]), Control("cl", "C", "checklist", options=["a"])]:
+    for control in [
+        *ALL,
+        Control("r", "R", "radio", options=["a", "b"]),
+        Control("cl", "C", "checklist", options=["a"]),
+    ]:
         result, _ = coerce_one(control, value)
         json.dumps(result, allow_nan=False)
 
 
 def test_wrong_types_take_the_default_with_a_note():
-    assert coerce_one(VIEW, ["ridges"]) == ("fan", "View: ['ridges'] is not a single value")
+    assert coerce_one(VIEW, ["ridges"]) == (
+        "fan",
+        "View: ['ridges'] is not a single value",
+    )
     assert coerce_one(K, True)[0] == 2 and coerce_one(K, True)[1]
     assert coerce_one(SMOOTH, "yes")[0] is False and coerce_one(SMOOTH, "yes")[1]
     assert coerce_one(K, float("nan"))[0] == 2
@@ -81,10 +133,14 @@ def test_choices_are_strict_and_canonical():
     assert coerce_one(numbered, 2) == (2, None)
     # True is not 1
     assert coerce_one(numbered, True)[0] == 1 and coerce_one(numbered, True)[1]
-    empty = Control("e", "E", "select", options=[("", "Nothing"), ("a", "A")], default="a")
+    empty = Control(
+        "e", "E", "select", options=[("", "Nothing"), ("a", "A")], default="a"
+    )
     assert coerce_one(empty, "") == ("", None)
     assert coerce_one(VIEW, "") == ("fan", None)
-    assert coerce_one(Control("cl", "C", "checklist", options=["a", "b"]), ["b", "b", "a"]) == (["b", "a"], None)
+    assert coerce_one(
+        Control("cl", "C", "checklist", options=["a", "b"]), ["b", "b", "a"]
+    ) == (["b", "a"], None)
 
 
 def test_numbers():
@@ -96,7 +152,17 @@ def test_numbers():
 
 
 def test_controls_of_reads_mappings_and_refuses_mistakes():
-    found = controls_of([{"key": "a", "label": "A", "kind": "select", "options": {"x": "X"}, "when": ["b", [1]]}])
+    found = controls_of(
+        [
+            {
+                "key": "a",
+                "label": "A",
+                "kind": "select",
+                "options": {"x": "X"},
+                "when": ["b", [1]],
+            }
+        ]
+    )
     assert found[0].options == (("x", "X"),) and found[0].when == ("b", (1,))
     with pytest.raises(ValueError, match="unknown fields"):
         controls_of([{"key": "a", "label": "A", "kind": "select", "colour": 1}])
@@ -115,5 +181,9 @@ def test_sections_in_first_seen_order_the_unsectioned_first():
         {"key": "c", "label": "C", "kind": "switch", "section": "Filters"},
         {"key": "d", "label": "D", "kind": "switch", "section": "Series"},
     ])  # fmt: skip
-    assert [(name, [c.key for c in members]) for name, members in sections(found)] == [("", ["b"]), ("Series", ["a", "d"]), ("Filters", ["c"])]
+    assert [(name, [c.key for c in members]) for name, members in sections(found)] == [
+        ("", ["b"]),
+        ("Series", ["a", "d"]),
+        ("Filters", ["c"]),
+    ]
     assert sections([]) == []

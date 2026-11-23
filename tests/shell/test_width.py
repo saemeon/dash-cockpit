@@ -16,7 +16,12 @@ def _context(values, context):
 BACKEND = {
     "id": "w",
     "title": "Width",
-    "groups": {"g": {"label": "G", "controls": [{"key": "n", "label": "N", "kind": "number", "default": 1}]}},
+    "groups": {
+        "g": {
+            "label": "G",
+            "controls": [{"key": "n", "label": "N", "kind": "number", "default": 1}],
+        }
+    },
     "views": {
         "narrow": {"label": "Narrow", "run": _context},
         "wide": {"label": "Wide", "run": _context, "span": "full"},
@@ -26,7 +31,10 @@ BACKEND = {
 
 def _start(browser: Browser) -> tuple[dict, dict[str, dict]]:
     state = browser.hydrate("")["ck-state"]["data"]
-    held = {i["node"]: None for i in ids_in(browser.page(state)["ck-main"]["children"], "resolved")}
+    held = {
+        i["node"]: None
+        for i in ids_in(browser.page(state)["ck-main"]["children"], "resolved")
+    }
     return state, browser.router(state, held)
 
 
@@ -45,15 +53,26 @@ def test_a_width_change_reruns_only_that_tile_and_only_across_steps():
     browser = Browser(dash_cockpit.build(BACKEND, title="T"))
     state, held = _start(browser)
     assert {n: d["width_px"] for n, d in held.items()} == {"w-2": None, "w-3": None}
-    first = browser.router(state, held, widths={"w-2": 612, "w-3": 1240}, changed="ck-width.data")
+    first = browser.router(
+        state, held, widths={"w-2": 612, "w-3": 1240}, changed="ck-width.data"
+    )
     assert {n: d["width_px"] for n, d in first.items()} == {"w-2": 600, "w-3": 1250}
     held = {**held, **first}
     # within the step: nothing; across it: that tile only
-    assert browser.router(state, held, widths={"w-2": 620, "w-3": 1240}, changed="ck-width.data") == {}
-    moved = browser.router(state, held, widths={"w-2": 680, "w-3": 1240}, changed="ck-width.data")
+    assert (
+        browser.router(
+            state, held, widths={"w-2": 620, "w-3": 1240}, changed="ck-width.data"
+        )
+        == {}
+    )
+    moved = browser.router(
+        state, held, widths={"w-2": 680, "w-3": 1240}, changed="ck-width.data"
+    )
     assert {n: d["width_px"] for n, d in moved.items()} == {"w-2": 700}
     # a width the store should not hold: not measured
-    odd = browser.router(state, held, widths={"w-2": "wide", "w-3": -5}, changed="ck-width.data")
+    odd = browser.router(
+        state, held, widths={"w-2": "wide", "w-3": -5}, changed="ck-width.data"
+    )
     assert {n: d["width_px"] for n, d in odd.items()} == {"w-2": None, "w-3": None}
     # a change of values keeps the width
     changed = json.loads(json.dumps(state))
@@ -72,22 +91,44 @@ def test_the_run_context_carries_the_span_and_width():
         return json.loads(body[0]["props"]["children"][0]["props"]["children"])
 
     light = {"scheme": "light", "palette": PALETTES["light"]}
-    assert context("w-2", widths["w-2"]) == {"node": "w-2", "span": 1, "width_px": 600, "theme": light, "reference": None}
-    assert context("w-3", held["w-3"]) == {"node": "w-3", "span": "full", "width_px": None, "theme": light, "reference": None}
+    assert context("w-2", widths["w-2"]) == {
+        "node": "w-2",
+        "span": 1,
+        "width_px": 600,
+        "theme": light,
+        "reference": None,
+    }
+    assert context("w-3", held["w-3"]) == {
+        "node": "w-3",
+        "span": "full",
+        "width_px": None,
+        "theme": light,
+        "reference": None,
+    }
     # headless (no resolved store): not measured
     assert context("w-2", None)["width_px"] is None
 
 
 def test_width_step():
-    assert [frame.width_step(v) for v in (612, 624.9, 625, 0, 10, -1, None, True, float("nan"), "600")] == [600, 600, 650, None, None, None, None, None, None, None]
+    assert [
+        frame.width_step(v)
+        for v in (612, 624.9, 625, 0, 10, -1, None, True, float("nan"), "600")
+    ] == [600, 600, 650, None, None, None, None, None, None, None]
 
 
 def test_every_tile_is_measured_once_a_page_is_drawn():
     # a page's first widths do not hang on the resize observer alone (a template's tiles
     # got none until a resize when its first message was lost, or the page was not painted)
-    app = dash_cockpit.build(load_example("mix").BACKEND, title="T", elements=load_example("elements").ELEMENTS)
+    app = dash_cockpit.build(
+        load_example("mix").BACKEND,
+        title="T",
+        elements=load_example("elements").ELEMENTS,
+    )
     (measure,) = [v for k, v in app.callback_map.items() if k == "ck-width.data"]
     assert [i["id"] for i in measure["inputs"]] == ["ck-drawn"]
-    assert "dashCockpitWidths" in app.index_string and "window.dashCockpitWidths = function" in app.index_string
+    assert (
+        "dashCockpitWidths" in app.index_string
+        and "window.dashCockpitWidths = function" in app.index_string
+    )
     # a tile not laid out yet (width 0) is not taken as measured
     assert "if (!(px > 0)) { return false; }" in frame.WIDTH_SCRIPT

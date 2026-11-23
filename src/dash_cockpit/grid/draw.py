@@ -49,7 +49,12 @@ def _height(node: Mapping, backends: Mapping[str, Backend]) -> int | str:
 
 
 def positions(
-    state: CockpitState, node_ids: Sequence[str], backends: Mapping[str, Backend], *, template: Sequence[Sequence[str]] | None = None, areas: Mapping[str, str] | None = None
+    state: CockpitState,
+    node_ids: Sequence[str],
+    backends: Mapping[str, Backend],
+    *,
+    template: Sequence[Sequence[str]] | None = None,
+    areas: Mapping[str, str] | None = None,
 ) -> dict[str, list[int]]:
     """Return the positions of a page's tiles in force: each tile's ``pos``, else from the template (the tiles in its areas) or the tiles' spans.
 
@@ -71,10 +76,22 @@ def positions(
     tiles = [nodes[n] for n in node_ids if n in nodes and not is_group(nodes[n])]
     heights = {n["id"]: _height(n, backends) for n in tiles}
     placed = [(n["id"], (areas or {}).get(n["id"])) for n in tiles] if template else []
-    in_template = layout.from_template(template, [(n, a) for n, a in placed if a], heights) if template else {}
-    rest = layout.from_spans([(n["id"], span(n, backends), heights[n["id"]]) for n in tiles if n["id"] not in in_template])
+    in_template = (
+        layout.from_template(template, [(n, a) for n, a in placed if a], heights)
+        if template
+        else {}
+    )
+    rest = layout.from_spans(
+        [
+            (n["id"], span(n, backends), heights[n["id"]])
+            for n in tiles
+            if n["id"] not in in_template
+        ]
+    )
     below = max((y + h for _, y, _, h in in_template.values()), default=0)
-    defaults = {n["id"]: in_template.get(n["id"]) or _moved(rest[n["id"]], below) for n in tiles}
+    defaults = {
+        n["id"]: in_template.get(n["id"]) or _moved(rest[n["id"]], below) for n in tiles
+    }
     return layout.positions({n["id"]: n.get("pos") for n in tiles}, defaults)
 
 
@@ -109,14 +126,24 @@ def page(
     """
     nodes = index(state)
     found = positions(state, node_ids, backends, template=template, areas=areas)
-    cells = [html.Div(tile(state, nodes[n], backends), id=CELL + n, className="ck-cell") for n in found]
-    items = [{"i": CELL + n, "x": x, "y": y, "w": w, "h": h, "minW": 1, "minH": 2} for n, (x, y, w, h) in found.items()]
+    cells = [
+        html.Div(tile(state, nodes[n], backends), id=CELL + n, className="ck-cell")
+        for n in found
+    ]
+    items = [
+        {"i": CELL + n, "x": x, "y": y, "w": w, "h": h, "minW": 1, "minH": 2}
+        for n, (x, y, w, h) in found.items()
+    ]
     grid = Grid(
         cells, id=GRID, layout=items, cols=layout.COLUMNS, rowHeight=layout.ROW_HEIGHT, margin=[layout.MARGIN, layout.MARGIN],
         containerPadding=[0, 0], compactType="vertical", isDraggable=False, isResizable=False, draggableCancel=CANCEL,
     )  # fmt: skip
     switch = dmc.Switch(id=EDIT, label="Edit layout", checked=False, size="xs", mb="xs")
-    drawn = [switch, dcc.Store(id=DRAWN, data=found), html.Div(grid, id=GRID + "-box", className="ck-layout-grid")]
+    drawn = [
+        switch,
+        dcc.Store(id=DRAWN, data=found),
+        html.Div(grid, id=GRID + "-box", className="ck-layout-grid"),
+    ]
     return drawn
 
 
@@ -142,11 +169,25 @@ def register(app: Dash) -> None:
             return no_update
         nodes = index(state)
         # in force: a tile's pos once written, else the position it was drawn with
-        held = {n: layout.clamp(nodes[n]["pos"]) if "pos" in nodes.get(n, {}) else pos for n, pos in drawn.items() if n in nodes}
-        named = [{**i, "i": i["i"].removeprefix(CELL)} for i in items or [] if isinstance(i, dict) and isinstance(i.get("i"), str)]
+        held = {
+            n: layout.clamp(nodes[n]["pos"]) if "pos" in nodes.get(n, {}) else pos
+            for n, pos in drawn.items()
+            if n in nodes
+        }
+        named = [
+            {**i, "i": i["i"].removeprefix(CELL)}
+            for i in items or []
+            if isinstance(i, dict) and isinstance(i.get("i"), str)
+        ]
         if not layout.changed(named, held):
             return no_update
         # once one tile moves, every tile of the grid holds its place: a link reproduces the page
         changes = layout.changed(named, {n: nodes[n].get("pos") or [] for n in held})
-        written = {**state, "nodes": [{**n, "pos": changes[n["id"]]} if n["id"] in changes else n for n in state["nodes"]]}
+        written = {
+            **state,
+            "nodes": [
+                {**n, "pos": changes[n["id"]]} if n["id"] in changes else n
+                for n in state["nodes"]
+            ],
+        }
         return written

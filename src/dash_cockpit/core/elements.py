@@ -56,13 +56,20 @@ def note(text: str) -> Element:
 
 def table(columns: list[str], rows: list[list[object]]) -> Table:
     """Return a table with every non-finite number written as None."""
-    clean = [[None if isinstance(v, float) and not math.isfinite(v) else v for v in row] for row in rows]
+    clean = [
+        [None if isinstance(v, float) and not math.isfinite(v) else v for v in row]
+        for row in rows
+    ]
     return {"columns": [str(c) for c in columns], "rows": clean}
 
 
 def is_container(element: object, kinds: Iterable[str] = ()) -> bool:
     """Return whether an element is a container (``CONTAINERS``) holding lists of elements, and not a project kind of that name (in ``kinds``)."""
-    if not isinstance(element, dict) or element.get("kind") not in CONTAINERS or element["kind"] in set(kinds):
+    if (
+        not isinstance(element, dict)
+        or element.get("kind") not in CONTAINERS
+        or element["kind"] in set(kinds)
+    ):
         return False
     data = element.get("data")
     return isinstance(data, list) and all(isinstance(part, list) for part in data)
@@ -92,7 +99,9 @@ def flatten(elements: list, *, kinds: Iterable[str] = (), depth: int = 0) -> lis
             continue
         if element.get("title"):
             found.append({"kind": "text", "data": str(element["title"])})
-        found += flatten([e for part in element["data"] for e in part], kinds=kinds, depth=depth + 1)
+        found += flatten(
+            [e for part in element["data"] for e in part], kinds=kinds, depth=depth + 1
+        )
         if element.get("caption"):
             found.append(note(str(element["caption"])))
     return found
@@ -139,7 +148,9 @@ def _check_container(element: dict, kinds: frozenset[str], depth: int) -> list[s
     part = "column" if kind == "columns" else "row"
     for i, items in enumerate(data):
         for j, item in enumerate(items):
-            problems += [f"{part} {i}, element {j}: {p}" for p in _check(item, kinds, depth + 1)]
+            problems += [
+                f"{part} {i}, element {j}: {p}" for p in _check(item, kinds, depth + 1)
+            ]
     return problems
 
 
@@ -165,7 +176,11 @@ def _check(element: object, kinds: frozenset[str], depth: int) -> list[str]:
 
 
 def _check_table(found: object) -> list[str]:
-    if not isinstance(found, dict) or not isinstance(found.get("columns"), list) or not isinstance(found.get("rows"), list):
+    if (
+        not isinstance(found, dict)
+        or not isinstance(found.get("columns"), list)
+        or not isinstance(found.get("rows"), list)
+    ):
         return ["needs 'columns' and 'rows' lists"]
     width = len(found["columns"])
     if any(not isinstance(row, list) or len(row) != width for row in found["rows"]):

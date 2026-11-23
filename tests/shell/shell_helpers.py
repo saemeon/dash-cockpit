@@ -14,7 +14,9 @@ def load_example(name: str) -> object:
     """Return a module of the example, imported by path (the example is not a package)."""
     sys.path.insert(0, str(EXAMPLE))
     try:
-        spec = importlib.util.spec_from_file_location(f"random_walk_{name}", EXAMPLE / f"{name}.py")
+        spec = importlib.util.spec_from_file_location(
+            f"random_walk_{name}", EXAMPLE / f"{name}.py"
+        )
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
     finally:
@@ -23,11 +25,19 @@ def load_example(name: str) -> object:
 
 
 def pid(id_: object) -> str:
-    return id_ if isinstance(id_, str) else json.dumps(id_, sort_keys=True, separators=(",", ":"))
+    return (
+        id_
+        if isinstance(id_, str)
+        else json.dumps(id_, sort_keys=True, separators=(",", ":"))
+    )
 
 
 def item(id_: object, name: str, value: object = None, *, out: bool = False) -> dict:
-    return {"id": id_, "property": name} if out else {"id": id_, "property": name, "value": value}
+    return (
+        {"id": id_, "property": name}
+        if out
+        else {"id": id_, "property": name, "value": value}
+    )
 
 
 def key_of(app: object, *fragments: str) -> str:
@@ -36,12 +46,27 @@ def key_of(app: object, *fragments: str) -> str:
     return found[0]
 
 
-def dispatch(app: object, key: str, inputs: list, state: list, outputs: object, changed: list[str]) -> dict:
+def dispatch(
+    app: object,
+    key: str,
+    inputs: list,
+    state: list,
+    outputs: object,
+    changed: list[str],
+) -> dict:
     """Return a callback's response by ``id`` ({} for no update)."""
-    body = {"output": key, "outputs": outputs, "inputs": inputs, "state": state, "changedPropIds": changed}
+    body = {
+        "output": key,
+        "outputs": outputs,
+        "inputs": inputs,
+        "state": state,
+        "changedPropIds": changed,
+    }
     response = app.server.test_client().post("/_dash-update-component", json=body)
     assert response.status_code in (200, 204), response.data[:500]
-    return response.get_json().get("response", {}) if response.status_code == 200 else {}
+    return (
+        response.get_json().get("response", {}) if response.status_code == 200 else {}
+    )
 
 
 def to_json(component: object) -> object:
@@ -77,22 +102,59 @@ class Browser:
 
     def hydrate(self, search: str) -> dict:
         key = key_of(self.app, "..ck-state.data...ck-url.pathname")
-        outputs = [item("ck-state", "data", out=True), item("ck-url", "pathname", out=True), item("ck-notes", "children", out=True)]
-        return dispatch(self.app, key, [item("ck-url", "search", search)], [item("ck-state", "data", None)], outputs, ["ck-url.search"])
+        outputs = [
+            item("ck-state", "data", out=True),
+            item("ck-url", "pathname", out=True),
+            item("ck-notes", "children", out=True),
+        ]
+        return dispatch(
+            self.app,
+            key,
+            [item("ck-url", "search", search)],
+            [item("ck-state", "data", None)],
+            outputs,
+            ["ck-url.search"],
+        )
 
     def page(self, state: dict, pathname: str = "/", drawn: list | None = None) -> dict:
         key = key_of(self.app, "..ck-main.children")
-        outputs = [item(i, p, out=True) for i, p in (("ck-main", "children"), ("ck-navbar", "children"), ("ck-nav", "children"), ("ck-drawn", "data"))]
+        outputs = [
+            item(i, p, out=True)
+            for i, p in (
+                ("ck-main", "children"),
+                ("ck-navbar", "children"),
+                ("ck-nav", "children"),
+                ("ck-drawn", "data"),
+            )
+        ]
         inputs = [item("ck-url", "pathname", pathname), item("ck-state", "data", state)]
-        return dispatch(self.app, key, inputs, [item("ck-drawn", "data", drawn)], outputs, ["ck-state.data"])
+        return dispatch(
+            self.app,
+            key,
+            inputs,
+            [item("ck-drawn", "data", drawn)],
+            outputs,
+            ["ck-state.data"],
+        )
 
     def router(
-        self, state: dict, held: dict[str, dict], live: str | None = None, widths: dict | None = None, changed: str = "ck-state.data", theme: str | None = None
+        self,
+        state: dict,
+        held: dict[str, dict],
+        live: str | None = None,
+        widths: dict | None = None,
+        changed: str = "ck-state.data",
+        theme: str | None = None,
     ) -> dict[str, dict]:
         """Return the new ``resolved`` data by node, for the tiles present (``held``: node -> data; ``live``: the tile whose slider is held; ``widths``: ``ck-width``; ``theme``: ``ck-theme``)."""
         key = key_of(self.app, '"role":"resolved"')
         ids = [cid(n, "resolved") for n in held]
-        inputs = [item("ck-state", "data", state), item("ck-live", "data", live), item("ck-width", "data", widths), item("ck-theme", "data", theme)]
+        inputs = [
+            item("ck-state", "data", state),
+            item("ck-live", "data", live),
+            item("ck-width", "data", widths),
+            item("ck-theme", "data", theme),
+        ]
         response = dispatch(
             self.app, key, inputs, [[item(i, "data", held[i["node"]]) for i in ids]], [item(i, "data", out=True) for i in ids], [changed],
         )  # fmt: skip
@@ -100,23 +162,35 @@ class Browser:
 
     def tile(self, state: dict, node: str, resolved: dict | None = None) -> list:
         # the tile callback's own output (a refresh writes the body too, allow_duplicate: "@<hash>")
-        key = next(k for k in self.app.callback_map if '"role":"body"' in k and "@" not in k)
+        key = next(
+            k for k in self.app.callback_map if '"role":"body"' in k and "@" not in k
+        )
         response = dispatch(
             self.app, key, [item(cid(node, "resolved"), "data", resolved)], [item("ck-state", "data", state)],
             item(cid(node, "body"), "children", out=True), [pid(cid(node, "resolved")) + ".data"],
         )  # fmt: skip
         return response[pid(cid(node, "body"))]["children"]
 
-    def sync(self, state: dict, present: list[tuple[dict, object]], changed: dict) -> dict | None:
+    def sync(
+        self, state: dict, present: list[tuple[dict, object]], changed: dict
+    ) -> dict | None:
         key = self.by_input("control")
         inputs = [[item(i, "value", v) for i, v in present]]
         states = [item("ck-state", "data", state), item("ck-rev", "data", 0)]
         outputs = [item("ck-state", "data", out=True), item("ck-rev", "data", out=True)]
-        response = dispatch(self.app, key, inputs, states, outputs, [pid(changed) + ".value"])
+        response = dispatch(
+            self.app, key, inputs, states, outputs, [pid(changed) + ".value"]
+        )
         self.rev = response.get("ck-rev", {}).get("data")
         return response.get("ck-state", {}).get("data")
 
-    def event(self, state: dict, figures: list[tuple[dict, object]], actions: list[tuple[dict, object]], changed: str) -> tuple[dict | None, int | None]:
+    def event(
+        self,
+        state: dict,
+        figures: list[tuple[dict, object]],
+        actions: list[tuple[dict, object]],
+        changed: str,
+    ) -> tuple[dict | None, int | None]:
         """Return the state and revision after a figure's click (``(id, clickData)``) or an action's click (``(id, n_clicks)``)."""
         state, rev, _ = self.events(state, changed, figures=figures, actions=actions)
         return state, rev
@@ -138,39 +212,107 @@ class Browser:
             [item(i, "value", v) for i, v in releases], [item(i, "drag_value", d) for i, d, _ in drags],
             [item(i, "value", v) for i, _, v in drags], item("ck-relayout", "data", relayout),
         ]  # fmt: skip
-        states = [item("ck-state", "data", state), item("ck-rev", "data", 0), item("ck-live", "data", live)]
-        outputs = [item("ck-state", "data", out=True), item("ck-rev", "data", out=True), item("ck-live", "data", out=True)]
-        response = dispatch(self.app, key, inputs, states, outputs, [changed] if isinstance(changed, str) else changed)
-        return response.get("ck-state", {}).get("data"), response.get("ck-rev", {}).get("data"), response.get("ck-live", {"data": {}}).get("data")
+        states = [
+            item("ck-state", "data", state),
+            item("ck-rev", "data", 0),
+            item("ck-live", "data", live),
+        ]
+        outputs = [
+            item("ck-state", "data", out=True),
+            item("ck-rev", "data", out=True),
+            item("ck-live", "data", out=True),
+        ]
+        response = dispatch(
+            self.app,
+            key,
+            inputs,
+            states,
+            outputs,
+            [changed] if isinstance(changed, str) else changed,
+        )
+        return (
+            response.get("ck-state", {}).get("data"),
+            response.get("ck-rev", {}).get("data"),
+            response.get("ck-live", {"data": {}}).get("data"),
+        )
 
-    def follow(self, state: dict, drawn: list[tuple[dict, object]]) -> dict[tuple[str, str], object]:
+    def follow(
+        self, state: dict, drawn: list[tuple[dict, object]]
+    ) -> dict[tuple[str, str], object]:
         """Return the new values of the drawn controls ``(id, value)`` after a revision, by ``(node, key)``."""
         key = self.by_input("rev")
         response = dispatch(
             self.app, key, [item("ck-rev", "data", 1)], [item("ck-state", "data", state), [item(i, "value", v) for i, v in drawn]],
             [item(i, "value", out=True) for i, _ in drawn], ["ck-rev.data"],
         )  # fmt: skip
-        return {(json.loads(k)["node"], json.loads(k)["key"]): v["value"] for k, v in response.items()}
+        return {
+            (json.loads(k)["node"], json.loads(k)["key"]): v["value"]
+            for k, v in response.items()
+        }
 
-    def settings(self, state: dict, node: str, menus: list[str] | None = None, place: str | None = None) -> dict:
+    def settings(
+        self,
+        state: dict,
+        node: str,
+        menus: list[str] | None = None,
+        place: str | None = None,
+    ) -> dict:
         """Return the response of the settings callback after a click on a node's Settings (``menus``: the nodes whose Settings are drawn; ``place``: ``ck-place``)."""
         from dash_cockpit.shell.callbacks import PANEL
 
         # open_settings: the one callback writing the drawer and ck-open
-        key = next(k for k in self.app.callback_map if k.startswith("..ck-drawer.opened") and "ck-open.data" in k)
+        key = next(
+            k
+            for k in self.app.callback_map
+            if k.startswith("..ck-drawer.opened") and "ck-open.data" in k
+        )
         ids = [cid(n, "menu", "settings") for n in (menus or [node])]
         inputs = [[item(m, "n_clicks", 1 if m["node"] == node else 0) for m in ids]]
-        outputs = [*(item(i, p, out=True) for i, p in PANEL), item("ck-open", "data", out=True)]
-        return dispatch(self.app, key, inputs, [item("ck-state", "data", state), item("ck-place", "data", place)], outputs, [pid(cid(node, "menu", "settings")) + ".n_clicks"])
+        outputs = [
+            *(item(i, p, out=True) for i, p in PANEL),
+            item("ck-open", "data", out=True),
+        ]
+        return dispatch(
+            self.app,
+            key,
+            inputs,
+            [item("ck-state", "data", state), item("ck-place", "data", place)],
+            outputs,
+            [pid(cid(node, "menu", "settings")) + ".n_clicks"],
+        )
 
     def link(self, state: dict, pathname: str, *, follow: bool = False) -> str:
         """Return the link "Copy link" writes for a state shown at a path."""
         key = key_of(self.app, "..ck-copy.content")
-        states = [item("ck-state", "data", state), item("ck-url", "pathname", pathname), item("ck-url", "href", "http://localhost:8050" + pathname), item("ck-sparse", "checked", follow)]
-        outputs = [item("ck-copy", "content", out=True), item("ck-link", "href", out=True), item("ck-notes", "children", out=True)]
-        return dispatch(self.app, key, [item("ck-copy", "n_clicks", 1)], states, outputs, ["ck-copy.n_clicks"])["ck-copy"]["content"]
+        states = [
+            item("ck-state", "data", state),
+            item("ck-url", "pathname", pathname),
+            item("ck-url", "href", "http://localhost:8050" + pathname),
+            item("ck-sparse", "checked", follow),
+        ]
+        outputs = [
+            item("ck-copy", "content", out=True),
+            item("ck-link", "href", out=True),
+            item("ck-notes", "children", out=True),
+        ]
+        return dispatch(
+            self.app,
+            key,
+            [item("ck-copy", "n_clicks", 1)],
+            states,
+            outputs,
+            ["ck-copy.n_clicks"],
+        )["ck-copy"]["content"]
 
     def by_input(self, role: str, key: str = "") -> str:
-        found = [k for k, v in self.app.callback_map.items() if any((f'"role":"{role}"' in i["id"] or i["id"] == f"ck-{role}") and (not key or f'"key":"{key}"' in i["id"]) for i in v["inputs"])]
+        found = [
+            k
+            for k, v in self.app.callback_map.items()
+            if any(
+                (f'"role":"{role}"' in i["id"] or i["id"] == f"ck-{role}")
+                and (not key or f'"key":"{key}"' in i["id"])
+                for i in v["inputs"]
+            )
+        ]
         assert len(found) == 1, (role, key, found)
         return found[0]

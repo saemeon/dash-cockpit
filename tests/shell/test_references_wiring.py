@@ -14,7 +14,10 @@ def _browser() -> Browser:
 
 
 def _held(browser: Browser, state: dict, path: str) -> dict:
-    return {i["node"]: None for i in ids_in(browser.page(state, path)["ck-main"]["children"], "resolved")}
+    return {
+        i["node"]: None
+        for i in ids_in(browser.page(state, path)["ck-main"]["children"], "resolved")
+    }
 
 
 def test_the_reference_is_drawn_chosen_and_followed():
@@ -26,19 +29,46 @@ def test_the_reference_is_drawn_chosen_and_followed():
     groups = list(dict.fromkeys(i["node"] for i in ids_in(navbar, "control")))
     assert groups == ["walk-1", "walk-5"]
     text = json.dumps(to_json(navbar))
-    assert '{"label": "Baseline", "value": "walk-5"}' in text and '{"label": "None", "value": ""}' in text
+    assert (
+        '{"label": "Baseline", "value": "walk-5"}' in text
+        and '{"label": "None", "value": ""}' in text
+    )
     resolved = browser.router(state, _held(browser, state, "/overview"))
-    assert "Compared with" in json.dumps(browser.tile(state, "walk-2", resolved["walk-2"]))
-    assert "last level compared with" in json.dumps(browser.tile(state, "walk-4", resolved["walk-4"]))
+    assert "Compared with" in json.dumps(
+        browser.tile(state, "walk-2", resolved["walk-2"])
+    )
+    assert "last level compared with" in json.dumps(
+        browser.tile(state, "walk-4", resolved["walk-4"])
+    )
     # a change of the baseline re-runs the scenario's tiles
-    changed = browser.sync(state, [(cid("walk-5", "control", "trend"), 0.5)], cid("walk-5", "control", "trend"))
-    assert next(n for n in changed["nodes"] if n["id"] == "walk-5")["values"]["trend"] == 0.5
+    changed = browser.sync(
+        state,
+        [(cid("walk-5", "control", "trend"), 0.5)],
+        cid("walk-5", "control", "trend"),
+    )
+    assert (
+        next(n for n in changed["nodes"] if n["id"] == "walk-5")["values"]["trend"]
+        == 0.5
+    )
     assert set(browser.router(changed, resolved)) == {"walk-2", "walk-4"}
     # no reference: the baseline leaves the sidebar, the level draws one line
-    alone = browser.sync(state, [(cid("walk-1", "control", "compare"), "")], cid("walk-1", "control", "compare"))
-    assert list(dict.fromkeys(i["node"] for i in ids_in(browser.page(alone, "/overview")["ck-navbar"]["children"], "control"))) == ["walk-1"]
+    alone = browser.sync(
+        state,
+        [(cid("walk-1", "control", "compare"), "")],
+        cid("walk-1", "control", "compare"),
+    )
+    assert list(
+        dict.fromkeys(
+            i["node"]
+            for i in ids_in(
+                browser.page(alone, "/overview")["ck-navbar"]["children"], "control"
+            )
+        )
+    ) == ["walk-1"]
     after = browser.router(alone, resolved)
-    assert "Compared with" not in json.dumps(browser.tile(alone, "walk-2", after["walk-2"]))
+    assert "Compared with" not in json.dumps(
+        browser.tile(alone, "walk-2", after["walk-2"])
+    )
 
 
 def test_a_link_round_trip_keeps_the_page_and_the_reference():
@@ -51,8 +81,13 @@ def test_a_link_round_trip_keeps_the_page_and_the_reference():
     opened = fresh.hydrate("?" + urllib.parse.urlsplit(url).query)
     assert opened["ck-url"]["pathname"] == "/detail"
     found = opened["ck-state"]["data"]
-    assert next(n for n in found["nodes"] if n["id"] == "walk-1")["values"]["compare"] == "walk-5"
+    assert (
+        next(n for n in found["nodes"] if n["id"] == "walk-1")["values"]["compare"]
+        == "walk-5"
+    )
     assert next(n for n in found["nodes"] if n["id"] == "walk-5")["values"]["seed"] == 7
     resolved = fresh.router(found, _held(fresh, found, "/detail"))
     assert set(resolved) == {"walk-2", "walk-3", "walk-4"}
-    assert "Compared with" in json.dumps(fresh.tile(found, "walk-2", resolved["walk-2"]))
+    assert "Compared with" in json.dumps(
+        fresh.tile(found, "walk-2", resolved["walk-2"])
+    )

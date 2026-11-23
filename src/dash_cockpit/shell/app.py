@@ -22,9 +22,16 @@ logger = logging.getLogger("dash_cockpit")
 REACT_VERSION = "19.2.4"
 #: The header's choice of where a tile's settings open: a drawer over the page, or
 #: docked beside it (the AppShell's aside).
-PLACE_CHOICES = [{"value": "drawer", "label": "Drawer"}, {"value": "docked", "label": "Docked"}]
+PLACE_CHOICES = [
+    {"value": "drawer", "label": "Drawer"},
+    {"value": "docked", "label": "Docked"},
+]
 #: The header's choice of colour scheme: light, dark, or the system's.
-SCHEME_CHOICES = [{"value": "light", "label": "☀"}, {"value": "dark", "label": "☾"}, {"value": "auto", "label": "Auto"}]
+SCHEME_CHOICES = [
+    {"value": "light", "label": "☀"},
+    {"value": "dark", "label": "☾"},
+    {"value": "auto", "label": "Auto"},
+]
 
 
 class PresetsPlugin(Protocol):
@@ -48,7 +55,11 @@ def load(backends: object) -> tuple[Backends, dict[str, str]]:
 
     Raises ``ValueError`` on two backends with the same id.
     """
-    items = backends if isinstance(backends, Sequence) and not isinstance(backends, str | Mapping) else [backends]
+    items = (
+        backends
+        if isinstance(backends, Sequence) and not isinstance(backends, str | Mapping)
+        else [backends]
+    )
     found: dict[str, Backend] = {}
     lazy: dict[str, Lazy] = {}
     failures: dict[str, str] = {}
@@ -56,7 +67,11 @@ def load(backends: object) -> tuple[Backends, dict[str, str]]:
         try:
             entry = as_lazy(item) or as_backend(item)
         except Exception as error:
-            name = item.get("id") if isinstance(item, Mapping) else getattr(item, "id", None)
+            name = (
+                item.get("id")
+                if isinstance(item, Mapping)
+                else getattr(item, "id", None)
+            )
             failures[str(name or i)] = f"{type(error).__name__}: {error}"
             logger.exception("backend %s could not be read", name or i)
             continue
@@ -68,14 +83,23 @@ def load(backends: object) -> tuple[Backends, dict[str, str]]:
 
 def navbar(*, mobile: bool = False, desktop: bool = True) -> dict:
     """Return the AppShell's ``navbar``: open or collapsed on small (``mobile``) and large (``desktop``) windows."""
-    return {"width": callbacks.NAVBAR_WIDTH, "breakpoint": callbacks.NAVBAR_BREAKPOINT, "collapsed": {"mobile": not mobile, "desktop": not desktop}}
+    return {
+        "width": callbacks.NAVBAR_WIDTH,
+        "breakpoint": callbacks.NAVBAR_BREAKPOINT,
+        "collapsed": {"mobile": not mobile, "desktop": not desktop},
+    }
 
 
 def content_style(max_width: int | None) -> dict:
     """Return the style of the page's content: at most ``max_width`` pixels wide and centred; None: the full width."""
     if max_width is None:
         return {}
-    return {"maxWidth": f"{max_width}px", "marginLeft": "auto", "marginRight": "auto", "width": "100%"}
+    return {
+        "maxWidth": f"{max_width}px",
+        "marginLeft": "auto",
+        "marginRight": "auto",
+        "width": "100%",
+    }
 
 
 def layout(
@@ -110,8 +134,20 @@ def layout(
             dmc.Group(
                 [
                     # the sidebar's: one burger on small windows, one on large (each its own state)
-                    dmc.Burger(id="ck-burger-mobile", opened=False, hiddenFrom="sm", size="sm", **{"aria-label": "Sidebar"}),
-                    dmc.Burger(id="ck-burger-desktop", opened=True, visibleFrom="sm", size="sm", **{"aria-label": "Sidebar"}),
+                    dmc.Burger(
+                        id="ck-burger-mobile",
+                        opened=False,
+                        hiddenFrom="sm",
+                        size="sm",
+                        **{"aria-label": "Sidebar"},
+                    ),
+                    dmc.Burger(
+                        id="ck-burger-desktop",
+                        opened=True,
+                        visibleFrom="sm",
+                        size="sm",
+                        **{"aria-label": "Sidebar"},
+                    ),
                     dmc.Title(title, order=4),
                     html.Div(id="ck-nav", style={"display": "flex", "gap": "6px"}),
                 ],
@@ -125,10 +161,31 @@ def layout(
                     dmc.Text(id="ck-notes", c="dimmed", size="sm"),
                     *([reports.button()] if report_formats is not None else []),
                     *(presets.header() if presets is not None else []),
-                    dmc.Switch(id="ck-sparse", label="Follow the defaults", size="xs", checked=False),
-                    dmc.SegmentedControl(id="ck-place-choice", data=PLACE_CHOICES, value="drawer", size="xs", **{"aria-label": "Settings panel"}),
-                    dmc.SegmentedControl(id="ck-scheme-choice", data=SCHEME_CHOICES, value="auto", size="xs", **{"aria-label": "Colour scheme"}),
-                    dcc.Clipboard(id="ck-copy", title="Copy link", style={"cursor": "pointer", "fontSize": "18px"}),
+                    dmc.Switch(
+                        id="ck-sparse",
+                        label="Follow the defaults",
+                        size="xs",
+                        checked=False,
+                    ),
+                    dmc.SegmentedControl(
+                        id="ck-place-choice",
+                        data=PLACE_CHOICES,
+                        value="drawer",
+                        size="xs",
+                        **{"aria-label": "Settings panel"},
+                    ),
+                    dmc.SegmentedControl(
+                        id="ck-scheme-choice",
+                        data=SCHEME_CHOICES,
+                        value="auto",
+                        size="xs",
+                        **{"aria-label": "Colour scheme"},
+                    ),
+                    dcc.Clipboard(
+                        id="ck-copy",
+                        title="Copy link",
+                        style={"cursor": "pointer", "fontSize": "18px"},
+                    ),
                     html.A("link", id="ck-link", href="", style={"fontSize": "12px"}),
                 ],
                 gap="sm",
@@ -166,9 +223,23 @@ def layout(
         padding="md",
         id="ck-appshell",
     )  # fmt: skip
-    drawer = dmc.Drawer(html.Div(id="ck-drawer-body"), id="ck-drawer", title="", opened=False, position="right", size="md")
+    drawer = dmc.Drawer(
+        html.Div(id="ck-drawer-body"),
+        id="ck-drawer",
+        title="",
+        opened=False,
+        position="right",
+        size="md",
+    )
     # one dialog for every tile's "About"
-    about = dmc.Modal(html.Div(id="ck-about-body"), id="ck-about", title="", opened=False, centered=True, size="md")
+    about = dmc.Modal(
+        html.Div(id="ck-about-body"),
+        id="ck-about",
+        title="",
+        opened=False,
+        centered=True,
+        size="md",
+    )
     stores = [
         dcc.Location(id="ck-url", refresh=False),
         dcc.Store(id="ck-state"),
@@ -193,7 +264,17 @@ def layout(
         stores.append(dcc.Download(id="ck-report-file"))
         drawer = [drawer, reports.dialog(report_formats)]
     dialogs = presets.dialogs() if presets is not None else []
-    return dmc.MantineProvider([*stores, shell, *(drawer if isinstance(drawer, list) else [drawer]), about, *dialogs], id="ck-provider", forceColorScheme="light")
+    return dmc.MantineProvider(
+        [
+            *stores,
+            shell,
+            *(drawer if isinstance(drawer, list) else [drawer]),
+            about,
+            *dialogs,
+        ],
+        id="ck-provider",
+        forceColorScheme="light",
+    )
 
 
 def build(
@@ -256,8 +337,12 @@ def build(
     no app page, or ``presets`` that is not a plug-in (``header``, ``dialogs``,
     ``register``).
     """
-    if max_width is not None and (isinstance(max_width, bool) or not isinstance(max_width, int) or max_width < 320):
-        raise ValueError(f"max_width is None or pixels, at least 320, not {max_width!r}")
+    if max_width is not None and (
+        isinstance(max_width, bool) or not isinstance(max_width, int) or max_width < 320
+    ):
+        raise ValueError(
+            f"max_width is None or pixels, at least 320, not {max_width!r}"
+        )
     kinds = with_kinds(elements)
     found, failures = load(backends)
     if start is None:
@@ -273,8 +358,12 @@ def build(
         raise ValueError(f"grid is a list of page ids, not {grid!r}")
     if app_pages and (unknown := set(grid) - {p.id for p in app_pages}):
         raise ValueError(f"grid: no page {sorted(unknown)}")
-    if presets is not None and not all(callable(getattr(presets, a, None)) for a in ("header", "dialogs", "register")):
-        raise ValueError(f"presets is dash_cockpit.presets.plugin(store), not {presets!r}")
+    if presets is not None and not all(
+        callable(getattr(presets, a, None)) for a in ("header", "dialogs", "register")
+    ):
+        raise ValueError(
+            f"presets is dash_cockpit.presets.plugin(store), not {presets!r}"
+        )
     plugin = grid_hook.plugin() if grid else None
     # Mantine 9 (dash-mantine-components 3) runs on React 19
     _dash_renderer._set_react_version(REACT_VERSION)
@@ -284,8 +373,23 @@ def build(
     app.index_string = app.index_string.replace("</head>", head + "</head>")
     # the "Report" action, when dash-reportbuilder is installed (extra "report")
     report_formats = reports.available()
-    app.layout = layout(title, failures, report_formats=report_formats, max_width=max_width, presets=presets)
-    callbacks.register(app, found, initial, renderers=renderers or {}, elements=kinds, report_dialog=report_formats is not None, pages=app_pages, grid=frozenset(grid))
+    app.layout = layout(
+        title,
+        failures,
+        report_formats=report_formats,
+        max_width=max_width,
+        presets=presets,
+    )
+    callbacks.register(
+        app,
+        found,
+        initial,
+        renderers=renderers or {},
+        elements=kinds,
+        report_dialog=report_formats is not None,
+        pages=app_pages,
+        grid=frozenset(grid),
+    )
     if plugin is not None:
         plugin.draw.register(app)
     if presets is not None:

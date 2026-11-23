@@ -29,7 +29,9 @@ def deployment() -> dict[str, object]:
         locale = request.accept_languages.best
         if isinstance(locale, str) and locale:
             found["locale"] = locale[:MAX_TEXT]
-        request_id = request.headers.get("X-Request-ID") or getattr(g, "cockpit_request_id", None)
+        request_id = request.headers.get("X-Request-ID") or getattr(
+            g, "cockpit_request_id", None
+        )
         if isinstance(request_id, str) and request_id:
             found["request_id"] = request_id[:MAX_TEXT]
         return found

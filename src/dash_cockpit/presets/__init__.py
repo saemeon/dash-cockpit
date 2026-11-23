@@ -10,7 +10,17 @@ import importlib as _importlib
 from dash_cockpit.presets import actions, store
 from dash_cockpit.presets.store import FileStore, MemoryStore, Store, safe_name
 
-__all__ = ["FileStore", "MemoryStore", "Plugin", "Store", "actions", "plugin", "safe_name", "store", "ui"]
+__all__ = [
+    "FileStore",
+    "MemoryStore",
+    "Plugin",
+    "Store",
+    "actions",
+    "plugin",
+    "safe_name",
+    "store",
+    "ui",
+]
 
 
 def __getattr__(name: str) -> object:

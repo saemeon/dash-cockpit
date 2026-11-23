@@ -14,12 +14,37 @@ WALK = as_backend(
         "id": "walk",
         "title": "Walk",
         "version": 3,
-        "groups": {"series": {"label": "Series", "controls": [{"key": "seed", "label": "Seed", "kind": "number", "default": 1}, {"key": "months", "label": "Months", "kind": "number", "default": 60}]}},
+        "groups": {
+            "series": {
+                "label": "Series",
+                "controls": [
+                    {"key": "seed", "label": "Seed", "kind": "number", "default": 1},
+                    {
+                        "key": "months",
+                        "label": "Months",
+                        "kind": "number",
+                        "default": 60,
+                    },
+                ],
+            }
+        },
         "views": {"line": {"label": "Line", "run": lambda v, c: []}},
     }
 )
 BACKENDS = {"walk": WALK}
-STATE = {"v": 1, "nodes": [{"id": "walk-1", "backend": "walk", "group": "series", "values": {"seed": 7}}, {"id": "walk-2", "backend": "walk", "view": "line", "parent": "walk-1", "values": {}}]}
+STATE = {
+    "v": 1,
+    "nodes": [
+        {"id": "walk-1", "backend": "walk", "group": "series", "values": {"seed": 7}},
+        {
+            "id": "walk-2",
+            "backend": "walk",
+            "view": "line",
+            "parent": "walk-1",
+            "values": {},
+        },
+    ],
+}
 
 
 def test_label_and_value():
@@ -28,13 +53,21 @@ def test_label_and_value():
     assert actions.key_of(actions.value("team", "a/b")) == ("team", "a/b")
 
 
-@pytest.mark.parametrize("bad", [None, 3, "", "not json", "[1]", '{"group": 1, "name": "x"}', '{"name": "x"}'])
+@pytest.mark.parametrize(
+    "bad",
+    [None, 3, "", "not json", "[1]", '{"group": 1, "name": "x"}', '{"name": "x"}'],
+)
 def test_key_of_refuses_what_is_no_value(bad):
     assert actions.key_of(bad) is None
 
 
 def test_options_list_the_store():
-    store = MemoryStore([write_preset(STATE, BACKENDS, group="", name="A"), write_preset(STATE, BACKENDS, group="t", name="B")])
+    store = MemoryStore(
+        [
+            write_preset(STATE, BACKENDS, group="", name="A"),
+            write_preset(STATE, BACKENDS, group="t", name="B"),
+        ]
+    )
     assert actions.options(store) == [
         {"value": '{"group": "", "name": "A"}', "label": "A"},
         {"value": '{"group": "t", "name": "B"}', "label": "t / B"},
@@ -43,8 +76,20 @@ def test_options_list_the_store():
 
 def test_destination(tmp_path):
     assert actions.destination(MemoryStore()) == "Saves ungrouped."
-    assert actions.destination(FileStore(tmp_path, writable_groups=lambda: ["user:a"], save_group=lambda: "user:a")) == "Saves to: user:a"
-    assert actions.destination(FileStore(tmp_path, writable_groups=list)) == "You may not save presets here."
+    assert (
+        actions.destination(
+            FileStore(
+                tmp_path,
+                writable_groups=lambda: ["user:a"],
+                save_group=lambda: "user:a",
+            )
+        )
+        == "Saves to: user:a"
+    )
+    assert (
+        actions.destination(FileStore(tmp_path, writable_groups=list))
+        == "You may not save presets here."
+    )
 
 
 def test_save_pins_the_state():
@@ -59,7 +104,14 @@ def test_save_pins_the_state():
     assert stored["state"]["nodes"][0]["v"] == 3
 
 
-@pytest.mark.parametrize(("name", "message"), [(None, "Enter a name."), ("   ", "Enter a name."), ("x" * 201, "A name has at most 200 characters.")])
+@pytest.mark.parametrize(
+    ("name", "message"),
+    [
+        (None, "Enter a name."),
+        ("   ", "Enter a name."),
+        ("x" * 201, "A name has at most 200 characters."),
+    ],
+)
 def test_save_refuses_a_bad_name(name, message):
     store = MemoryStore()
     assert actions.save(store, STATE, BACKENDS, name) == (None, message)
@@ -68,16 +120,24 @@ def test_save_refuses_a_bad_name(name, message):
 
 def test_save_refuses_without_a_save_group(tmp_path):
     store = FileStore(tmp_path, writable_groups=list)
-    assert actions.save(store, STATE, BACKENDS, "X") == (None, "You may not save presets here.")
+    assert actions.save(store, STATE, BACKENDS, "X") == (
+        None,
+        "You may not save presets here.",
+    )
 
 
 def test_save_without_a_state():
-    assert actions.save(MemoryStore(), None, BACKENDS, "X") == (None, "Nothing to save yet.")
+    assert actions.save(MemoryStore(), None, BACKENDS, "X") == (
+        None,
+        "Nothing to save yet.",
+    )
 
 
 def test_save_over_a_seeded_preset_is_a_message(tmp_path):
     seeded = write_preset(STATE, BACKENDS, group="", name="Shipped")
-    store = FileStore(tmp_path, seed=[seeded], visible=lambda: [""], writable_groups=lambda: [""])
+    store = FileStore(
+        tmp_path, seed=[seeded], visible=lambda: [""], writable_groups=lambda: [""]
+    )
     chosen, message = actions.save(store, STATE, BACKENDS, "Shipped")
     assert chosen is None and message.startswith("Not saved:") and "seeded" in message
 
@@ -94,7 +154,11 @@ def test_load_reads_the_state():
 def test_load_messages():
     store = MemoryStore()
     assert actions.load(store, None) == (None, "Choose a preset.", [])
-    assert actions.load(store, actions.value("t", "ghost")) == (None, "No preset t / ghost.", [])
+    assert actions.load(store, actions.value("t", "ghost")) == (
+        None,
+        "No preset t / ghost.",
+        [],
+    )
 
 
 class _Junk:
@@ -113,21 +177,31 @@ def test_load_keeps_the_notes_of_the_limits():
     raw = write_preset(STATE, BACKENDS, group="", name="X")
     raw["state"]["nodes"].append({"id": "no backend"})
     store = MemoryStore()
-    store._presets[("", "X")] = raw  # written past the store's check, as a hand-edited file would be
+    store._presets[("", "X")] = (
+        raw  # written past the store's check, as a hand-edited file would be
+    )
     state, message, notes = actions.load(store, actions.value("", "X"))
     assert len(state["nodes"]) == 2 and message == "Loaded: X" and len(notes) == 1
 
 
 def test_delete_and_deletable(tmp_path):
     seeded = write_preset(STATE, BACKENDS, group="", name="Shipped")
-    store = FileStore(tmp_path, seed=[seeded], visible=lambda: [""], writable_groups=lambda: [""])
+    store = FileStore(
+        tmp_path, seed=[seeded], visible=lambda: [""], writable_groups=lambda: [""]
+    )
     actions.save(store, STATE, BACKENDS, "Mine")
     assert actions.deletable(store, actions.value("", "Mine"))
     assert not actions.deletable(store, actions.value("", "Shipped"))
     assert not actions.deletable(store, None)
     assert actions.delete(store, actions.value("", "Mine")) == (True, "Deleted: Mine")
-    assert actions.delete(store, actions.value("", "Mine")) == (False, "No preset Mine.")
+    assert actions.delete(store, actions.value("", "Mine")) == (
+        False,
+        "No preset Mine.",
+    )
     deleted, message = actions.delete(store, actions.value("", "Shipped"))
     assert not deleted and "seeded" in message
     assert actions.delete(store, "junk") == (False, "Choose a preset.")
-    assert json.loads(actions.options(store)[0]["value"]) == {"group": "", "name": "Shipped"}
+    assert json.loads(actions.options(store)[0]["value"]) == {
+        "group": "",
+        "name": "Shipped",
+    }

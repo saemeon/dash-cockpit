@@ -75,7 +75,11 @@ def as_backends(backends: object) -> Mapping[str, Backend]:
     """Return backends by id: a mapping of ``Backend`` by id as it is (the shell's, lazy on lookup), else from one backend or a list of them (a ``Lazy`` is loaded)."""
     if isinstance(backends, Mapping) and "id" not in backends:
         return backends
-    items = backends if isinstance(backends, Sequence) and not isinstance(backends, str) else [backends]
+    items = (
+        backends
+        if isinstance(backends, Sequence) and not isinstance(backends, str)
+        else [backends]
+    )
     found = {}
     for item in items:
         lazy = as_lazy(item)
@@ -89,10 +93,20 @@ def tiles(state: State, page: str | None = None) -> list[str]:
     if page is None:
         return [n["id"] for n in state["nodes"] if not is_group(n)]
     nodes = index(state)
-    return [i for i in on_page(state, page_of(state, "/" + page)) if not is_group(nodes[i])]
+    return [
+        i for i in on_page(state, page_of(state, "/" + page)) if not is_group(nodes[i])
+    ]
 
 
-def recipe(state: State, backends: object, order: Sequence[str] | None = None, *, page: str | None = None, title: str = "Report", created: str | None = None) -> dict:
+def recipe(
+    state: State,
+    backends: object,
+    order: Sequence[str] | None = None,
+    *,
+    page: str | None = None,
+    title: str = "Report",
+    created: str | None = None,
+) -> dict:
     """Return a report recipe: the tiles in order with the pinned state they need.
 
     Parameters
@@ -112,7 +126,9 @@ def recipe(state: State, backends: object, order: Sequence[str] | None = None, *
     """
     found = as_backends(backends)
     ids = list(order) if order is not None else tiles(state, page)
-    stamp = created or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    stamp = created or datetime.datetime.now(datetime.timezone.utc).strftime(
+        "%Y-%m-%dT%H:%M:%SZ"
+    )
     return write_recipe(state, found, ids, title=title, created=stamp)
 
 
@@ -157,7 +173,11 @@ def _page(state: State, node_id: str) -> str | None:
     """Return the page a tile sits on: its root group, else the first page."""
     nodes, _ = chain(state, node_id)
     root = nodes[0] if nodes else None
-    return root["id"] if root is not None and is_group(root) and not root.get("parent") else page_of(state, None)
+    return (
+        root["id"]
+        if root is not None and is_group(root) and not root.get("parent")
+        else page_of(state, None)
+    )
 
 
 def _cell(value: object) -> str:
@@ -172,16 +192,24 @@ def _rendered(element: Element, renderers: Renderers, node_id: str) -> bytes | N
     """Return the image a project renderer draws of a figure's table, or None."""
     renderer = renderers.get(element.get("export_kind", ""))
     data = element.get("table")
-    if renderer is None or renderer[0].lower() not in IMAGES or not isinstance(data, dict):
+    if (
+        renderer is None
+        or renderer[0].lower() not in IMAGES
+        or not isinstance(data, dict)
+    ):
         return None
     try:
         return renderer[1](data, str(element.get("title", "")))
     except Exception:
-        logger.exception("renderer %s failed: node=%s", element.get("export_kind"), node_id)
+        logger.exception(
+            "renderer %s failed: node=%s", element.get("export_kind"), node_id
+        )
         return None
 
 
-def _mapped(element: object, renderers: Renderers, node_id: str, kinds: Kinds) -> tuple[list, str | None]:
+def _mapped(
+    element: object, renderers: Renderers, node_id: str, kinds: Kinds
+) -> tuple[list, str | None]:
     """Return the report elements of one element, and a note when it is skipped."""
     if not isinstance(element, dict):
         return [], "an element that is not a dict skipped"
@@ -197,10 +225,19 @@ def _mapped(element: object, renderers: Renderers, node_id: str, kinds: Kinds) -
     try:
         if kind == "figure":
             image = _rendered(element, renderers, node_id)
-            return [FigureElement(figure=data, image=image, title=title, caption=caption)], None
+            return [
+                FigureElement(figure=data, image=image, title=title, caption=caption)
+            ], None
         if kind == "table":
             rows = [[_cell(v) for v in row] for row in data["rows"]]
-            return [TableElement([str(c) for c in data["columns"]], rows, title=title, caption=caption)], None
+            return [
+                TableElement(
+                    [str(c) for c in data["columns"]],
+                    rows,
+                    title=title,
+                    caption=caption,
+                )
+            ], None
         if kind == "text":
             heading = [HeadingElement(title, level=3)] if title else []
             return [*heading, ParagraphElement(str(data))], None
@@ -208,15 +245,32 @@ def _mapped(element: object, renderers: Renderers, node_id: str, kinds: Kinds) -
             return [CaptionElement(str(data))], None
         # a kind of the project's: its table, the data it shows
         found = element.get("table")
-        if isinstance(found, dict) and isinstance(found.get("columns"), list) and isinstance(found.get("rows"), list):
+        if (
+            isinstance(found, dict)
+            and isinstance(found.get("columns"), list)
+            and isinstance(found.get("rows"), list)
+        ):
             rows = [[_cell(v) for v in row] for row in found["rows"]]
-            return [TableElement([str(c) for c in found["columns"]], rows, title=title, caption=caption)], None
+            return [
+                TableElement(
+                    [str(c) for c in found["columns"]],
+                    rows,
+                    title=title,
+                    caption=caption,
+                )
+            ], None
     except (TypeError, ValueError, KeyError) as error:
         return [], f"a {kind} could not be written ({type(error).__name__})"
     return [], f"an element of kind {kind!r} without a table skipped"
 
 
-def elements(found: dict, backends: object, *, renderers: Renderers | None = None, kinds: Kinds | None = None) -> tuple[list, list[str]]:
+def elements(
+    found: dict,
+    backends: object,
+    *,
+    renderers: Renderers | None = None,
+    kinds: Kinds | None = None,
+) -> tuple[list, list[str]]:
     """Return the report elements of a read recipe: per tile a heading and its export elements, and notes.
 
     A recipe over several pages gets a heading (level 1) where the page changes. A tile
@@ -240,17 +294,27 @@ def elements(found: dict, backends: object, *, renderers: Renderers | None = Non
         node = nodes[node_id]
         if several and on[node_id] != current:
             current = on[node_id]
-            items.append(HeadingElement(_title(nodes[current], known) if current in nodes else "Tiles", level=1))
+            items.append(
+                HeadingElement(
+                    _title(nodes[current], known) if current in nodes else "Tiles",
+                    level=1,
+                )
+            )
         name = _title(node, known)
         result = run_node(state, node_id, known, export=True, memo=memo)
         if all(isinstance(e, dict) and e.get("kind") == "note" for e in result):
-            notes.append(f"{name}: " + ("; ".join(str(e.get("data")) for e in result) or "nothing to show"))
+            notes.append(
+                f"{name}: "
+                + ("; ".join(str(e.get("data")) for e in result) or "nothing to show")
+            )
             continue
         items.append(HeadingElement(name, level=2))
         # a container's elements, in order (a project kind of its name stays whole)
         for element in flatten(result, kinds=kinds or {}):
             if isinstance(element, dict) and element.get("title") == name:
-                element = {k: v for k, v in element.items() if k != "title"}  # said by the heading
+                element = {
+                    k: v for k, v in element.items() if k != "title"
+                }  # said by the heading
             mapped, problem = _mapped(element, renderers or {}, node_id, kinds or {})
             items += mapped
             if problem:
@@ -269,7 +333,13 @@ def _backend(fmt: str, title: str, template: object) -> object:
 
 
 def build_report(
-    source: object, backends: object, *, fmt: str = "docx", renderers: Renderers | None = None, kinds: Kinds | None = None, template: object = None
+    source: object,
+    backends: object,
+    *,
+    fmt: str = "docx",
+    renderers: Renderers | None = None,
+    kinds: Kinds | None = None,
+    template: object = None,
 ) -> bytes:
     """Return a report as the bytes of a file: each tile of the recipe run for export, in order; the tiles that could not be shown listed in a note at the end.
 
@@ -305,7 +375,9 @@ def build_report(
     title = found["title"] or "Report"
     report = Report(title=title)
     if fmt == "pptx":
-        report.add(HeadingElement(title, level=1))  # the backend writes no title of its own
+        report.add(
+            HeadingElement(title, level=1)
+        )  # the backend writes no title of its own
     for item in items:
         report.add(item)
     notes = read_notes + notes

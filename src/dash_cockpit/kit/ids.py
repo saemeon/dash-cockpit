@@ -15,7 +15,23 @@ TYPE = "ck"
 #: them (key: the section's name, prefixed ``from:`` for inherited controls). A part of
 #: an element that emits events has the role ``el`` and four more keys (``part``). A
 #: group's choice of layout template: ``layout``.
-ROLES = ("tile", "resolved", "body", "control", "box", "action", "el", "item", "menu", "custom", "interval", "own", "section", "sections", "layout")
+ROLES = (
+    "tile",
+    "resolved",
+    "body",
+    "control",
+    "box",
+    "action",
+    "el",
+    "item",
+    "menu",
+    "custom",
+    "interval",
+    "own",
+    "section",
+    "sections",
+    "layout",
+)
 
 
 def cid(node: str, role: str, key: str = "") -> dict:
@@ -34,7 +50,14 @@ def pattern(role: str, *, node: object = ALL, key: object = ALL) -> dict:
 ON = ("click", "release", "drag")
 
 
-def part(element_id: dict, target: str, action: str, *, on: str = "click", drawn: object = None) -> dict:
+def part(
+    element_id: dict,
+    target: str,
+    action: str,
+    *,
+    on: str = "click",
+    drawn: object = None,
+) -> dict:
     """Return the id of a part of an element that emits events: the element's node and key, role ``el``, and the part's ``target``, ``action``, ``on`` and ``drawn``.
 
     Parameters
@@ -61,7 +84,16 @@ def part(element_id: dict, target: str, action: str, *, on: str = "click", drawn
 
 def part_pattern(on: str) -> dict:
     """Return the pattern of the parts that emit on ``on`` (one of ``ON``), for callbacks."""
-    return {"type": TYPE, "node": ALL, "role": "el", "key": ALL, "target": ALL, "action": ALL, "on": on, "drawn": ALL}
+    return {
+        "type": TYPE,
+        "node": ALL,
+        "role": "el",
+        "key": ALL,
+        "target": ALL,
+        "action": ALL,
+        "on": on,
+        "drawn": ALL,
+    }
 
 
 def redrawn(id_: dict, value: object) -> bool:
@@ -70,5 +102,11 @@ def redrawn(id_: dict, value: object) -> bool:
         drawn = json.loads(id_.get("drawn", "null"))
     except (TypeError, ValueError):
         return False
-    numbers = all(isinstance(v, int | float) and not isinstance(v, bool) for v in (drawn, value))
-    return drawn == value if numbers else json.dumps(drawn, sort_keys=True) == json.dumps(value, sort_keys=True)
+    numbers = all(
+        isinstance(v, int | float) and not isinstance(v, bool) for v in (drawn, value)
+    )
+    return (
+        drawn == value
+        if numbers
+        else json.dumps(drawn, sort_keys=True) == json.dumps(value, sort_keys=True)
+    )

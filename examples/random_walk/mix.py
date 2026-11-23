@@ -30,18 +30,54 @@ def _valid_locks(value: object) -> str | None:
     """Return why a value is no set of locks (walk -> a weight from 0 to 100), or None."""
     if not isinstance(value, dict):
         return "locks are an object"
-    if any(k not in WALKS or isinstance(w, bool) or not isinstance(w, int | float) or not 0 <= w <= 100 for k, w in value.items()):
+    if any(
+        k not in WALKS
+        or isinstance(w, bool)
+        or not isinstance(w, int | float)
+        or not 0 <= w <= 100
+        for k, w in value.items()
+    ):
         return "locks are walks with a weight from 0 to 100"
     return None
 
 
 WEIGHTS = [
-    *({"key": f"w_{k}", "label": f"Weight of {label}", "kind": "slider", "default": d, "min": 0, "max": 100, "step": 1} for (k, (label, _)), d in zip(WALKS.items(), (50, 30, 20), strict=True)),
-    {"key": "live", "label": "Rows follow while a slider moves", "kind": "switch", "default": False},
+    *(
+        {
+            "key": f"w_{k}",
+            "label": f"Weight of {label}",
+            "kind": "slider",
+            "default": d,
+            "min": 0,
+            "max": 100,
+            "step": 1,
+        }
+        for (k, (label, _)), d in zip(WALKS.items(), (50, 30, 20), strict=True)
+    ),
+    {
+        "key": "live",
+        "label": "Rows follow while a slider moves",
+        "kind": "switch",
+        "default": False,
+    },
     # the locked walks with the weight each was locked at: written by the rows' events, never drawn
-    {"key": "locks", "label": "Locks", "kind": "json", "default": {}, "hidden": True, "validate": _valid_locks},
+    {
+        "key": "locks",
+        "label": "Locks",
+        "kind": "json",
+        "default": {},
+        "hidden": True,
+        "validate": _valid_locks,
+    },
     # the walk whose weight was set last: written by the rows' events, never drawn
-    {"key": "last", "label": "Set last", "kind": "select", "options": ["", *WALKS], "default": "", "hidden": True},
+    {
+        "key": "last",
+        "label": "Set last",
+        "kind": "select",
+        "options": ["", *WALKS],
+        "default": "",
+        "hidden": True,
+    },
 ]
 # a dashboard (the headline across, the rows across, the mix two thirds wide) or the tiles stacked
 LAYOUTS = {
@@ -74,10 +110,29 @@ def headline(values: dict, context: dict) -> list[dict]:
     figures = [
         {"kind": "text", "data": f"{level[-1]:.1f}", "title": "Mix, last month"},
         {"kind": "text", "data": f"{change:+.1%}", "title": "Over a year"},
-        {"kind": "text", "data": f"{WALKS[top][0]}, {shares[top]:.0%}", "title": "Largest share"},
+        {
+            "kind": "text",
+            "data": f"{WALKS[top][0]}, {shares[top]:.0%}",
+            "title": "Largest share",
+        },
     ]
-    table = {"columns": ["measure", "value"], "rows": [["last level", level[-1]], ["change over a year", change], ["largest share", WALKS[top][0]]]}
-    return [{"kind": "columns", "id": "headline", "data": [[f] for f in figures], "widths": [1, 1, 1], "table": table}]
+    table = {
+        "columns": ["measure", "value"],
+        "rows": [
+            ["last level", level[-1]],
+            ["change over a year", change],
+            ["largest share", WALKS[top][0]],
+        ],
+    }
+    return [
+        {
+            "kind": "columns",
+            "id": "headline",
+            "data": [[f] for f in figures],
+            "widths": [1, 1, 1],
+            "table": table,
+        }
+    ]
 
 
 def rows(values: dict, context: dict) -> list[dict]:
@@ -93,14 +148,42 @@ def rows(values: dict, context: dict) -> list[dict]:
         }
         for k, (label, seed) in WALKS.items()
     ]  # fmt: skip
-    columns = [{"id": "weight", "label": "Weight"}, {"id": "level", "label": "Last level"}, {"id": "share", "label": "Share"}]
-    table = {"columns": ["walk", "weight", "locked", "last level", "share"], "rows": [[k, weights[k], k in locks, walks[k][-1], shares[k]] for k in WALKS]}
-    chips = [{"id": f"lock:{k}", "label": f"{WALKS[k][0]} locked at {locks[k]:g}", "tone": "warn", "removable": True, "tip": "locked"} for k in WALKS if k in locks]
-    chips.append({"id": "total", "label": f"total {sum(weights.values())}", "tone": "neutral"})
-    data = {"columns": columns, "rows": found, "updatemode": "drag" if values["live"] else "mouseup"}
+    columns = [
+        {"id": "weight", "label": "Weight"},
+        {"id": "level", "label": "Last level"},
+        {"id": "share", "label": "Share"},
+    ]
+    table = {
+        "columns": ["walk", "weight", "locked", "last level", "share"],
+        "rows": [[k, weights[k], k in locks, walks[k][-1], shares[k]] for k in WALKS],
+    }
+    chips = [
+        {
+            "id": f"lock:{k}",
+            "label": f"{WALKS[k][0]} locked at {locks[k]:g}",
+            "tone": "warn",
+            "removable": True,
+            "tip": "locked",
+        }
+        for k in WALKS
+        if k in locks
+    ]
+    chips.append(
+        {"id": "total", "label": f"total {sum(weights.values())}", "tone": "neutral"}
+    )
+    data = {
+        "columns": columns,
+        "rows": found,
+        "updatemode": "drag" if values["live"] else "mouseup",
+    }
     return [
         {"kind": "rows", "id": "walks", "data": data, "table": table},
-        {"kind": "chips", "id": "locks", "data": {"items": chips}, "table": {"columns": ["chip"], "rows": [[c["label"]] for c in chips]}},
+        {
+            "kind": "chips",
+            "id": "locks",
+            "data": {"items": chips},
+            "table": {"columns": ["chip"], "rows": [[c["label"]] for c in chips]},
+        },
     ]
 
 
@@ -109,19 +192,39 @@ def level(values: dict, context: dict) -> list[dict]:
     y = context["shared"]["level"]
     fig = go.Figure(go.Scatter(x=list(range(1, MONTHS + 1)), y=y, mode="lines"))
     fig.update_layout(margin={"l": 40, "r": 10, "t": 10, "b": 30})
-    table = {"columns": ["month", "level"], "rows": [[i + 1, v] for i, v in enumerate(y)]}
-    return [{"kind": "figure", "id": "mix", "data": json.loads(fig.to_json()), "title": "Mix", "table": table}]
+    table = {
+        "columns": ["month", "level"],
+        "rows": [[i + 1, v] for i, v in enumerate(y)],
+    }
+    return [
+        {
+            "kind": "figure",
+            "id": "mix",
+            "data": json.loads(fig.to_json()),
+            "title": "Mix",
+            "table": table,
+        }
+    ]
 
 
 def shares(values: dict, context: dict) -> list[dict]:
     """List the weights and each walk's share of the mix's last level."""
     weights, found = _weights(values), context["shared"]["shares"]
-    table = {"columns": ["walk", "weight", "share"], "rows": [[WALKS[k][0], weights[k], round(found[k], 4)] for k in WALKS]}
-    last = f"Set last: {WALKS[values['last']][0]}." if values["last"] else "No weight set yet."
+    table = {
+        "columns": ["walk", "weight", "share"],
+        "rows": [[WALKS[k][0], weights[k], round(found[k], 4)] for k in WALKS],
+    }
+    last = (
+        f"Set last: {WALKS[values['last']][0]}."
+        if values["last"]
+        else "No weight set yet."
+    )
     return [{"kind": "table", "data": table, "title": "Shares", "caption": last}]
 
 
-def rebalance(weights: dict[str, int], locked: set[str], target: str, value: float) -> dict[str, int]:
+def rebalance(
+    weights: dict[str, int], locked: set[str], target: str, value: float
+) -> dict[str, int]:
     """Return the weights with one set: the free others share what the locked ones and it leave of 100, in their old proportions."""
     fixed = sum(w for k, w in weights.items() if k in locked and k != target)
     free = [k for k in weights if k not in locked and k != target]
@@ -129,9 +232,13 @@ def rebalance(weights: dict[str, int], locked: set[str], target: str, value: flo
     rest, before = 100 - fixed - value, sum(weights[k] for k in free)
     found = {**weights, target: value}
     for k in free:
-        found[k] = round(rest * weights[k] / before) if before else round(rest / len(free))
+        found[k] = (
+            round(rest * weights[k] / before) if before else round(rest / len(free))
+        )
     if free:
-        found[free[-1]] += 100 - sum(found.values())  # rounding: the last free one takes the rest
+        found[free[-1]] += 100 - sum(
+            found.values()
+        )  # rounding: the last free one takes the rest
     return found
 
 
@@ -143,8 +250,20 @@ def rows_event(values: dict, event: dict, context: dict) -> dict:
     target, action = data["target"].removeprefix("lock:"), data["action"]
     if target not in WALKS:
         return {}
-    if action == "set" and target not in locks and isinstance(data["value"], int | float):
-        return {**{f"w_{k}": w for k, w in rebalance(_weights(values), set(locks), target, data["value"]).items()}, "last": target}
+    if (
+        action == "set"
+        and target not in locks
+        and isinstance(data["value"], int | float)
+    ):
+        return {
+            **{
+                f"w_{k}": w
+                for k, w in rebalance(
+                    _weights(values), set(locks), target, data["value"]
+                ).items()
+            },
+            "last": target,
+        }
     if action == "lock" and target not in locks:
         return {"locks": {**locks, target: values[f"w_{target}"]}}
     if action in ("unlock", "remove") and target in locks:
@@ -157,7 +276,15 @@ BACKEND = {
     "title": "Mix",
     "version": 1,
     # prepare reads the weights only: a lock or the live switch prepares nothing
-    "groups": {"weights": {"label": "Weights", "controls": WEIGHTS, "prepare": prepare, "reads": [f"w_{k}" for k in WALKS], "layouts": LAYOUTS}},
+    "groups": {
+        "weights": {
+            "label": "Weights",
+            "controls": WEIGHTS,
+            "prepare": prepare,
+            "reads": [f"w_{k}" for k in WALKS],
+            "layouts": LAYOUTS,
+        }
+    },
     "views": {
         "headline": {"label": "Headline", "run": headline, "chrome": False},
         "rows": {"label": "Walks", "run": rows, "on_event": rows_event, "span": "full"},

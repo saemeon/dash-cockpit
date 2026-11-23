@@ -17,28 +17,80 @@ import dash_cockpit
 # the series group with a reference: another series group to compare with (its id, or
 # "" for none; the choices come from the state)
 COMPARE = {"key": "compare", "label": "Compare with", "kind": "ref", "default": ""}
-SCENARIO = {**BACKEND, "groups": {"series": {**BACKEND["groups"]["series"], "controls": [*SERIES, COMPARE]}}}
+SCENARIO = {
+    **BACKEND,
+    "groups": {
+        "series": {**BACKEND["groups"]["series"], "controls": [*SERIES, COMPARE]}
+    },
+}
 
 START = {
     "v": 1,
     "nodes": [
-        {"id": "walk-1", "backend": "walk", "group": "series", "title": "Scenario", "values": {"compare": "walk-5"}},
-        {"id": "walk-2", "backend": "walk", "view": "line", "parent": "walk-1", "values": {}},
-        {"id": "walk-3", "backend": "walk", "view": "growth", "parent": "walk-1", "values": {}},
-        {"id": "walk-4", "backend": "walk", "view": "summary", "parent": "walk-1", "values": {}},
+        {
+            "id": "walk-1",
+            "backend": "walk",
+            "group": "series",
+            "title": "Scenario",
+            "values": {"compare": "walk-5"},
+        },
+        {
+            "id": "walk-2",
+            "backend": "walk",
+            "view": "line",
+            "parent": "walk-1",
+            "values": {},
+        },
+        {
+            "id": "walk-3",
+            "backend": "walk",
+            "view": "growth",
+            "parent": "walk-1",
+            "values": {},
+        },
+        {
+            "id": "walk-4",
+            "backend": "walk",
+            "view": "summary",
+            "parent": "walk-1",
+            "values": {},
+        },
         # the baseline: no trend
-        {"id": "walk-5", "backend": "walk", "group": "series", "title": "Baseline", "values": {"trend": 0.0}},
+        {
+            "id": "walk-5",
+            "backend": "walk",
+            "group": "series",
+            "title": "Baseline",
+            "values": {"trend": 0.0},
+        },
     ],
 }
 # the pages say where tiles go; the group says what they share: the level is on both
 PAGES = [
-    {"id": "overview", "label": "Overview", "template": ["level summary"], "place": {"walk-2": "level", "walk-4": "summary"}},
-    {"id": "detail", "label": "Detail", "template": ["level level", "growth summary"], "place": {"walk-2": "level", "walk-3": "growth", "walk-4": "summary"}},
+    {
+        "id": "overview",
+        "label": "Overview",
+        "template": ["level summary"],
+        "place": {"walk-2": "level", "walk-4": "summary"},
+    },
+    {
+        "id": "detail",
+        "label": "Detail",
+        "template": ["level level", "growth summary"],
+        "place": {"walk-2": "level", "walk-3": "growth", "walk-4": "summary"},
+    },
     # the template gives the board's first places; the viewer moves and resizes from there
-    {"id": "board", "label": "Board", "template": ["level growth", "summary summary"], "place": {"walk-2": "level", "walk-3": "growth", "walk-4": "summary"}},
+    {
+        "id": "board",
+        "label": "Board",
+        "template": ["level growth", "summary summary"],
+        "place": {"walk-2": "level", "walk-3": "growth", "walk-4": "summary"},
+    },
 ]
 
-app = dash_cockpit.build(SCENARIO, title="Random walk: pages", start=START, pages=PAGES, grid=["board"])
+app = dash_cockpit.build(
+    SCENARIO, title="Random walk: pages", start=START, pages=PAGES, grid=["board"]
+)
 
 if __name__ == "__main__":
     app.run(debug=False, port=int(os.environ.get("PORT", "8050")))

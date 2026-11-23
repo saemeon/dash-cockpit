@@ -6,8 +6,24 @@ SCHEMES = ("light", "dark")
 #: off it, ``text``, ``dimmed`` text, ``border``, ``grid`` lines and the ``primary``
 #: colour (Mantine's default theme: white and gray, its dark scale, blue).
 PALETTES = {
-    "light": {"background": "#ffffff", "surface": "#f8f9fa", "text": "#000000", "dimmed": "#868e96", "border": "#dee2e6", "grid": "#e9ecef", "primary": "#228be6"},
-    "dark": {"background": "#242424", "surface": "#2e2e2e", "text": "#c9c9c9", "dimmed": "#828282", "border": "#424242", "grid": "#3b3b3b", "primary": "#1971c2"},
+    "light": {
+        "background": "#ffffff",
+        "surface": "#f8f9fa",
+        "text": "#000000",
+        "dimmed": "#868e96",
+        "border": "#dee2e6",
+        "grid": "#e9ecef",
+        "primary": "#228be6",
+    },
+    "dark": {
+        "background": "#242424",
+        "surface": "#2e2e2e",
+        "text": "#c9c9c9",
+        "dimmed": "#828282",
+        "border": "#424242",
+        "grid": "#3b3b3b",
+        "primary": "#1971c2",
+    },
 }
 
 

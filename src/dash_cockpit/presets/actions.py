@@ -31,7 +31,11 @@ def key_of(chosen: object) -> Key | None:
         found = json.loads(chosen)
     except ValueError:
         return None
-    if not isinstance(found, dict) or not isinstance(found.get("group"), str) or not isinstance(found.get("name"), str):
+    if (
+        not isinstance(found, dict)
+        or not isinstance(found.get("group"), str)
+        or not isinstance(found.get("name"), str)
+    ):
         return None
     return found["group"], found["name"]
 
@@ -55,7 +59,9 @@ def deletable(store: Store, chosen: object) -> bool:
     return key is not None and store.writable(*key)
 
 
-def save(store: Store, state: State | None, backends: Mapping[str, Backend], name: object) -> tuple[str | None, str]:
+def save(
+    store: Store, state: State | None, backends: Mapping[str, Backend], name: object
+) -> tuple[str | None, str]:
     """Save the state, pinned, under a name in the store's save group; return the new preset's list value (None if not saved) and a message.
 
     A preset of the same group and name is replaced.
@@ -88,7 +94,11 @@ def load(store: Store, chosen: object) -> tuple[State | None, str, list[str]]:
         return None, f"No preset {label(*key)}.", []
     preset, notes = read_preset(stored)
     if preset is None:
-        return None, f"Preset {label(*key)} could not be read: {'; '.join(notes)}", notes
+        return (
+            None,
+            f"Preset {label(*key)} could not be read: {'; '.join(notes)}",
+            notes,
+        )
     return preset["state"], f"Loaded: {label(*key)}", notes
 
 

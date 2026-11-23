@@ -27,9 +27,16 @@ BACKENDS = {b.id: b for b in map(dash_cockpit.as_backend, [BACKEND, MIX])}
 LONG = start_state(BACKENDS)
 LONG["nodes"][0]["values"] = {"seed": 7, "months": 240}
 SHIPPED = write_preset(LONG, BACKENDS, group="global", name="Seed 7, 20 years")
-STORE = presets.FileStore(os.environ.get("PRESETS") or Path(__file__).parent / "presets", seed=[SHIPPED])
+STORE = presets.FileStore(
+    os.environ.get("PRESETS") or Path(__file__).parent / "presets", seed=[SHIPPED]
+)
 
-app = dash_cockpit.build([BACKEND, MIX], title="Random walk", elements=ELEMENTS, presets=presets.plugin(STORE))
+app = dash_cockpit.build(
+    [BACKEND, MIX],
+    title="Random walk",
+    elements=ELEMENTS,
+    presets=presets.plugin(STORE),
+)
 
 if __name__ == "__main__":
     app.run(debug=False, port=int(os.environ.get("PORT", "8050")))

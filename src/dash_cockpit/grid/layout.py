@@ -35,7 +35,11 @@ def clamp(pos: Sequence[int]) -> Pos:
     return [min(x, COLUMNS - w), y, w, h]
 
 
-def from_template(rows: Sequence[Sequence[str]], placed: Sequence[tuple[str, str]], heights: Mapping[str, int | str]) -> dict[str, Pos]:
+def from_template(
+    rows: Sequence[Sequence[str]],
+    placed: Sequence[tuple[str, str]],
+    heights: Mapping[str, int | str],
+) -> dict[str, Pos]:
     """Return the positions of tiles placed in the areas of a layout template.
 
     The template's columns are spread over the grid's; each row of the template is as
@@ -66,7 +70,12 @@ def from_template(rows: Sequence[Sequence[str]], placed: Sequence[tuple[str, str
     found = {}
     for area, (r0, c0, r1, c1) in cells.items():
         x = c0 * COLUMNS // n_cols
-        found[by_area[area]] = [x, tops[r0], (c1 + 1) * COLUMNS // n_cols - x, tops[r1 + 1] - tops[r0]]
+        found[by_area[area]] = [
+            x,
+            tops[r0],
+            (c1 + 1) * COLUMNS // n_cols - x,
+            tops[r1 + 1] - tops[r0],
+        ]
     return found
 
 
@@ -88,7 +97,9 @@ def from_spans(tiles: Sequence[tuple[str, int | str, int | str]]) -> dict[str, P
     return found
 
 
-def positions(saved: Mapping[str, object], defaults: Mapping[str, Pos]) -> dict[str, Pos]:
+def positions(
+    saved: Mapping[str, object], defaults: Mapping[str, Pos]
+) -> dict[str, Pos]:
     """Return every tile's position: its saved one (clamped), else its default, the defaults moved below the saved ones.
 
     Parameters
@@ -98,9 +109,16 @@ def positions(saved: Mapping[str, object], defaults: Mapping[str, Pos]) -> dict[
     defaults
         Every tile's default position, by node id, in order.
     """
-    kept = {node: clamp(pos) for node, pos in saved.items() if node in defaults and is_pos(pos)}
+    kept = {
+        node: clamp(pos)
+        for node, pos in saved.items()
+        if node in defaults and is_pos(pos)
+    }
     below = max((y + h for _, y, _, h in kept.values()), default=0)
-    found = {node: kept.get(node) or [x, y + below, w, h] for node, (x, y, w, h) in defaults.items()}
+    found = {
+        node: kept.get(node) or [x, y + below, w, h]
+        for node, (x, y, w, h) in defaults.items()
+    }
     return found
 
 

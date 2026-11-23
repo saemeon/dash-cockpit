@@ -42,7 +42,9 @@ class Backends(Mapping):
         try:
             backend = as_backend(lazy.load())
             if backend.id != key:
-                raise ValueError(f"load returned the backend {backend.id!r}, not {key!r}")
+                raise ValueError(
+                    f"load returned the backend {backend.id!r}, not {key!r}"
+                )
         except Exception as error:
             logger.exception("backend %s could not be loaded", key)
             self._failures[key] = f"{type(error).__name__}: {error}"
@@ -63,7 +65,9 @@ class Backends(Mapping):
 
     def pending(self, key: str) -> bool:
         """Return whether a backend is lazy and not loaded yet (nor failed)."""
-        return key in self._lazy and key not in self._ready and key not in self._failures
+        return (
+            key in self._lazy and key not in self._ready and key not in self._failures
+        )
 
     def title(self, key: str) -> str:
         """Return a backend's title without loading it: its own once loaded, else its lazy title or id."""
@@ -77,4 +81,6 @@ class Backends(Mapping):
 
     def loaded(self) -> dict[str, Backend]:
         """Return every backend that can be loaded, loading the lazy ones."""
-        return {key: backend for key in list(self) if (backend := self.get(key)) is not None}
+        return {
+            key: backend for key in list(self) if (backend := self.get(key)) is not None
+        }

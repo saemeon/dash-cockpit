@@ -38,32 +38,58 @@ def _stem(state: State, node_id: str) -> str:
 
 
 def files(
-    state: State, node_id: str, backends: Mapping[str, Backend], renderers: Renderers, *, memo: Memo | None = None, deployment: Mapping[str, object] | None = None
+    state: State,
+    node_id: str,
+    backends: Mapping[str, Backend],
+    renderers: Renderers,
+    *,
+    memo: Memo | None = None,
+    deployment: Mapping[str, object] | None = None,
 ) -> dict[str, bytes]:
     """Return the files of a tile's download by name: each element's table as CSV, and its house-style file where a renderer of its ``export_kind`` is given (``deployment``: as ``run_node``'s)."""
     # a container's elements, each a file of its own
-    elements = flatten(run_node(state, node_id, backends, export=True, memo=memo, deployment=deployment))
+    elements = flatten(
+        run_node(
+            state, node_id, backends, export=True, memo=memo, deployment=deployment
+        )
+    )
     stem = _stem(state, node_id)
     found: dict[str, bytes] = {}
     for i, element in enumerate(elements):
         if not isinstance(element, dict):
             continue
         name = f"{stem}-{slug(str(element.get('id', i)))}"
-        data = element.get("data") if element.get("kind") == "table" else element.get("table")
+        data = (
+            element.get("data")
+            if element.get("kind") == "table"
+            else element.get("table")
+        )
         if isinstance(data, dict) and "columns" in data and "rows" in data:
             found[name + ".csv"] = _csv(data)
             renderer = renderers.get(element.get("export_kind", ""))
             if renderer is not None:
                 extension, draw = renderer
                 try:
-                    found[f"{name}.{extension}"] = draw(data, str(element.get("title", "")))
+                    found[f"{name}.{extension}"] = draw(
+                        data, str(element.get("title", ""))
+                    )
                 except Exception:
-                    logger.exception("renderer %s failed: node=%s", element.get("export_kind"), node_id)
+                    logger.exception(
+                        "renderer %s failed: node=%s",
+                        element.get("export_kind"),
+                        node_id,
+                    )
     return found
 
 
 def download(
-    state: State, node_id: str, backends: Mapping[str, Backend], renderers: Renderers, *, memo: Memo | None = None, deployment: Mapping[str, object] | None = None
+    state: State,
+    node_id: str,
+    backends: Mapping[str, Backend],
+    renderers: Renderers,
+    *,
+    memo: Memo | None = None,
+    deployment: Mapping[str, object] | None = None,
 ) -> dict | None:
     """Return the ``dcc.Download`` data of a tile: one file, or a zip of several; None when there is nothing to download."""
     found = files(state, node_id, backends, renderers, memo=memo, deployment=deployment)
@@ -77,4 +103,8 @@ def download(
             for file_name, file_content in found.items():
                 archive.writestr(file_name, file_content)
         name, content = f"{_stem(state, node_id)}.zip", buffer.getvalue()
-    return {"content": base64.b64encode(content).decode(), "filename": name, "base64": True}
+    return {
+        "content": base64.b64encode(content).decode(),
+        "filename": name,
+        "base64": True,
+    }

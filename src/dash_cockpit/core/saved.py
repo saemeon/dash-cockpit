@@ -36,7 +36,9 @@ MAX_TITLE = 200
 # ---------------------------------------------------------------- writing
 
 
-def _ancestor_controls(state: State, node: Node, backends: Mapping[str, Backend]) -> dict:
+def _ancestor_controls(
+    state: State, node: Node, backends: Mapping[str, Backend]
+) -> dict:
     nodes, _ = chain(state, node["id"])
     found = {}
     for other in nodes[:-1]:
@@ -45,7 +47,9 @@ def _ancestor_controls(state: State, node: Node, backends: Mapping[str, Backend]
     return found
 
 
-def _written(state: State, node: Node, backends: Mapping[str, Backend], *, sparse: bool) -> Node:
+def _written(
+    state: State, node: Node, backends: Mapping[str, Backend], *, sparse: bool
+) -> Node:
     """Return a node as a pinned (or sparse) state writes it."""
     backend = backends.get(node.get("backend"))
     out: Node = {k: v for k, v in node.items() if k != "values"}  # type: ignore[assignment]
@@ -60,7 +64,9 @@ def _written(state: State, node: Node, backends: Mapping[str, Backend], *, spars
         value, _ = coerce_one(control, stored.get(key))
         if key in above:
             if key in stored:
-                values[key] = value  # an override of an inherited key: written where it is set
+                values[key] = (
+                    value  # an override of an inherited key: written where it is set
+                )
         elif not sparse or value != default(control):
             values[key] = value
     for key, value in stored.items():
@@ -75,12 +81,18 @@ def _written(state: State, node: Node, backends: Mapping[str, Backend], *, spars
 
 def pin(state: State, backends: Mapping[str, Backend]) -> State:
     """Return the state with every node's values pinned: each key the node declares that no ancestor declares, with its value, and the backend version."""
-    return {**state, "nodes": [_written(state, n, backends, sparse=False) for n in state["nodes"]]}
+    return {
+        **state,
+        "nodes": [_written(state, n, backends, sparse=False) for n in state["nodes"]],
+    }
 
 
 def sparse(state: State, backends: Mapping[str, Backend]) -> State:
     """Return the state with only the values that differ from the defaults (and every key set over an inherited one)."""
-    return {**state, "nodes": [_written(state, n, backends, sparse=True) for n in state["nodes"]]}
+    return {
+        **state,
+        "nodes": [_written(state, n, backends, sparse=True) for n in state["nodes"]],
+    }
 
 
 def _b64(data: bytes) -> str:
@@ -99,13 +111,21 @@ def encode_token(obj: object, *, compress: bool | None = None) -> str:
     """
     text = json.dumps(obj, sort_keys=True, separators=(",", ":")).encode()
     plain = _b64(text) if compress is not True else None
-    packed = COMPRESSED + _b64(zlib.compress(text, 9)) if compress is not False else None
+    packed = (
+        COMPRESSED + _b64(zlib.compress(text, 9)) if compress is not False else None
+    )
     if plain is None or packed is None:
         return plain or packed
     return packed if len(packed) < len(plain) else plain
 
 
-def encode_link(state: State, backends: Mapping[str, Backend], *, page: str | None = None, follow_defaults: bool = False) -> str:
+def encode_link(
+    state: State,
+    backends: Mapping[str, Backend],
+    *,
+    page: str | None = None,
+    follow_defaults: bool = False,
+) -> str:
     """Return the query of a link to a state (``?s=<token>``): pinned, or sparse with ``follow_defaults``; the token compressed when that is shorter.
 
     A token over ``MAX_TOKEN`` characters is written all the same, and refused by the
@@ -139,14 +159,36 @@ def too_long(query: str) -> str | None:
     return f"link too long ({len(token)} characters, at most {MAX_TOKEN})"
 
 
-def write_preset(state: State, backends: Mapping[str, Backend], *, group: str, name: str) -> dict:
+def write_preset(
+    state: State, backends: Mapping[str, Backend], *, group: str, name: str
+) -> dict:
     """Return a preset: a named, pinned state."""
-    return {"v": VERSION, "kind": "preset", "group": group, "name": name, "state": pin(state, backends)}
+    return {
+        "v": VERSION,
+        "kind": "preset",
+        "group": group,
+        "name": name,
+        "state": pin(state, backends),
+    }
 
 
-def write_recipe(state: State, backends: Mapping[str, Backend], order: list[str], *, title: str, created: str) -> dict:
+def write_recipe(
+    state: State,
+    backends: Mapping[str, Backend],
+    order: list[str],
+    *,
+    title: str,
+    created: str,
+) -> dict:
     """Return a report recipe: the tiles of a report in order, with the pinned state they need."""
-    return {"v": VERSION, "kind": "recipe", "title": title, "created": created, "order": list(order), "state": pin(state, backends)}
+    return {
+        "v": VERSION,
+        "kind": "recipe",
+        "title": title,
+        "created": created,
+        "order": list(order),
+        "state": pin(state, backends),
+    }
 
 
 # ---------------------------------------------------------------- reading
@@ -192,18 +234,30 @@ def decode_link(search: str | None) -> tuple[State | None, str | None, list[str]
 
 def read_preset(obj: object) -> tuple[dict | None, list[str]]:
     """Return a preset's ``group``, ``name`` and ``state`` (read with limits), and notes; None if it cannot be read."""
-    if not isinstance(obj, dict) or obj.get("kind") != "preset" or obj.get("v") != VERSION:
+    if (
+        not isinstance(obj, dict)
+        or obj.get("kind") != "preset"
+        or obj.get("v") != VERSION
+    ):
         return None, ["not a preset of a known version"]
     state, notes = read_state(obj.get("state"))
     if state is None:
         return None, notes
-    preset = {"group": _text(obj.get("group")), "name": _text(obj.get("name")), "state": state}
+    preset = {
+        "group": _text(obj.get("group")),
+        "name": _text(obj.get("name")),
+        "state": state,
+    }
     return preset, notes
 
 
 def read_recipe(obj: object) -> tuple[dict | None, list[str]]:
     """Return a recipe's ``title``, ``created``, ``order`` (ids of the state's tiles) and ``state``, and notes; None if it cannot be read."""
-    if not isinstance(obj, dict) or obj.get("kind") != "recipe" or obj.get("v") != VERSION:
+    if (
+        not isinstance(obj, dict)
+        or obj.get("kind") != "recipe"
+        or obj.get("v") != VERSION
+    ):
         return None, ["not a recipe of a known version"]
     state, notes = read_state(obj.get("state"))
     if state is None:
@@ -213,7 +267,12 @@ def read_recipe(obj: object) -> tuple[dict | None, list[str]]:
     kept = [i for i in order if isinstance(i, str) and i in ids]
     if len(kept) < len(order):
         notes.append(f"recipe: {len(order) - len(kept)} unknown tiles dropped")
-    recipe = {"title": _text(obj.get("title")), "created": _text(obj.get("created")), "order": kept, "state": state}
+    recipe = {
+        "title": _text(obj.get("title")),
+        "created": _text(obj.get("created")),
+        "order": kept,
+        "state": state,
+    }
     return recipe, notes
 
 
@@ -237,7 +296,11 @@ def read_state(obj: object) -> tuple[State | None, list[str]]:
     - ``backend``, ``view`` and ``group`` are kept as strings: they are looked up in the
       app's backends when used, never imported.
     """
-    if not isinstance(obj, dict) or obj.get("v") != VERSION or not isinstance(obj.get("nodes"), list):
+    if (
+        not isinstance(obj, dict)
+        or obj.get("v") != VERSION
+        or not isinstance(obj.get("nodes"), list)
+    ):
         return None, ["not a saved state of a known version"]
     notes = []
     raw = obj["nodes"]
@@ -253,7 +316,9 @@ def read_state(obj: object) -> tuple[State | None, list[str]]:
             continue
         if node["id"] in {n["id"] for n in nodes} or not ID.match(node["id"]):
             if not ID.match(node["id"]):
-                renamed.add(node["id"])  # a duplicate's layout entry stays with the first
+                renamed.add(
+                    node["id"]
+                )  # a duplicate's layout entry stays with the first
             node["id"] = _free_id({"v": VERSION, "nodes": nodes}, node["backend"], raw)
             notes.append(f"a node's id replaced by {node['id']!r}")
         nodes.append(node)
@@ -265,7 +330,17 @@ def read_state(obj: object) -> tuple[State | None, list[str]]:
 
 
 def _free_id(state: State, backend: str, raw: list) -> str:
-    taken = {"v": VERSION, "nodes": [*state["nodes"], *({"id": r.get("id")} for r in raw if isinstance(r, dict) and isinstance(r.get("id"), str))]}
+    taken = {
+        "v": VERSION,
+        "nodes": [
+            *state["nodes"],
+            *(
+                {"id": r.get("id")}
+                for r in raw
+                if isinstance(r, dict) and isinstance(r.get("id"), str)
+            ),
+        ],
+    }
     return new_id(taken, backend if ID.match(backend) else "node")  # type: ignore[arg-type]
 
 
@@ -275,7 +350,11 @@ def _read_node(item: object) -> tuple[Node | None, list[str]]:
     backend = item.get("backend")
     if not isinstance(backend, str) or not ID.match(backend):
         return None, ["a node without a valid backend dropped"]
-    node: Node = {"id": item["id"] if isinstance(item.get("id"), str) else "", "backend": backend, "values": {}}
+    node: Node = {
+        "id": item["id"] if isinstance(item.get("id"), str) else "",
+        "backend": backend,
+        "values": {},
+    }
     for key in ("view", "group"):
         if isinstance(item.get(key), str) and len(item[key]) <= 64:
             node[key] = item[key]  # type: ignore[literal-required]
@@ -319,7 +398,11 @@ def _plain_scalar(value: object) -> bool:
 
 
 def _plain_value(value: object) -> bool:
-    if isinstance(value, list) and len(value) <= MAX_NODES * 5 and all(_plain_scalar(v) for v in value):
+    if (
+        isinstance(value, list)
+        and len(value) <= MAX_NODES * 5
+        and all(_plain_scalar(v) for v in value)
+    ):
         return True
     if isinstance(value, dict | list):
         # a json control's value: an object or a list within its limits
@@ -333,5 +416,8 @@ def _read_layout(raw: object, ids: set[str]) -> dict[str, list[int]]:
     return {
         key: list(box)
         for key, box in raw.items()
-        if key in ids and isinstance(box, list) and len(box) == 4 and all(isinstance(v, int) and not isinstance(v, bool) for v in box)
+        if key in ids
+        and isinstance(box, list)
+        and len(box) == 4
+        and all(isinstance(v, int) and not isinstance(v, bool) for v in box)
     }

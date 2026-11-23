@@ -20,7 +20,19 @@ def _text(values, context):
 
 def test_a_dataclass_and_a_mapping_read_alike():
     made = Backend("b", "B", {"v": View("V", _text, (Control("k", "K", "switch"),))})
-    read = as_backend({"id": "b", "title": "B", "views": {"v": {"label": "V", "run": _text, "controls": [{"key": "k", "label": "K", "kind": "switch"}]}}})
+    read = as_backend(
+        {
+            "id": "b",
+            "title": "B",
+            "views": {
+                "v": {
+                    "label": "V",
+                    "run": _text,
+                    "controls": [{"key": "k", "label": "K", "kind": "switch"}],
+                }
+            },
+        }
+    )
     assert as_backend(made) == read and check_backend(read) == []
 
 
@@ -34,8 +46,14 @@ def test_a_dataclass_and_a_mapping_read_alike():
         ({"id": "b", "views": {"v": {"run": _text, "ownable": "k"}}}, "list of keys"),
         ({"id": "b", "views": {"v": {"run": _text, "span": 3}}}, "'span' is one of"),
         ({"id": "b", "views": {"v": {"run": _text, "span": True}}}, "'span' is one of"),
-        ({"id": "b", "views": {"v": {"run": _text, "events": "click"}}}, "'events' is a list"),
-        ({"id": "b", "views": {"v": {"run": _text, "events": ["hover"]}}}, "'events' is a list"),
+        (
+            {"id": "b", "views": {"v": {"run": _text, "events": "click"}}},
+            "'events' is a list",
+        ),
+        (
+            {"id": "b", "views": {"v": {"run": _text, "events": ["hover"]}}},
+            "'events' is a list",
+        ),
     ],
 )
 def test_as_backend_refuses_what_it_cannot_read(spec, match):
@@ -61,23 +79,54 @@ def test_check_backend_reports_every_problem():
     })  # fmt: skip
     problems = check_backend(backend)
     text = "\n".join(problems)
-    for expected in ("default of 'k'", "undeclared ['nope']", "is a switch here and a number", "unknown element kind 'chart'", "not JSON", "not a dict", "run raised KeyError", "not a list"):
+    for expected in (
+        "default of 'k'",
+        "undeclared ['nope']",
+        "is a switch here and a number",
+        "unknown element kind 'chart'",
+        "not JSON",
+        "not a dict",
+        "run raised KeyError",
+        "not a list",
+    ):
         assert expected in text, expected
 
 
 def test_ownable_is_read_and_checked():
-    spec = {"id": "b", "groups": {"g": {"label": "G", "controls": [{"key": "k", "label": "K", "kind": "switch"}]}}}
-    read = as_backend({**spec, "views": {"v": {"run": _text, "ownable": ["k"]}, "w": {"run": _text}}})
-    assert read.views["v"].ownable == ("k",) and read.views["w"].ownable is None and check_backend(read) == []
-    wrong = as_backend({**spec, "views": {"v": {"run": _text, "ownable": ["k", "nope"]}}})
-    assert check_backend(wrong) == ["view 'v': 'ownable' names keys no group declares: ['nope']"]
+    spec = {
+        "id": "b",
+        "groups": {
+            "g": {
+                "label": "G",
+                "controls": [{"key": "k", "label": "K", "kind": "switch"}],
+            }
+        },
+    }
+    read = as_backend(
+        {**spec, "views": {"v": {"run": _text, "ownable": ["k"]}, "w": {"run": _text}}}
+    )
+    assert (
+        read.views["v"].ownable == ("k",)
+        and read.views["w"].ownable is None
+        and check_backend(read) == []
+    )
+    wrong = as_backend(
+        {**spec, "views": {"v": {"run": _text, "ownable": ["k", "nope"]}}}
+    )
+    assert check_backend(wrong) == [
+        "view 'v': 'ownable' names keys no group declares: ['nope']"
+    ]
 
 
 def test_lazy_backends_are_read_without_loading():
     def load():
         raise AssertionError("not loaded when read")
 
-    assert as_lazy({"id": "b", "load": load, "title": "B"}) == Lazy("b", load, "B") == as_lazy(Lazy("b", load, "B"))
+    assert (
+        as_lazy({"id": "b", "load": load, "title": "B"})
+        == Lazy("b", load, "B")
+        == as_lazy(Lazy("b", load, "B"))
+    )
     assert as_lazy({"id": "b", "views": {}}) is None
     with pytest.raises(ValueError, match="does not match"):
         as_lazy({"id": "a b", "load": load})
@@ -86,23 +135,52 @@ def test_lazy_backends_are_read_without_loading():
 
 
 def test_elements():
-    assert check_element({"kind": "table", "data": table(["a"], [[float("nan")]])}) == []
-    assert check_element({"kind": "table", "data": {"columns": ["a"], "rows": [[1, 2]]}}) == ["table: a row's length differs from the columns'"]
-    assert check_element({"kind": "figure", "data": {}, "table": {"columns": []}}) == ["table: needs 'columns' and 'rows' lists"]
+    assert (
+        check_element({"kind": "table", "data": table(["a"], [[float("nan")]])}) == []
+    )
+    assert check_element(
+        {"kind": "table", "data": {"columns": ["a"], "rows": [[1, 2]]}}
+    ) == ["table: a row's length differs from the columns'"]
+    assert check_element({"kind": "figure", "data": {}, "table": {"columns": []}}) == [
+        "table: needs 'columns' and 'rows' lists"
+    ]
     assert check_element("x") == ["not an element: str"]
 
 
 def test_registered_kinds_are_checked_as_json():
-    chips = {"kind": "chips", "id": "binds", "data": {"items": [{"id": "a", "label": "A"}]}, "table": table(["id"], [["a"]])}
+    chips = {
+        "kind": "chips",
+        "id": "binds",
+        "data": {"items": [{"id": "a", "label": "A"}]},
+        "table": table(["id"], [["a"]]),
+    }
     assert check_element(chips) == ["unknown element kind 'chips'"]
-    assert check_element(chips, kinds={"chips": None}) == [] and check_element(chips, kinds=["chips"]) == []
-    assert check_element({**chips, "data": {"x": {1, 2}}}, kinds=["chips"])[0].startswith("not JSON")
-    assert check_element({**chips, "table": {"columns": ["a"]}}, kinds=["chips"]) == ["table: needs 'columns' and 'rows' lists"]
-    backend = as_backend({"id": "b", "views": {"v": {"run": lambda values, context: [chips]}}})
-    assert check_backend(backend) == ["view 'v', element 0: unknown element kind 'chips'"]
+    assert (
+        check_element(chips, kinds={"chips": None}) == []
+        and check_element(chips, kinds=["chips"]) == []
+    )
+    assert check_element({**chips, "data": {"x": {1, 2}}}, kinds=["chips"])[
+        0
+    ].startswith("not JSON")
+    assert check_element({**chips, "table": {"columns": ["a"]}}, kinds=["chips"]) == [
+        "table: needs 'columns' and 'rows' lists"
+    ]
+    backend = as_backend(
+        {"id": "b", "views": {"v": {"run": lambda values, context: [chips]}}}
+    )
+    assert check_backend(backend) == [
+        "view 'v', element 0: unknown element kind 'chips'"
+    ]
     assert check_backend(backend, kinds=["chips"]) == []
 
 
 def test_view_events_default_to_click_and_select():
-    backend = as_backend({"id": "b", "views": {"v": {"run": _text}, "w": {"run": _text, "events": ["relayout"]}}})
-    assert backend.views["v"].events == ("click", "select") and backend.views["w"].events == ("relayout",)
+    backend = as_backend(
+        {
+            "id": "b",
+            "views": {"v": {"run": _text}, "w": {"run": _text, "events": ["relayout"]}},
+        }
+    )
+    assert backend.views["v"].events == ("click", "select") and backend.views[
+        "w"
+    ].events == ("relayout",)

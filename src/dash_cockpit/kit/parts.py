@@ -13,9 +13,17 @@ from dash_cockpit.kit.ids import part
 UPDATEMODES = ("mouseup", "drag")
 
 
-def button(element_id: dict, target: str, action: str, children: object = None, **props: object) -> html.Button:
+def button(
+    element_id: dict, target: str, action: str, children: object = None, **props: object
+) -> html.Button:
     """Return a button that emits ``{"target": target, "action": action}`` when clicked."""
-    return html.Button(children, id=part(element_id, target, action), n_clicks=0, type="button", **props)
+    return html.Button(
+        children,
+        id=part(element_id, target, action),
+        n_clicks=0,
+        type="button",
+        **props,
+    )
 
 
 def slider(
@@ -48,7 +56,17 @@ def slider(
         Further properties of the ``dcc.Slider``.
     """
     if updatemode not in UPDATEMODES:
-        raise ValueError(f"updatemode is one of {list(UPDATEMODES)}, not {updatemode!r}")
+        raise ValueError(
+            f"updatemode is one of {list(UPDATEMODES)}, not {updatemode!r}"
+        )
     on = "drag" if updatemode == "drag" else "release"
     # the value is sent on release; a drag part's moves come from its drag_value
-    return dcc.Slider(min, max, step, value=value, id=part(element_id, target, action, on=on, drawn=value), updatemode="mouseup", **props)
+    return dcc.Slider(
+        min,
+        max,
+        step,
+        value=value,
+        id=part(element_id, target, action, on=on, drawn=value),
+        updatemode="mouseup",
+        **props,
+    )

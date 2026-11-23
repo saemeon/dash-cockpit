@@ -21,36 +21,119 @@ def _app(store):
 
 def _hydrate(app):
     key = key_of(app, "..ck-state.data...ck-url.pathname")
-    outputs = [item("ck-state", "data", out=True), item("ck-url", "pathname", out=True), item("ck-notes", "children", out=True)]
-    return dispatch(app, key, [item("ck-url", "search", "")], [item("ck-state", "data", None)], outputs, ["ck-url.search"])["ck-state"]["data"]
+    outputs = [
+        item("ck-state", "data", out=True),
+        item("ck-url", "pathname", out=True),
+        item("ck-notes", "children", out=True),
+    ]
+    return dispatch(
+        app,
+        key,
+        [item("ck-url", "search", "")],
+        [item("ck-state", "data", None)],
+        outputs,
+        ["ck-url.search"],
+    )["ck-state"]["data"]
 
 
 def _open(app):
-    outputs = [item(ui.MODAL, "opened", out=True), item(ui.LIST, "data", out=True), item(ui.LIST, "value", out=True), item(ui.DESTINATION, "children", out=True), item(ui.SAVE, "disabled", out=True), item(ui.STATUS, "children", out=True)]
-    return dispatch(app, key_of(app, f"{ui.MODAL}.opened...{ui.LIST}.data"), [item(ui.BUTTON, "n_clicks", 1)], [], outputs, [f"{ui.BUTTON}.n_clicks"])
+    outputs = [
+        item(ui.MODAL, "opened", out=True),
+        item(ui.LIST, "data", out=True),
+        item(ui.LIST, "value", out=True),
+        item(ui.DESTINATION, "children", out=True),
+        item(ui.SAVE, "disabled", out=True),
+        item(ui.STATUS, "children", out=True),
+    ]
+    return dispatch(
+        app,
+        key_of(app, f"{ui.MODAL}.opened...{ui.LIST}.data"),
+        [item(ui.BUTTON, "n_clicks", 1)],
+        [],
+        outputs,
+        [f"{ui.BUTTON}.n_clicks"],
+    )
 
 
 def _save(app, name, state):
-    outputs = [item(ui.LIST, "data", out=True), item(ui.LIST, "value", out=True), item(ui.NAME, "value", out=True), item(ui.STATUS, "children", out=True)]
-    key = next(k for k, v in app.callback_map.items() if any(i["id"] == ui.SAVE for i in v["inputs"]))
-    return dispatch(app, key, [item(ui.SAVE, "n_clicks", 1)], [item(ui.NAME, "value", name), item("ck-state", "data", state)], outputs, [f"{ui.SAVE}.n_clicks"])
+    outputs = [
+        item(ui.LIST, "data", out=True),
+        item(ui.LIST, "value", out=True),
+        item(ui.NAME, "value", out=True),
+        item(ui.STATUS, "children", out=True),
+    ]
+    key = next(
+        k
+        for k, v in app.callback_map.items()
+        if any(i["id"] == ui.SAVE for i in v["inputs"])
+    )
+    return dispatch(
+        app,
+        key,
+        [item(ui.SAVE, "n_clicks", 1)],
+        [item(ui.NAME, "value", name), item("ck-state", "data", state)],
+        outputs,
+        [f"{ui.SAVE}.n_clicks"],
+    )
 
 
 def _load(app, chosen, rev=4):
-    outputs = [item("ck-state", "data", out=True), item("ck-rev", "data", out=True), item(ui.MODAL, "opened", out=True), item(ui.STATUS, "children", out=True), item("ck-notes", "children", out=True)]
-    key = next(k for k, v in app.callback_map.items() if any(i["id"] == ui.LOAD for i in v["inputs"]))
-    return dispatch(app, key, [item(ui.LOAD, "n_clicks", 1)], [item(ui.LIST, "value", chosen), item("ck-rev", "data", rev)], outputs, [f"{ui.LOAD}.n_clicks"])
+    outputs = [
+        item("ck-state", "data", out=True),
+        item("ck-rev", "data", out=True),
+        item(ui.MODAL, "opened", out=True),
+        item(ui.STATUS, "children", out=True),
+        item("ck-notes", "children", out=True),
+    ]
+    key = next(
+        k
+        for k, v in app.callback_map.items()
+        if any(i["id"] == ui.LOAD for i in v["inputs"])
+    )
+    return dispatch(
+        app,
+        key,
+        [item(ui.LOAD, "n_clicks", 1)],
+        [item(ui.LIST, "value", chosen), item("ck-rev", "data", rev)],
+        outputs,
+        [f"{ui.LOAD}.n_clicks"],
+    )
 
 
 def _delete(app, chosen):
-    outputs = [item(ui.LIST, "data", out=True), item(ui.LIST, "value", out=True), item(ui.STATUS, "children", out=True)]
-    key = next(k for k, v in app.callback_map.items() if any(i["id"] == ui.DELETE for i in v["inputs"]))
-    return dispatch(app, key, [item(ui.DELETE, "n_clicks", 1)], [item(ui.LIST, "value", chosen)], outputs, [f"{ui.DELETE}.n_clicks"])
+    outputs = [
+        item(ui.LIST, "data", out=True),
+        item(ui.LIST, "value", out=True),
+        item(ui.STATUS, "children", out=True),
+    ]
+    key = next(
+        k
+        for k, v in app.callback_map.items()
+        if any(i["id"] == ui.DELETE for i in v["inputs"])
+    )
+    return dispatch(
+        app,
+        key,
+        [item(ui.DELETE, "n_clicks", 1)],
+        [item(ui.LIST, "value", chosen)],
+        outputs,
+        [f"{ui.DELETE}.n_clicks"],
+    )
 
 
 def _choose(app, chosen):
-    outputs = [item(ui.LOAD, "disabled", out=True), item(ui.DELETE, "disabled", out=True)]
-    return dispatch(app, key_of(app, f"{ui.LOAD}.disabled...{ui.DELETE}.disabled"), [item(ui.LIST, "value", chosen)], [], outputs, [f"{ui.LIST}.value"])
+    outputs = [
+        item(ui.LOAD, "disabled", out=True),
+        item(ui.DELETE, "disabled", out=True),
+    ]
+    return dispatch(
+        app,
+        key_of(app, f"{ui.LOAD}.disabled...{ui.DELETE}.disabled"),
+        [item(ui.LIST, "value", chosen)],
+        [],
+        outputs,
+        [f"{ui.LIST}.value"],
+    )
 
 
 def test_the_dialog_is_drawn_only_with_presets():
@@ -76,24 +159,42 @@ def test_save_load_delete_round_trip(tmp_path, monkeypatch):
     state = _hydrate(app)
     opened = _open(app)
     assert opened[ui.MODAL]["opened"] is True and opened[ui.LIST]["data"] == []
-    assert opened[ui.SAVE]["disabled"] is False and opened[ui.DESTINATION]["children"] == "Saves ungrouped."
+    assert (
+        opened[ui.SAVE]["disabled"] is False
+        and opened[ui.DESTINATION]["children"] == "Saves ungrouped."
+    )
 
     changed = json.loads(json.dumps(state))
     changed["nodes"][0]["values"]["seed"] = 42
     saved = _save(app, "Seed 42", changed)
     chosen = actions.value("", "Seed 42")
-    assert saved[ui.LIST] == {"data": [{"value": chosen, "label": "Seed 42"}], "value": chosen}
-    assert saved[ui.STATUS]["children"] == "Saved: Seed 42" and saved[ui.NAME]["value"] == ""
+    assert saved[ui.LIST] == {
+        "data": [{"value": chosen, "label": "Seed 42"}],
+        "value": chosen,
+    }
+    assert (
+        saved[ui.STATUS]["children"] == "Saved: Seed 42"
+        and saved[ui.NAME]["value"] == ""
+    )
     assert store.keys() == [("", "Seed 42")]
-    assert _choose(app, chosen) == {ui.LOAD: {"disabled": False}, ui.DELETE: {"disabled": False}}
+    assert _choose(app, chosen) == {
+        ui.LOAD: {"disabled": False},
+        ui.DELETE: {"disabled": False},
+    }
 
     loaded = _load(app, chosen)
     assert loaded["ck-state"]["data"]["nodes"][0]["values"]["seed"] == 42
     assert loaded["ck-rev"]["data"] == 5 and loaded[ui.MODAL]["opened"] is False
-    assert loaded["ck-notes"]["children"] == "" and loaded[ui.STATUS]["children"] == "Loaded: Seed 42"
+    assert (
+        loaded["ck-notes"]["children"] == ""
+        and loaded[ui.STATUS]["children"] == "Loaded: Seed 42"
+    )
 
     deleted = _delete(app, chosen)
-    assert deleted[ui.LIST] == {"data": [], "value": None} and deleted[ui.STATUS]["children"] == "Deleted: Seed 42"
+    assert (
+        deleted[ui.LIST] == {"data": [], "value": None}
+        and deleted[ui.STATUS]["children"] == "Deleted: Seed 42"
+    )
     assert store.keys() == []
 
 
@@ -102,5 +203,10 @@ def test_refusals_leave_the_state_alone():
     state = _hydrate(app)
     assert _save(app, " ", state) == {ui.STATUS: {"children": "Enter a name."}}
     assert _load(app, None) == {ui.STATUS: {"children": "Choose a preset."}}
-    assert _load(app, actions.value("", "ghost")) == {ui.STATUS: {"children": "No preset ghost."}}
-    assert _choose(app, None) == {ui.LOAD: {"disabled": True}, ui.DELETE: {"disabled": True}}
+    assert _load(app, actions.value("", "ghost")) == {
+        ui.STATUS: {"children": "No preset ghost."}
+    }
+    assert _choose(app, None) == {
+        ui.LOAD: {"disabled": True},
+        ui.DELETE: {"disabled": True},
+    }

@@ -38,11 +38,28 @@ def dialog(formats: Mapping[str, str]) -> dmc.Modal:
     choices = [{"value": key, "label": label} for key, label in formats.items()]
     body = [
         dmc.TextInput(id="ck-report-title", label="Title", value=""),
-        dmc.CheckboxGroup(id="ck-report-tiles", label="Tiles, in this order", value=[], children=[], mt="sm"),
-        dmc.SegmentedControl(id="ck-report-fmt", data=choices, value=choices[0]["value"] if choices else None, mt="md"),
-        dmc.Group([dmc.Button("Download", id="ck-report-go", n_clicks=0)], justify="flex-end", mt="md"),
+        dmc.CheckboxGroup(
+            id="ck-report-tiles",
+            label="Tiles, in this order",
+            value=[],
+            children=[],
+            mt="sm",
+        ),
+        dmc.SegmentedControl(
+            id="ck-report-fmt",
+            data=choices,
+            value=choices[0]["value"] if choices else None,
+            mt="md",
+        ),
+        dmc.Group(
+            [dmc.Button("Download", id="ck-report-go", n_clicks=0)],
+            justify="flex-end",
+            mt="md",
+        ),
     ]
-    return dmc.Modal(body, id="ck-report-modal", title="Report", opened=False, size="lg")
+    return dmc.Modal(
+        body, id="ck-report-modal", title="Report", opened=False, size="lg"
+    )
 
 
 def tiles(state: State, backends: Mapping[str, Backend]) -> list[tuple[str, str]]:
@@ -61,7 +78,14 @@ def tiles(state: State, backends: Mapping[str, Backend]) -> list[tuple[str, str]
 
 def checkboxes(state: State, backends: Mapping[str, Backend]) -> dmc.Stack:
     """Return a checkbox per tile."""
-    return dmc.Stack([dmc.Checkbox(label=label, value=node_id) for node_id, label in tiles(state, backends)], gap=4, mt=4)
+    return dmc.Stack(
+        [
+            dmc.Checkbox(label=label, value=node_id)
+            for node_id, label in tiles(state, backends)
+        ],
+        gap=4,
+        mt=4,
+    )
 
 
 def page_tiles(state: State, page: str | None) -> list[str]:
@@ -71,7 +95,14 @@ def page_tiles(state: State, page: str | None) -> list[str]:
     return report.tiles(state, page)
 
 
-def download(state: State, chosen: list[str], fmt: str, title: str, backends: Mapping[str, Backend], renderers: Renderers) -> tuple[dict | None, str]:
+def download(
+    state: State,
+    chosen: list[str],
+    fmt: str,
+    title: str,
+    backends: Mapping[str, Backend],
+    renderers: Renderers,
+) -> tuple[dict | None, str]:
     """Return the ``dcc.Download`` data of a report of the chosen tiles (in the dialog's order), and a note."""
     from dash_cockpit import report
 
@@ -85,6 +116,13 @@ def download(state: State, chosen: list[str], fmt: str, title: str, backends: Ma
         data = report.build_report(recipe, backends, fmt=fmt, renderers=renderers)
     except Exception as error:
         logger.exception("report failed: format=%s tiles=%s", fmt, order)
-        return None, f"Report: could not be written ({type(error).__name__}, see the log)."
-    found = {"content": base64.b64encode(data).decode(), "filename": f"{slug(name)}.{fmt}", "base64": True}
+        return (
+            None,
+            f"Report: could not be written ({type(error).__name__}, see the log).",
+        )
+    found = {
+        "content": base64.b64encode(data).decode(),
+        "filename": f"{slug(name)}.{fmt}",
+        "base64": True,
+    }
     return found, ""

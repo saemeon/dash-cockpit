@@ -28,7 +28,14 @@ def rows(element: dict, id_: dict) -> object:
     data = element["data"]
     columns = data.get("columns", [])
     # the first column is the slider's value, the others the cells
-    head = html.Tr([html.Th(""), html.Th(""), html.Th(""), *(html.Th(c["label"], style=CELL) for c in columns)])
+    head = html.Tr(
+        [
+            html.Th(""),
+            html.Th(""),
+            html.Th(""),
+            *(html.Th(c["label"], style=CELL) for c in columns),
+        ]
+    )
     body = []
     for row in data["rows"]:
         locked = row.get("state") == "locked"
@@ -37,17 +44,56 @@ def rows(element: dict, id_: dict) -> object:
             id_, row["id"], spec["value"], spec["min"], spec["max"], spec.get("step"),
             updatemode=data.get("updatemode", "mouseup"), disabled=locked, marks=None, allow_direct_input=False,
         )  # fmt: skip
-        lock = kit.button(id_, row["id"], "unlock" if locked else "lock", "Locked" if locked else "Lock", className="ck-lock", style=_lock_style(locked))
-        label = html.Div([html.Div(row["label"], style={"fontWeight": 600}), html.Div(row.get("sub", ""), style={"fontSize": "0.8em", "color": TONES["muted"]})])
-        cells = [html.Td(row["cells"].get(c["id"], {}).get("display", ""), style=CELL) for c in columns[1:]]
+        lock = kit.button(
+            id_,
+            row["id"],
+            "unlock" if locked else "lock",
+            "Locked" if locked else "Lock",
+            className="ck-lock",
+            style=_lock_style(locked),
+        )
+        label = html.Div(
+            [
+                html.Div(row["label"], style={"fontWeight": 600}),
+                html.Div(
+                    row.get("sub", ""),
+                    style={"fontSize": "0.8em", "color": TONES["muted"]},
+                ),
+            ]
+        )
+        cells = [
+            html.Td(row["cells"].get(c["id"], {}).get("display", ""), style=CELL)
+            for c in columns[1:]
+        ]
         value = html.Td(str(spec["value"]), style={**CELL, "width": "3em"})
-        body.append(html.Tr([html.Td(label, title=row.get("tip", "")), html.Td(slider, style={"width": "45%", "minWidth": "160px"}), html.Td(lock), value, *cells]))
-    return html.Table([html.Thead(head), html.Tbody(body)], id=id_, style={"width": "100%", "borderCollapse": "collapse"})
+        body.append(
+            html.Tr(
+                [
+                    html.Td(label, title=row.get("tip", "")),
+                    html.Td(slider, style={"width": "45%", "minWidth": "160px"}),
+                    html.Td(lock),
+                    value,
+                    *cells,
+                ]
+            )
+        )
+    return html.Table(
+        [html.Thead(head), html.Tbody(body)],
+        id=id_,
+        style={"width": "100%", "borderCollapse": "collapse"},
+    )
 
 
 def _lock_style(locked: bool) -> dict:
     color = TONES["warn"] if locked else TONES["muted"]
-    return {"border": f"1px solid {color}", "color": color, "background": "none", "borderRadius": "4px", "cursor": "pointer", "fontSize": "0.8em"}
+    return {
+        "border": f"1px solid {color}",
+        "color": color,
+        "background": "none",
+        "borderRadius": "4px",
+        "cursor": "pointer",
+        "fontSize": "0.8em",
+    }
 
 
 def chips(element: dict, id_: dict) -> object:
@@ -57,8 +103,32 @@ def chips(element: dict, id_: dict) -> object:
         color = TONES.get(item.get("tone", "neutral"), TONES["neutral"])
         parts = [html.Span(item["label"])]
         if item.get("removable"):
-            parts.append(kit.button(id_, item["id"], "remove", "x", title="remove", style={"border": "none", "background": "none", "color": color, "cursor": "pointer", "marginLeft": "4px"}))
-        style = {"display": "inline-flex", "alignItems": "center", "border": f"1px solid {color}", "color": color, "borderRadius": "12px", "padding": "1px 8px", "marginRight": "6px", "fontSize": "0.85em"}
+            parts.append(
+                kit.button(
+                    id_,
+                    item["id"],
+                    "remove",
+                    "x",
+                    title="remove",
+                    style={
+                        "border": "none",
+                        "background": "none",
+                        "color": color,
+                        "cursor": "pointer",
+                        "marginLeft": "4px",
+                    },
+                )
+            )
+        style = {
+            "display": "inline-flex",
+            "alignItems": "center",
+            "border": f"1px solid {color}",
+            "color": color,
+            "borderRadius": "12px",
+            "padding": "1px 8px",
+            "marginRight": "6px",
+            "fontSize": "0.85em",
+        }
         found.append(html.Span(parts, title=item.get("tip", ""), style=style))
     return html.Div(found, id=id_, style={"margin": "6px 0"})
 

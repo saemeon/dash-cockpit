@@ -75,7 +75,11 @@ ASIDE_WIDTH = 360
 
 def aside(opened: bool) -> dict:
     """Return the AppShell's ``aside``: the docked settings, open or collapsed."""
-    return {"width": ASIDE_WIDTH, "breakpoint": NAVBAR_BREAKPOINT, "collapsed": {"mobile": not opened, "desktop": not opened}}
+    return {
+        "width": ASIDE_WIDTH,
+        "breakpoint": NAVBAR_BREAKPOINT,
+        "collapsed": {"mobile": not opened, "desktop": not opened},
+    }
 
 
 def panel(place: str | None, title: object, body: object) -> tuple:
@@ -86,15 +90,30 @@ def panel(place: str | None, title: object, body: object) -> tuple:
 
 
 #: The outputs of ``panel``.
-PANEL = (("ck-drawer", "opened"), ("ck-drawer", "title"), ("ck-drawer-body", "children"), ("ck-aside-title", "children"), ("ck-aside-body", "children"), ("ck-appshell", "aside"))
+PANEL = (
+    ("ck-drawer", "opened"),
+    ("ck-drawer", "title"),
+    ("ck-drawer-body", "children"),
+    ("ck-aside-title", "children"),
+    ("ck-aside-body", "children"),
+    ("ck-appshell", "aside"),
+)
 
 logger = logging.getLogger("dash_cockpit")
 
 
 def _triggered(kind: str) -> list[tuple[dict, object]]:
     """Return ``(id, value)`` of each triggered pattern input of a role, read from the inputs."""
-    ids = [i for i in ctx.triggered_prop_ids.values() if isinstance(i, dict) and i.get("role") == kind]
-    values = {json.dumps(item["id"], sort_keys=True): item.get("value") for group in ctx.inputs_list for item in (group if isinstance(group, list) else [group])}
+    ids = [
+        i
+        for i in ctx.triggered_prop_ids.values()
+        if isinstance(i, dict) and i.get("role") == kind
+    ]
+    values = {
+        json.dumps(item["id"], sort_keys=True): item.get("value")
+        for group in ctx.inputs_list
+        for item in (group if isinstance(group, list) else [group])
+    }
     return [(i, values.get(json.dumps(dict(i), sort_keys=True))) for i in ids]
 
 
@@ -179,11 +198,17 @@ function (mobile, desktop, stored) {
 def _figure_events(node: Mapping, backends: Mapping[str, Backend]) -> tuple[str, ...]:
     """Return the figure events a tile's view asks for (none for a group or an unknown view)."""
     backend = backends.get(node.get("backend"))
-    view = backend.views.get(node.get("view")) if backend is not None and "view" in node else None
+    view = (
+        backend.views.get(node.get("view"))
+        if backend is not None and "view" in node
+        else None
+    )
     return tuple(view.events) if view is not None else ()
 
 
-def _events(state: CockpitState, backends: Mapping[str, Backend]) -> list[tuple[str, dict, bool | None]]:
+def _events(
+    state: CockpitState, backends: Mapping[str, Backend]
+) -> list[tuple[str, dict, bool | None]]:
     """Return the events of the triggered inputs of the events callback: ``(node, event, moving)``.
 
     ``moving`` is True for a slider that moves, False for one released, None otherwise.
@@ -193,12 +218,24 @@ def _events(state: CockpitState, backends: Mapping[str, Backend]) -> list[tuple[
     nodes = index(state)
     found = []
     for prop_id, id_ in ctx.triggered_prop_ids.items():
-        value = next((t["value"] for t in ctx.triggered if t["prop_id"] == prop_id), None)
+        value = next(
+            (t["value"] for t in ctx.triggered if t["prop_id"] == prop_id), None
+        )
         prop = prop_id.rsplit(".", 1)[-1]
         if id_ == "ck-relayout":
             node = nodes.get((value or {}).get("node"))
             if node is not None and "relayout" in _figure_events(node, backends):
-                found.append((node["id"], {"type": "relayout", "source": value.get("key", ""), "data": value.get("data")}, None))
+                found.append(
+                    (
+                        node["id"],
+                        {
+                            "type": "relayout",
+                            "source": value.get("key", ""),
+                            "data": value.get("data"),
+                        },
+                        None,
+                    )
+                )
             continue
         if not isinstance(id_, dict) or id_.get("node") not in nodes:
             continue
@@ -211,7 +248,11 @@ def _events(state: CockpitState, backends: Mapping[str, Backend]) -> list[tuple[
                 moving = True if on == "drag" else None
             if on == "click" and not value:
                 continue
-            data = {"target": id_["target"], "action": id_["action"], "value": None if on == "click" else value}
+            data = {
+                "target": id_["target"],
+                "action": id_["action"],
+                "value": None if on == "click" else value,
+            }
             event = {"type": "element", "source": id_["key"], "data": data}
             if on != "click" and (value is None or redrawn(id_, value)):
                 if moving is False:
@@ -221,10 +262,14 @@ def _events(state: CockpitState, backends: Mapping[str, Backend]) -> list[tuple[
             continue
         if not value:
             continue
-        kind = {"clickData": "click", "selectedData": "select", "n_clicks": "action"}[prop]
+        kind = {"clickData": "click", "selectedData": "select", "n_clicks": "action"}[
+            prop
+        ]
         if kind != "action" and kind not in _figure_events(node, backends):
             continue
-        found.append((node["id"], {"type": kind, "source": id_["key"], "data": value}, None))
+        found.append(
+            (node["id"], {"type": kind, "source": id_["key"], "data": value}, None)
+        )
     # a release after its moves: last, so the tile is redrawn at the end
     found.sort(key=lambda item: item[2] is False)
     return found
@@ -236,7 +281,12 @@ def _log(notes: list[str]) -> None:
 
 
 def _register_reports(
-    app: Dash, backends: Mapping[str, Backend], renderers: export.Renderers, current: Callable, page_tiles: Callable, pages: tuple[Page, ...]
+    app: Dash,
+    backends: Mapping[str, Backend],
+    renderers: export.Renderers,
+    current: Callable,
+    page_tiles: Callable,
+    pages: tuple[Page, ...],
 ) -> None:
     @app.callback(
         Output("ck-report-modal", "opened"),
@@ -254,10 +304,20 @@ def _register_reports(
         page = current(state, pathname)
         chosen = page_tiles(state, page)
         if chosen is not None:  # an app page: its tiles, its label
-            return True, reports.checkboxes(state, backends), chosen, next(p.label for p in pages if p.id == page)
+            return (
+                True,
+                reports.checkboxes(state, backends),
+                chosen,
+                next(p.label for p in pages if p.id == page),
+            )
         node = index(state).get(page) if page else None
         title = frame.title(node, backends) if node else "Report"
-        return True, reports.checkboxes(state, backends), reports.page_tiles(state, page), title
+        return (
+            True,
+            reports.checkboxes(state, backends),
+            reports.page_tiles(state, page),
+            title,
+        )
 
     @app.callback(
         Output("ck-report-file", "data"),
@@ -270,10 +330,18 @@ def _register_reports(
         State("ck-report-title", "value"),
         prevent_initial_call=True,
     )
-    def build_report(n: int | None, state: dict | None, chosen: list | None, fmt: str | None, title: str | None) -> tuple:
+    def build_report(
+        n: int | None,
+        state: dict | None,
+        chosen: list | None,
+        fmt: str | None,
+        title: str | None,
+    ) -> tuple:
         if not n or state is None or not fmt:
             return no_update, no_update, no_update
-        found, note_ = reports.download(state, chosen or [], fmt, (title or "")[:200], backends, renderers)
+        found, note_ = reports.download(
+            state, chosen or [], fmt, (title or "")[:200], backends, renderers
+        )
         return (found if found is not None else no_update), note_, found is None
 
 
@@ -343,7 +411,9 @@ def register(
         found, page, notes = decode_link(search)
         if found is None:
             return start, no_update, ("Link: " + "; ".join(notes)) if notes else ""
-        known = [p.id for p in pages] if pages else [p["id"] for p in state_pages(found)]
+        known = (
+            [p.id for p in pages] if pages else [p["id"] for p in state_pages(found)]
+        )
         path = "/" + page if page in known else no_update
         return found, path, ("Link: " + "; ".join(notes)) if notes else ""
 
@@ -361,19 +431,43 @@ def register(
             return no_update, no_update, no_update, no_update
         if pages:
             shown = app_page_of(pages, pathname)
-            main, navbar, drawn_ids = frame.app_page(state, shown, list(pages), backends, grid=shown.id in grid)
-            signature = [shown.id, drawn_ids, [p.id for p in pages], frame.arrangement(state, drawn_ids, backends)]
+            main, navbar, drawn_ids = frame.app_page(
+                state, shown, list(pages), backends, grid=shown.id in grid
+            )
+            signature = [
+                shown.id,
+                drawn_ids,
+                [p.id for p in pages],
+                frame.arrangement(state, drawn_ids, backends),
+            ]
             if signature == drawn:
                 return no_update, no_update, no_update, no_update
             return main, navbar, frame.app_nav(list(pages), shown.id), signature
         current = frame.page_of(state, pathname)
         drawn_ids = frame.on_page(state, current)
-        signature = [current, drawn_ids, [p["id"] for p in state_pages(state)], frame.arrangement(state, drawn_ids, backends)]
+        signature = [
+            current,
+            drawn_ids,
+            [p["id"] for p in state_pages(state)],
+            frame.arrangement(state, drawn_ids, backends),
+        ]
         if signature == drawn:
             return no_update, no_update, no_update, no_update
         # the page group's controls, after its choice of layout template (several declared)
-        navbar = [*settings.layout_choice(state, current, backends), *frame.controls_panel(state, current, backends)] if current else []
-        return frame.main(state, current, backends, grid=current in grid), navbar, frame.nav(state, current, backends), signature
+        navbar = (
+            [
+                *settings.layout_choice(state, current, backends),
+                *frame.controls_panel(state, current, backends),
+            ]
+            if current
+            else []
+        )
+        return (
+            frame.main(state, current, backends, grid=current in grid),
+            navbar,
+            frame.nav(state, current, backends),
+            signature,
+        )
 
     # the colour scheme: the browser's choice, else the system's, into Mantine and ck-theme
     app.clientside_callback(
@@ -396,7 +490,9 @@ def register(
 
     # the sidebar collapsed or open, per browser; the tiles' widths follow (WIDTH_SCRIPT)
     app.clientside_callback(
-        SIDEBAR.replace("WIDTH", str(NAVBAR_WIDTH)).replace("BREAKPOINT", NAVBAR_BREAKPOINT),
+        SIDEBAR.replace("WIDTH", str(NAVBAR_WIDTH)).replace(
+            "BREAKPOINT", NAVBAR_BREAKPOINT
+        ),
         Output("ck-sidebar", "data"),
         Output("ck-burger-mobile", "opened"),
         Output("ck-burger-desktop", "opened"),
@@ -414,7 +510,13 @@ def register(
         Input("ck-theme", "data"),
         State(pattern("resolved", key=""), "data"),
     )
-    def router(state: dict | None, live: str | None, widths: dict | None, scheme: str | None, held: list) -> list:
+    def router(
+        state: dict | None,
+        live: str | None,
+        widths: dict | None,
+        scheme: str | None,
+        held: list,
+    ) -> list:
         outputs = ctx.outputs_list
         if state is None:
             return [no_update] * len(outputs)
@@ -427,28 +529,50 @@ def register(
                 found.append(no_update)
                 continue
             # a width within the same step as before: the same hash, no run
-            width = frame.width_step(widths.get(node_id)) if isinstance(widths, dict) else None
+            width = (
+                frame.width_step(widths.get(node_id))
+                if isinstance(widths, dict)
+                else None
+            )
             now = frame.resolved(state, node_id, backends, width_px=width, theme=scheme)
-            found.append(no_update if before and before.get("hash") == now["hash"] else now)
+            found.append(
+                no_update if before and before.get("hash") == now["hash"] else now
+            )
         return found
 
-    def body(found: dict | None, state: dict, node_id: str, *, again: bool = False) -> list:
+    def body(
+        found: dict | None, state: dict, node_id: str, *, again: bool = False
+    ) -> list:
         width = found.get("width_px") if isinstance(found, dict) else None
         scheme = found.get("theme") if isinstance(found, dict) else None
         request = deployment()
 
         def compute() -> list:
-            return run_node(state, node_id, backends, width_px=width, memo=memo, theme=scheme, deployment=request)
+            return run_node(
+                state,
+                node_id,
+                backends,
+                width_px=width,
+                memo=memo,
+                theme=scheme,
+                deployment=request,
+            )
 
         # kept by the tile's run inputs (its resolved hash): the same tile on another
         # page, or back on this one, is drawn without running again; a refresh runs
-        key = (node_id, found.get("hash") if isinstance(found, dict) else None, digest(request))
+        key = (
+            node_id,
+            found.get("hash") if isinstance(found, dict) else None,
+            digest(request),
+        )
         if again or key[1] is None:
             found_elements = compute()
             results.put(key, found_elements)
         else:
             found_elements = results.get(key, compute)
-        return render_elements(found_elements, node_id, renderers=elements, theme=scheme)
+        return render_elements(
+            found_elements, node_id, renderers=elements, theme=scheme
+        )
 
     @app.callback(
         Output(pattern("body", node=MATCH, key=""), "children"),
@@ -501,7 +625,9 @@ def register(
             node_id, key = id_["node"], id_["key"]
             control = settings.settable(changed, node_id, backends).get(key)
             if control is None:
-                logger.warning("a value of an undeclared key dropped: node=%s key=%s", node_id, key)
+                logger.warning(
+                    "a value of an undeclared key dropped: node=%s key=%s", node_id, key
+                )
                 continue
             value, _ = coerce_one(control, from_component(control, raw))
             # a control that is only being drawn holds the value in force: nothing to write
@@ -644,7 +770,11 @@ def register(
             if node is None or name.startswith(settings.FROM):
                 found.append(no_update)
                 continue
-            members = [c for c in own_controls(node, backends) if c.section == name and not c.hidden]
+            members = [
+                c
+                for c in own_controls(node, backends)
+                if c.section == name and not c.hidden
+            ]
             flags = visible(members, resolve(state, node_id, backends)[0])
             style = frame.section_style(not members or any(flags.values()))
             found.append(no_update if style == before else style)
@@ -669,10 +799,18 @@ def register(
     )
     def open_settings(_: list, state: dict | None, place: str | None) -> tuple:
         clicked = [i for i, n in _triggered("menu") if n]
-        node = index(state).get(clicked[0]["node"]) if clicked and state is not None else None
+        node = (
+            index(state).get(clicked[0]["node"])
+            if clicked and state is not None
+            else None
+        )
         if node is None:
             return (no_update,) * (len(PANEL) + 1)
-        return *panel(place, frame.title(node, backends), settings.body(state, node["id"], backends)), node["id"]
+        return *panel(
+            place,
+            frame.title(node, backends),
+            settings.body(state, node["id"], backends),
+        ), node["id"]
 
     # the place switched while the settings are open: they move
     @app.callback(
@@ -684,12 +822,24 @@ def register(
         State("ck-appshell", "aside"),
         prevent_initial_call=True,
     )
-    def move_settings(place: str | None, open_id: str | None, state: dict | None, drawer: bool | None, docked: dict | None) -> tuple:
+    def move_settings(
+        place: str | None,
+        open_id: str | None,
+        state: dict | None,
+        drawer: bool | None,
+        docked: dict | None,
+    ) -> tuple:
         node = index(state).get(open_id) if state is not None and open_id else None
-        showing = bool(drawer) or not ((docked or {}).get("collapsed") or {}).get("desktop", True)
+        showing = bool(drawer) or not ((docked or {}).get("collapsed") or {}).get(
+            "desktop", True
+        )
         if node is None or not showing:
             return (no_update,) * len(PANEL)
-        return panel(place, frame.title(node, backends), settings.body(state, node["id"], backends))
+        return panel(
+            place,
+            frame.title(node, backends),
+            settings.body(state, node["id"], backends),
+        )
 
     @app.callback(
         Output("ck-appshell", "aside", allow_duplicate=True),
@@ -719,7 +869,9 @@ def register(
         for id_, checked in _triggered("own"):
             node_id, key = id_["node"], id_["key"]
             node = index(changed).get(node_id)
-            if node is None or key not in {c.key for c in inherited(changed, node_id, backends)}:
+            if node is None or key not in {
+                c.key for c in inherited(changed, node_id, backends)
+            }:
                 continue
             held = key in (node.get("values") or {})
             if bool(checked) == held:
@@ -729,7 +881,11 @@ def register(
         if last is None:
             return no_update, no_update, no_update
         drawn = settings.body(changed, last, backends)
-        return (changed, no_update, drawn) if place == "docked" else (changed, drawn, no_update)
+        return (
+            (changed, no_update, drawn)
+            if place == "docked"
+            else (changed, drawn, no_update)
+        )
 
     @app.callback(
         Output("ck-state", "data", allow_duplicate=True),
@@ -757,7 +913,14 @@ def register(
         clicked = [i for i, n in _triggered("menu") if n]
         if not clicked or state is None:
             return no_update, no_update
-        found = export.download(state, clicked[0]["node"], backends, renderers, memo=memo, deployment=deployment())
+        found = export.download(
+            state,
+            clicked[0]["node"],
+            backends,
+            renderers,
+            memo=memo,
+            deployment=deployment(),
+        )
         if found is None:
             return no_update, "Nothing to download for this tile."
         return found, ""
@@ -772,7 +935,11 @@ def register(
     )
     def about(_: list, state: dict | None) -> tuple:
         clicked = [i for i, n in _triggered("menu") if n]
-        node = index(state).get(clicked[0]["node"]) if clicked and state is not None else None
+        node = (
+            index(state).get(clicked[0]["node"])
+            if clicked and state is not None
+            else None
+        )
         if node is None:
             return no_update, no_update, no_update
         return True, frame.title(node, backends), frame.about(node, backends)
@@ -788,7 +955,9 @@ def register(
         State("ck-sparse", "checked"),
         prevent_initial_call=True,
     )
-    def link(_: int, state: dict | None, pathname: str | None, href: str | None, follow: bool) -> tuple:
+    def link(
+        _: int, state: dict | None, pathname: str | None, href: str | None, follow: bool
+    ) -> tuple:
         if state is None:
             return no_update, no_update, no_update
         page = current(state, pathname)

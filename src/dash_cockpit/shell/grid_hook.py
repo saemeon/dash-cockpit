@@ -47,7 +47,9 @@ def draw(
     found = plugin()
     if found is None:
         return None
-    return found.draw.page(state, node_ids, backends, tile=tile, template=template, areas=areas)
+    return found.draw.page(
+        state, node_ids, backends, tile=tile, template=template, areas=areas
+    )
 
 
 def missing() -> list:
