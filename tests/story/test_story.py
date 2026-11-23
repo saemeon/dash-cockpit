@@ -135,25 +135,18 @@ def test_a_tile_of_an_unknown_backend_gives_a_note():
     assert found == [{"kind": "note", "data": "Not available: backend 'nope'."}]
 
 
-def test_the_keyframe_is_the_first_figure_also_inside_containers():
-    inner = {"kind": "figure", "data": FIGURE}
-    found = [{"kind": "text", "data": "x"}, {"kind": "stack", "data": [[inner]]}]
-    assert core.keyframe(found) == FIGURE
-    assert core.keyframe([{"kind": "text", "data": "x"}]) is None
-
-
 # ------------------------------------------------------------ the HTML file
 
 
-def _part(page: str, cls: str) -> object:
-    found = re.search(
-        rf'<script type="application/json" class="{cls}">(.*?)</script>', page
+def _figures(page: str) -> list[object]:
+    found = re.findall(
+        r'<script type="application/json" class="ck-story-figure-data" data-figure="\d+">(.*?)</script>',
+        page,
     )
-    assert found, cls
-    return json.loads(found.group(1))
+    return [json.loads(f) for f in found]
 
 
-def test_the_html_file_holds_steps_panels_and_keyframes(tmp_path):
+def test_the_html_file_holds_steps_panels_and_figures(tmp_path):
     steps = [
         Step("First <b>", "one\n\ntwo", figure=FIGURE),
         Step("Second", tile=Tile("demo", "show", {"scale": 2})),
@@ -169,8 +162,8 @@ def test_the_html_file_holds_steps_panels_and_keyframes(tmp_path):
     assert (
         "scale=2.0 colour=red" in page
     )  # the tile ran (a number control gives a float)
-    assert _part(page, "ck-story-frames") == [FIGURE, None]
-    assert _part(page, "ck-story-figures") == [FIGURE]
+    assert _figures(page) == [FIGURE]
+    assert '<div class="ck-story-figure" data-figure="0"></div>' in page
     assert re.search(r"cdn\.plot\.ly/plotly-[\d.]+\.min\.js", page)
 
 
@@ -178,7 +171,7 @@ def test_text_that_closes_a_script_cannot_break_out_of_the_json():
     figure = {"data": [], "layout": {"title": {"text": "</script><script>alert(1)"}}}
     page = to_html([Step("a", figure=figure)], title="x")
     assert "</script><script>alert(1)" not in page
-    assert _part(page, "ck-story-frames")[0] == figure
+    assert _figures(page) == [figure]
 
 
 def test_inline_plotly_makes_a_file_that_needs_no_internet():
@@ -231,3 +224,116 @@ def test_the_page_draws_one_panel_per_step_and_links_tiles_to_the_cockpit():
     assert notes == [] and state["nodes"][-1]["values"]["colour"] == "blue"
     page = dash_app.server.test_client().get("/").get_data(as_text=True)
     assert "ck-story-page" in page and "IntersectionObserver" in page
+
+
+# ------------------------------------------------------------ review fixes (2026-11-23)
+
+
+def _strict(text: str) -> object:
+    """Parse JSON as the browser does: NaN and Infinity are refused."""
+
+    def refuse(name):
+        raise ValueError(f"not JSON: {name}")
+
+    return json.loads(text, parse_constant=refuse)
+
+
+def _json_scripts(page: str) -> list[str]:
+    return re.findall(r'<script type="application/json"[^>]*>(.*?)</script>', page)
+
+
+NAN_FIGURE = {
+    "data": [
+        {"type": "scatter", "x": [1, 2, 3], "y": [float("nan"), 1.0, float("inf")]}
+    ],
+    "layout": {},
+}
+
+
+def _nan_view(values, context):
+    return [{"kind": "figure", "data": NAN_FIGURE}]
+
+
+def _theme_view(values, context):
+    return [{"kind": "text", "data": f"scheme={context['theme']['scheme']}"}]
+
+
+EXTRA = {
+    "id": "extra",
+    "title": "Extra",
+    "views": {
+        "nan": {"label": "NaN", "run": _nan_view},
+        "theme": {"label": "Theme", "run": _theme_view},
+    },
+}
+
+
+def test_a_nan_in_a_figure_is_written_as_null_in_the_html_file():
+    steps = [Step("a", figure=NAN_FIGURE), Step("b", tile=Tile("extra", "nan"))]
+    page = to_html(steps, backends=EXTRA, mode="morph")
+    scripts = _json_scripts(page)
+    assert scripts
+    parsed = [_strict(s) for s in scripts]
+    ys = [
+        t["y"]
+        for p in parsed
+        for t in (p.get("data", []) if isinstance(p, dict) else [])
+    ]
+    assert [None, 1.0, None] in ys
+
+
+def test_a_nan_in_a_figure_gives_a_page_that_strict_json_reads():
+    from dash_cockpit.story.page import layout
+
+    steps = [Step("a", figure=NAN_FIGURE), Step("b", tile=Tile("extra", "nan"))]
+    tree = layout(steps, backends=EXTRA)
+    text = json.dumps(tree.to_plotly_json(), default=lambda o: o.to_plotly_json())
+    _strict(text)
+
+
+def test_app_takes_the_theme_and_passes_it_to_the_tiles():
+    from dash_cockpit.story.page import app
+
+    dash_app = app(
+        [Step("a", tile=Tile("extra", "theme"))], backends=EXTRA, theme="dark"
+    )
+    text = json.dumps(
+        dash_app.layout.to_plotly_json(), default=lambda o: o.to_plotly_json()
+    )
+    assert "scheme=dark" in text
+
+
+def test_app_and_layout_take_the_same_story_options():
+    import inspect
+
+    from dash_cockpit.story.page import app, layout
+
+    story = set(inspect.signature(layout).parameters)
+    assert story <= set(inspect.signature(app).parameters)
+
+
+def test_each_figure_is_written_once_in_the_html_file():
+    marker = "only-once-7f3a"
+    figure = {
+        "data": [{"type": "bar", "x": [1], "y": [2]}],
+        "layout": {"title": {"text": marker}},
+    }
+    page = to_html([Step("a", figure=figure)], mode="morph")
+    assert page.count(marker) == 1
+
+
+def test_a_step_with_a_heading_that_is_no_text_is_refused_clearly():
+    with pytest.raises(ValueError, match="heading"):
+        core.check([Step(1, figure=FIGURE)])  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="text"):
+        core.check([Step("a", text=None, figure=FIGURE)])  # type: ignore[arg-type]
+
+
+def test_a_figure_that_is_not_json_plain_is_refused_clearly():
+    from decimal import Decimal
+
+    figure = {"data": [{"type": "bar", "x": [Decimal("1.5")], "y": [1]}], "layout": {}}
+    with pytest.raises(ValueError, match="step 1"):
+        core.check([Step("a", figure=figure)])
+    with pytest.raises(ValueError, match="Decimal"):
+        to_html([Step("a", figure=figure)])

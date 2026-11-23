@@ -10,8 +10,8 @@ The data are synthetic.
 from pathlib import Path
 
 import plotly.graph_objects as go
-from dash import Dash, Input, Output, State, dcc, html
 import story_core
+from dash import Dash, Input, Output, State, dcc, html
 from story_core import Step
 
 REGIONS = ["Norway", "USA", "Kazakhstan", "Nigeria", "Libya", "Other"]
@@ -127,7 +127,6 @@ def steps_from_recipe(recipe: list[dict]) -> list[Step]:
 
 def dash_app(steps: list[Step]) -> Dash:
     """Return a Dash app that shows `steps` with the core's JS and CSS as assets."""
-
     app = Dash(__name__, assets_folder=str(story_core.STATIC))
     app.title = "Story core in Dash"
     figures = [story_core.figure_dict(s.figure) for s in steps]

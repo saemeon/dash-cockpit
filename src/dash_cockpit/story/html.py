@@ -20,8 +20,9 @@ MODE_LABELS = {"swap": "Swap", "morph": "Morph", "snap": "Snap", "stepper": "Ste
 
 
 def _json_in_html(obj: object) -> str:
-    """Return JSON that is safe inside an HTML element (no ``</`` and no ``<!--``)."""
-    return json.dumps(obj, separators=(",", ":")).replace("<", "\\u003c")
+    """Return strict JSON (no NaN) that is safe inside an HTML element (no ``</``, no ``<!--``)."""
+    text = json.dumps(obj, separators=(",", ":"), allow_nan=False)
+    return text.replace("<", "\\u003c")
 
 
 class _Figures:
@@ -34,6 +35,14 @@ class _Figures:
         self.found.append(core.figure_dict(figure))
         return len(self.found) - 1
 
+    def html(self, index: int) -> str:
+        """Return the figure's JSON, in an element of its own: one that cannot be read spoils no other."""
+        data = _json_in_html(self.found[index])
+        return (
+            f'<script type="application/json" class="ck-story-figure-data" '
+            f'data-figure="{index}">{data}</script>'
+        )
+
 
 def element_html(element: object, figures: _Figures, depth: int = 0) -> str:
     """Return the HTML of one element: a figure placeholder, a table, a text or a note."""
@@ -44,7 +53,8 @@ def element_html(element: object, figures: _Figures, depth: int = 0) -> str:
     title = element.get("title")
     caption = element.get("caption")
     if kind == "figure" and isinstance(data, Mapping):
-        body = f'<div class="ck-story-figure" data-figure="{figures.add(data)}"></div>'
+        k = figures.add(data)
+        body = f'<div class="ck-story-figure" data-figure="{k}"></div>{figures.html(k)}'
     elif kind == "table" and isinstance(data, Mapping):
         head = "".join(
             f"<th>{html.escape(str(c))}</th>" for c in data.get("columns", [])
@@ -109,23 +119,23 @@ def story_html(
     mode: str = "swap",
     switch: bool = True,
     theme: str | None = None,
+    name: str = "",
 ) -> str:
     """Return the story's root element as HTML (without plotly.js, the script and the CSS).
 
     Parameters are those of ``to_html``.
     """
-    found = core.check(steps, mode)
+    found = core.check(steps, mode, name)
     by_id = core.as_backends(backends)
     memo = Memo(64)
     figures = _Figures()
-    texts, panels, keyframes, dots = [], [], [], []
+    texts, panels, dots = [], [], []
     for i, step in enumerate(found):
         elements: list[Element] = core.elements(step, by_id, memo=memo, theme=theme)
-        keyframes.append(core.keyframe(elements))
-        name = core.anchor(step, i)
+        tag = core.anchor(step, i, name)
         body = "".join(f"<p>{html.escape(p)}</p>" for p in core.paragraphs(step.text))
         texts.append(
-            f'<section class="ck-story-step" id="{name}" data-step="{i}">'
+            f'<section class="ck-story-step" id="{tag}" data-step="{i}">'
             f"<h2>{html.escape(step.heading)}</h2>{body}</section>"
         )
         inner = "".join(element_html(e, figures) for e in elements)
@@ -146,8 +156,6 @@ def story_html(
         f'<div class="ck-story-nav">{nav}</div>'
         f'<div class="ck-story-body"><div class="ck-story-text">{"".join(texts)}</div>'
         f'<div class="ck-story-stage">{"".join(panels)}<div class="ck-story-morph"></div></div></div>'
-        f'<script type="application/json" class="ck-story-frames">{_json_in_html(keyframes)}</script>'
-        f'<script type="application/json" class="ck-story-figures">{_json_in_html(figures.found)}</script>'
         "</div>"
     )
     return page
@@ -163,6 +171,7 @@ def to_html(
     switch: bool = True,
     plotly: Literal["cdn", "inline"] = "cdn",
     theme: str | None = None,
+    name: str = "",
 ) -> str:
     """Return a story as one self-contained HTML page, and write it to ``path`` if given.
 
@@ -190,9 +199,18 @@ def to_html(
     theme
         The colour scheme the tiles are drawn in, ``"light"`` or ``"dark"``; None:
         light.
+    name
+        The story's name, needed only when a page holds several stories: it prefixes
+        the default anchors (``<name>-step-1``).
     """
     root = story_html(
-        steps, backends=backends, title=title, mode=mode, switch=switch, theme=theme
+        steps,
+        backends=backends,
+        title=title,
+        mode=mode,
+        switch=switch,
+        theme=theme,
+        name=name,
     )
     page = (
         '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'

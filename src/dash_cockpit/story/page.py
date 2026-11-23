@@ -4,7 +4,6 @@ The steps are drawn once, when the layout is made (a tile's view runs then), wit
 kit's renderers. No callback: the script in ``static/`` switches the panels.
 """
 
-import json
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
@@ -28,6 +27,7 @@ def layout(
     cockpit: str | None = None,
     elements: Mapping[str, Callable] | None = None,
     theme: str | None = None,
+    name: str = "",
 ) -> html.Div:
     """Return the story as a Dash component.
 
@@ -53,15 +53,17 @@ def layout(
     theme
         The colour scheme the tiles are drawn in, ``"light"`` or ``"dark"``; None:
         light.
+    name
+        The story's name, needed only when a page holds several stories: it prefixes
+        the default anchors (``<name>-step-1``) and the components' ids.
     """
-    found = core.check(steps, mode)
+    found = core.check(steps, mode, name)
     by_id = core.as_backends(backends)
     renderers = with_kinds(elements) if elements else RENDERERS
     memo = Memo(64)
-    texts, panels, keyframes, dots = [], [], [], []
+    texts, panels, dots = [], [], []
     for i, step in enumerate(found):
         drawn = core.elements(step, by_id, memo=memo, theme=theme)
-        keyframes.append(core.keyframe(drawn))
         body: list[Any] = [html.P(p) for p in core.paragraphs(step.text)]
         if cockpit is not None and step.tile is not None:
             query = encode_link(core.state_of(step.tile, by_id), by_id)
@@ -71,13 +73,16 @@ def layout(
         texts.append(
             html.Section(
                 [html.H2(step.heading), *body],
-                id=core.anchor(step, i),
+                id=core.anchor(step, i, name),
                 className="ck-story-step",
                 **{"data-step": str(i)},
             )
         )
         components = render_elements(
-            drawn, f"story-{i}", renderers=renderers, theme=theme
+            drawn,
+            f"{name}-story-{i}" if name else f"story-{i}",
+            renderers=renderers,
+            theme=theme,
         )
         panels.append(
             html.Div(components, className="ck-story-panel", **{"data-step": str(i)})
@@ -124,12 +129,6 @@ def layout(
                 ],
                 className="ck-story-body",
             ),
-            # read by the script; a hidden <pre>, since Dash draws no inert <script>
-            html.Pre(
-                json.dumps(keyframes, separators=(",", ":")),
-                className="ck-story-frames",
-                hidden=True,
-            ),
         ],
         className="ck-story",
         **{"data-mode": mode},
@@ -146,11 +145,39 @@ def app(
     switch: bool = True,
     cockpit: str | None = None,
     elements: Mapping[str, Callable] | None = None,
-    **kwargs: Any,  # noqa: ANN401 (passed on to Dash, whose keywords vary)
+    theme: str | None = None,
+    name: str = "",
+    dash: Mapping[str, Any] | None = None,
 ) -> Dash:
     """Return a Dash app that shows one story.
 
-    Parameters are those of ``layout``; further keyword arguments go to ``Dash``.
+    The story parameters are those of ``layout`` (a test keeps the two lists alike).
+
+    Parameters
+    ----------
+    steps
+        The steps, in reading order.
+    backends
+        The backends that draw the steps' tiles: a backend, a list of them, or a
+        mapping of id to backend.
+    title
+        The title shown above the story, and the page's title.
+    mode
+        How the story is shown first, one of ``MODES``.
+    switch
+        If True, the page has a select that switches the mode.
+    cockpit
+        The address of a cockpit app with the same backends; a step with a tile then
+        links to it. None: no link.
+    elements
+        A project's element kinds, merged over the kit's renderers.
+    theme
+        The colour scheme the tiles are drawn in, ``"light"`` or ``"dark"``; None:
+        light.
+    name
+        The story's name; it prefixes the default anchors and the components' ids.
+    dash
+        Keyword arguments for ``Dash`` (``assets_folder``, say).
     """
     story = layout(
         steps,
@@ -160,8 +187,11 @@ def app(
         switch=switch,
         cockpit=cockpit,
         elements=elements,
+        theme=theme,
+        name=name,
     )
-    dash_app = Dash(__name__, title=title or "Story", **kwargs)
+    options: dict[str, Any] = {"title": title or "Story", **(dash or {})}
+    dash_app = Dash(__name__, **options)
     css = (core.STATIC / "story.css").read_text(encoding="utf-8")
     script = (core.STATIC / "story.js").read_text(encoding="utf-8")
     dash_app.index_string = (

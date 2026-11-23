@@ -49,7 +49,9 @@ def origins(values: dict, context: dict) -> list[dict]:
 
 def shares(values: dict, context: dict) -> list[dict]:
     """List the shares as a table."""
-    rows = [[r, s] for r, s in zip(REGIONS, SHARE, strict=True) if s >= values["at_least"]]
+    rows = [
+        [r, s] for r, s in zip(REGIONS, SHARE, strict=True) if s >= values["at_least"]
+    ]
     return [
         {"kind": "text", "data": f"Origins with at least {values['at_least']} %:"},
         {"kind": "table", "data": {"columns": ["origin", "share, %"], "rows": rows}},
