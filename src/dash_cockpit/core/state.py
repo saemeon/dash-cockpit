@@ -9,7 +9,7 @@ import copy
 import logging
 import time
 from collections.abc import Mapping
-from typing import TypedDict
+from typing import TypedDict, cast
 
 from dash_cockpit.core.backend import (
     AREA,
@@ -386,19 +386,21 @@ def prepare(
     group = (
         backend.groups.get(node.get("group")) if backend and is_group(node) else None
     )
-    if group is None or group.prepare is None:
+    if node is None or backend is None or group is None or group.prepare is None:
         return False, None
     values = read_values(group, resolve(state, group_id, backends)[0])
+    # bound here: the closure below does not keep the checks above
+    run, backend_id, group_name = group.prepare, backend.id, node.get("group")
 
     def compute() -> tuple[bool, object]:
         try:
-            return True, group.prepare(values, {"node": group_id})
+            return True, run(values, {"node": group_id})
         except Exception:
             logger.exception(
                 "prepare failed: node=%s backend=%s group=%s time=%s",
                 group_id,
-                backend.id,
-                node.get("group"),
+                backend_id,
+                group_name,
                 time.strftime("%Y-%m-%dT%H:%M:%S"),
             )
             return False, None
@@ -406,16 +408,19 @@ def prepare(
     if memo is None:
         return compute()
     try:
-        return memo.get(  # type: ignore[return-value]
-            _key(backend, node, values), compute, keep=lambda found: found[0]
+        found = memo.get(
+            _key(backend, node, values),
+            compute,
+            keep=lambda result: bool(cast("tuple[bool, object]", result)[0]),
         )
+        return cast("tuple[bool, object]", found)
     except TimeoutError:
         logger.error(
             "prepare still running after %s s: node=%s backend=%s group=%s",
             memo.timeout,
             group_id,
-            backend.id,
-            node.get("group"),
+            backend_id,
+            group_name,
         )
         return False, None
 

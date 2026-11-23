@@ -9,6 +9,7 @@ import json
 import logging
 import types
 from collections.abc import Callable, Mapping
+from typing import cast
 
 from dash import dcc, html
 
@@ -254,12 +255,19 @@ def render(
     """
     if taken is None:
         taken = set()
-    kind = element.get("kind") if isinstance(element, dict) else None
+    if not isinstance(element, dict):
+        return _note(
+            {
+                "kind": "note",
+                "data": f"Cannot show an element of kind {type(element).__name__!r}.",
+            },
+            _unique(node, "el", prefix + str(index), taken),
+        )
+    kind = element.get("kind")
     # a kind that is no string (a list, say) cannot be looked up
     if not isinstance(kind, str) or kind not in renderers:
-        shown = kind if isinstance(element, dict) else type(element).__name__
         return _note(
-            {"kind": "note", "data": f"Cannot show an element of kind {shown!r}."},
+            {"kind": "note", "data": f"Cannot show an element of kind {kind!r}."},
             _unique(node, "el", prefix + str(index), taken),
         )
     # a figure's id has the role "el" (its clicks and selections are events); other elements "item"
@@ -286,7 +294,7 @@ def render(
             and theme == "dark"
             and renderers.get(kind) is RENDERERS[kind]
         ):
-            element = dark(element)
+            element = dark(cast("Element", element))
         component = (
             _container(element, id_, renderers, depth, theme, taken)
             if contains
