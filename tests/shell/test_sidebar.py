@@ -24,9 +24,10 @@ def test_the_burgers_collapse_the_navbar_clientside_and_the_state_stays_in_the_b
         "breakpoint": "sm",
         "collapsed": {"mobile": True, "desktop": False},
     }
+    # closed on a large window: a rail of page icons, never hidden
     assert shell_app.navbar(mobile=True, desktop=False)["collapsed"] == {
         "mobile": False,
-        "desktop": True,
+        "desktop": False,
     }
     (key,) = [k for k in app.callback_map if "ck-appshell.navbar" in k]
     spec = app.callback_map[key]

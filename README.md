@@ -50,8 +50,8 @@ every viewer). Headless: `run_node(..., deployment={"locale": "fr"})`.
 
 ## Tile menu
 
-Every tile's `⋯` menu offers its view's own items, then Settings, Refresh, Download
-and About.
+Every tile's `⚙` opens its settings. Its `⋯` menu offers its view's own items, then
+Refresh, Download and About.
 
 - `View.menu`: items `{"id": ..., "label": ..., "href": ...}` (or `MenuItem`; `id`
   matches `ID`, `href` optional). An item with `href` opens the link in a new tab; one
@@ -84,10 +84,24 @@ its JSON (never an editable text box).
 
 ## Sidebar
 
-The burger in the header collapses and opens the sidebar (the page's controls), on
-large windows (open at first) and small ones (where it overlays the page; closed at
-first), each remembered in the browser (`localStorage`), never in links. The tiles
-widen with the room, and their measured widths (`context["width_px"]`) follow.
+The burger in the header collapses and opens the sidebar (the page's controls). On a
+large window (open at first) it collapses to a rail of page icons (56 px: the first
+letters of each page's name, the name on hover, the current page marked); on a small
+one (where it overlays the page; closed at first) it hides. Each is remembered in the
+browser (`localStorage`), never in links. The tiles widen with the room, and their
+measured widths (`context["width_px"]`) follow.
+
+`build(page_links="sidebar")` draws the page links at the top of the sidebar, a column
+above the group controls (default `"header"`: badges beside the title).
+
+`build(regions={"q-1": "left"})` places groups by the app: group node id of the start
+state -> region. Their controls show in that region on every page, in the order
+given, even on a page that places none of their tiles: one global question set from
+anywhere. `"left"` is the sidebar, above the page's own groups; it is the only region
+so far (`core.pages.REGIONS`). It is app data, like `pages=`: the backend, the state
+and the saved formats do not know it. `build` raises on an id the start state lacks, a
+tile, or an unknown region; a link that drops the node is named in the sidebar. Their
+settings do not open in the drawer (the controls are in the sidebar already).
 
 ## Settings panel
 
@@ -95,6 +109,8 @@ A tile's (or a nested group's) settings open in a drawer over the page, or docke
 beside it (the AppShell's aside, 360 px; the page narrows and the tiles' widths
 follow), as the header's "Drawer | Docked" says. The choice is kept in the browser
 (`localStorage`), never in links; switching it while settings are open moves them.
+Docked, the settings collapse (`»`) to a rail on the right (44 px, large windows); the
+rail's `⚙` opens the last node's settings again, and a tile's `⚙` opens its own.
 
 ## Light and dark
 
@@ -222,8 +238,8 @@ dash_cockpit.build(
 - A tile node may be placed on several pages: one node, the same values on each, and
   one run (the shell keeps each tile's elements by its run inputs, so a tile drawn
   again on another page or back on this one is not run again; Refresh runs it).
-- The path `/<page id>` shows a page (else the first); the header's links name the
-  pages; a link's `page` names the page id. The state and the saved formats are those
+- The path `/<page id>` shows a page (else the first); the header's links (or the
+  sidebar's, `page_links="sidebar"`) name the pages; a link's `page` names the page id. The state and the saved formats are those
   of today.
 - The sidebar shows the controls of every group node the page's tiles sit in, each
   once, in reading order (a group's own layout templates are not used on app pages).

@@ -60,35 +60,26 @@ def test_settings_open_where_the_viewer_chose_and_move_when_switched(example):
     assert moved["ck-drawer"]["opened"] is False and ids_in(
         moved["ck-aside-body"]["children"], "control"
     )
-    # nothing open: nothing moves
+    # nothing open: the docked choice draws the rail, the drawer's collapses the aside
     states[2] = item("ck-drawer", "opened", False)
-    assert (
-        dispatch(
-            app,
-            key,
-            [item("ck-place", "data", "docked")],
-            states,
-            [item(i, p, out=True) for i, p in PANEL],
-            ["ck-place.data"],
-        )
-        == {}
-    )
-    # closing the docked settings
-    close = next(k for k in app.callback_map if k.startswith("..ck-appshell.aside"))
-    outputs = [
-        item("ck-appshell", "aside", out=True),
-        item("ck-aside-body", "children", out=True),
-        item("ck-open", "data", out=True),
-    ]
-    closed = dispatch(
+    rail = dispatch(
         app,
-        close,
-        [item("ck-aside-close", "n_clicks", 1)],
-        [],
-        outputs,
-        ["ck-aside-close.n_clicks"],
+        key,
+        [item("ck-place", "data", "docked")],
+        states,
+        [item(i, p, out=True) for i, p in PANEL],
+        ["ck-place.data"],
     )
-    assert (
-        closed["ck-appshell"]["aside"] == aside(False)
-        and closed["ck-open"]["data"] is None
+    assert rail["ck-appshell"]["aside"] == aside(False, rail=True)
+    assert rail["ck-aside-rail"]["style"] == {} and rail["ck-aside-panel"]["style"] == {
+        "display": "none"
+    }
+    gone = dispatch(
+        app,
+        key,
+        [item("ck-place", "data", "drawer")],
+        states,
+        [item(i, p, out=True) for i, p in PANEL],
+        ["ck-place.data"],
     )
+    assert gone["ck-appshell"]["aside"] == aside(False) and "ck-drawer" not in gone

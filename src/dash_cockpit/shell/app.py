@@ -8,7 +8,7 @@ import dash_mantine_components as dmc
 from dash import Dash, _dash_renderer, dcc, html
 
 from dash_cockpit.core.backend import Backend, Lazy, as_backend, as_lazy
-from dash_cockpit.core.pages import as_pages, check_pages
+from dash_cockpit.core.pages import as_pages, as_regions, check_pages
 from dash_cockpit.core.saved import read_state
 from dash_cockpit.core.state import start_state
 from dash_cockpit.kit.renderers import with_kinds
@@ -82,11 +82,11 @@ def load(backends: object) -> tuple[Backends, dict[str, str]]:
 
 
 def navbar(*, mobile: bool = False, desktop: bool = True) -> dict:
-    """Return the AppShell's ``navbar``: open or collapsed on small (``mobile``) and large (``desktop``) windows."""
+    """Return the AppShell's ``navbar``: open or hidden on small windows (``mobile``), open or a rail of page icons on large ones (``desktop``)."""
     return {
-        "width": callbacks.NAVBAR_WIDTH,
+        "width": callbacks.NAVBAR_WIDTH if desktop else callbacks.NAVBAR_RAIL,
         "breakpoint": callbacks.NAVBAR_BREAKPOINT,
-        "collapsed": {"mobile": not mobile, "desktop": not desktop},
+        "collapsed": {"mobile": not mobile, "desktop": False},
     }
 
 
@@ -109,6 +109,7 @@ def layout(
     report_formats: Mapping[str, str] | None = None,
     max_width: int | None = None,
     presets: PresetsPlugin | None = None,
+    page_links: str = "header",
 ) -> dmc.MantineProvider:
     """Return the app's layout: the stores at the root, the AppShell (header, navbar, main), the settings drawer, the report dialog when ``report_formats`` is given, and the presets dialog when ``presets`` is.
 
@@ -127,13 +128,26 @@ def layout(
     presets
         The presets plug-in (``presets.plugin``): its ``header()`` in the header, its
         ``dialogs()`` at the root; None: no presets.
+    page_links
+        Where the page links (``ck-nav``) are drawn: ``"header"`` or ``"sidebar"``
+        (above the group controls).
     """
+    in_sidebar = page_links == "sidebar"
+    links = html.Div(
+        id="ck-nav",
+        style=(
+            {"display": "flex", "flexDirection": "column"}
+            if in_sidebar
+            else {"display": "flex", "gap": "6px"}
+        ),
+    )
     unavailable = "; ".join(f"Not available: {k}" for k in failures)
     header = dmc.Group(
         [
             dmc.Group(
                 [
                     # the sidebar's: one burger on small windows, one on large (each its own state)
+                    # large windows: closed, the sidebar is a rail of page icons
                     dmc.Burger(
                         id="ck-burger-mobile",
                         opened=False,
@@ -149,7 +163,7 @@ def layout(
                         **{"aria-label": "Sidebar"},
                     ),
                     dmc.Title(title, order=4),
-                    html.Div(id="ck-nav", style={"display": "flex", "gap": "6px"}),
+                    *([] if in_sidebar else [links]),
                 ],
                 gap="lg",
                 wrap="nowrap",
@@ -203,18 +217,46 @@ def layout(
         [
             dmc.AppShellHeader(header),
             # the navbar scrolls: a group's controls may be longer than the window
-            dmc.AppShellNavbar(html.Div(id="ck-navbar"), p="md", style={"overflowY": "auto"}),
+            # open: the links and controls; a rail (narrow): the page icons
+            dmc.AppShellNavbar(
+                [
+                    html.Div(
+                        [*([links] if in_sidebar else []), html.Div(id="ck-navbar")],
+                        className="ck-wide",
+                        style={"padding": "var(--mantine-spacing-md)"},
+                    ),
+                    html.Div(id="ck-nav-rail", className="ck-narrow"),
+                ],
+                className="ck-navbar-shell",
+                style={"overflowY": "auto"},
+            ),
             dmc.AppShellMain(html.Div(id="ck-main", style=content_style(max_width))),
-            # the settings docked beside the page (``ck-place``: "docked"), collapsed until opened
+            # the settings docked beside the page (``ck-place``: "docked"): open, or a
+            # rail whose gear opens them again; collapsed in the drawer's place
             dmc.AppShellAside(
                 [
-                    dmc.Group(
-                        [dmc.Text(id="ck-aside-title", fw=600), dmc.ActionIcon("✕", id="ck-aside-close", n_clicks=0, variant="subtle", color="gray", size="sm", **{"aria-label": "Close settings"})],
-                        justify="space-between", wrap="nowrap", mb="sm",
+                    html.Div(
+                        html.Div(
+                            dmc.ActionIcon("⚙", id="ck-aside-open", n_clicks=0, variant="subtle", color="gray", **{"aria-label": "Open settings"}),
+                            style={"display": "flex", "justifyContent": "center", "paddingTop": "8px"},
+                        ),
+                        id="ck-aside-rail", style=callbacks.HIDDEN,
                     ),
-                    html.Div(id="ck-aside-body"),
+                    html.Div(
+                        html.Div(
+                            [
+                                dmc.Group(
+                                    [dmc.Text(id="ck-aside-title", fw=600), dmc.ActionIcon("»", id="ck-aside-close", n_clicks=0, variant="subtle", color="gray", size="sm", **{"aria-label": "Collapse settings"})],
+                                    justify="space-between", wrap="nowrap", mb="sm",
+                                ),
+                                html.Div(id="ck-aside-body"),
+                            ],
+                            style={"padding": "var(--mantine-spacing-md)"},
+                        ),
+                        id="ck-aside-panel", style=callbacks.SHOWN,
+                    ),
                 ],
-                p="md", style={"overflowY": "auto"},
+                style={"overflowY": "auto"},
             ),
         ],
         header={"height": 56},
@@ -288,6 +330,8 @@ def build(
     pages: object = None,
     grid: Sequence[str] = (),
     presets: PresetsPlugin | None = None,
+    page_links: str = "header",
+    regions: Mapping[str, str] | None = None,
 ) -> Dash:
     """Return a cockpit: a Dash app showing the backends' views, each tile's values from the groups it sits in.
 
@@ -330,12 +374,22 @@ def build(
         The optional presets plug-in, ``dash_cockpit.presets.plugin(store)``: a header
         button opens a dialog that saves the state (pinned) under a name, and lists,
         loads and deletes the store's presets. None: no presets.
+    page_links
+        Where the page links are drawn: ``"header"``, badges beside the title, or
+        ``"sidebar"``, a column of links above the group controls.
+    regions
+        Groups placed by the app, group node id of the start state -> region
+        (``core.pages.REGIONS``): their controls show there on every page, in this
+        order, even on a page that places none of their tiles. ``"left"``: the
+        sidebar, above the page's own groups. A link that drops one names it there.
+        None: none.
 
     Raises ``ValueError`` on an element kind that is not a name with a function, a
     ``max_width`` that is neither None nor a number of pixels, or pages that cannot be
     read or place a node the start state lacks (or a group), or a ``grid`` that names
     no app page, or ``presets`` that is not a plug-in (``header``, ``dialogs``,
-    ``register``).
+    ``register``), a ``page_links`` other than "header" or "sidebar", or
+    ``regions`` that name a node the start state lacks, a tile, or an unknown region.
     """
     if max_width is not None and (
         isinstance(max_width, bool) or not isinstance(max_width, int) or max_width < 320
@@ -358,6 +412,9 @@ def build(
         raise ValueError(f"grid is a list of page ids, not {grid!r}")
     if app_pages and (unknown := set(grid) - {p.id for p in app_pages}):
         raise ValueError(f"grid: no page {sorted(unknown)}")
+    if page_links not in ("header", "sidebar"):
+        raise ValueError(f"page_links is 'header' or 'sidebar', not {page_links!r}")
+    placed_groups = as_regions(regions, initial)
     if presets is not None and not all(
         callable(getattr(presets, a, None)) for a in ("header", "dialogs", "register")
     ):
@@ -379,6 +436,7 @@ def build(
         report_formats=report_formats,
         max_width=max_width,
         presets=presets,
+        page_links=page_links,
     )
     callbacks.register(
         app,
@@ -389,6 +447,8 @@ def build(
         report_dialog=report_formats is not None,
         pages=app_pages,
         grid=frozenset(grid),
+        page_links=page_links,
+        regions=placed_groups,
     )
     if plugin is not None:
         plugin.draw.register(app)

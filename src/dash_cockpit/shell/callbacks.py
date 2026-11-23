@@ -24,7 +24,8 @@
    its controls is;
 7. settings: a node's controls in the drawer or docked beside the page (the AppShell's
    aside), as the viewer chose (``ck-place``, local; the header's control, clientside;
-   a switch moves open settings); own: an "Own" switch copies or drops a key;
+   a switch moves open settings); docked and closed, a rail whose gear opens them
+   again; own: an "Own" switch copies or drops a key;
    layout: a group's choice of layout template into its node (the page redraws);
 8. download: a tile's export, server-side; about: a tile's view and backend in the
    app's one dialog;
@@ -38,11 +39,12 @@ import json
 import logging
 from collections.abc import Callable, Mapping
 
+import dash_mantine_components as dmc
 from dash import MATCH, Dash, Input, Output, State, ctx, no_update
 
 from dash_cockpit.core.backend import Backend
 from dash_cockpit.core.controls import coerce_one, visible
-from dash_cockpit.core.pages import Page, placed
+from dash_cockpit.core.pages import Page, in_region, placed
 from dash_cockpit.core.pages import page_of as app_page_of
 from dash_cockpit.core.saved import decode_link, encode_link, too_long
 from dash_cockpit.core.shared import Memo, digest
@@ -69,27 +71,66 @@ from dash_cockpit.shell.deployment import deployment
 #: (Mantine's breakpoint; ``shell.app.navbar``).
 NAVBAR_WIDTH = 280
 NAVBAR_BREAKPOINT = "sm"
-#: The docked settings' width in pixels (the AppShell's aside).
+#: The width in pixels of the sidebar collapsed on a large window: a rail of page icons.
+NAVBAR_RAIL = 56
+#: The docked settings' width in pixels (the AppShell's aside), and the width of the
+#: rail they collapse to.
 ASIDE_WIDTH = 360
+RAIL_WIDTH = 44
+#: The style of a part shown, and of one hidden.
+SHOWN: dict = {}
+HIDDEN = {"display": "none"}
 
 
-def aside(opened: bool) -> dict:
-    """Return the AppShell's ``aside``: the docked settings, open or collapsed."""
+def aside(opened: bool, *, rail: bool = False) -> dict:
+    """Return the AppShell's ``aside``: the docked settings open, collapsed to a rail (``rail``, large windows only), or collapsed."""
     return {
-        "width": ASIDE_WIDTH,
+        "width": ASIDE_WIDTH if opened or not rail else RAIL_WIDTH,
         "breakpoint": NAVBAR_BREAKPOINT,
-        "collapsed": {"mobile": not opened, "desktop": not opened},
+        "collapsed": {"mobile": not opened, "desktop": not (opened or rail)},
     }
 
 
+def is_open(drawer: bool | None, docked: Mapping | None) -> bool:
+    """Return whether a node's settings are showing: the drawer opened, or the aside open (not collapsed, not a rail)."""
+    docked = docked or {}
+    collapsed = (docked.get("collapsed") or {}).get("desktop", True)
+    return bool(drawer) or (not collapsed and docked.get("width") == ASIDE_WIDTH)
+
+
 def panel(place: str | None, title: object, body: object) -> tuple:
-    """Return a node's settings shown where the viewer chose (``ck-place``): the drawer's ``opened``, ``title`` and body, the aside's title and body and the AppShell's ``aside``; the other place emptied, so no control is drawn twice."""
+    """Return a node's settings shown where the viewer chose (``ck-place``): the drawer's ``opened``, ``title`` and body, the aside's title and body, the AppShell's ``aside`` and the styles of the aside's panel and rail; the other place emptied, so no control is drawn twice."""
     if place == "docked":
-        return False, no_update, [], title, body, aside(True)
-    return True, title, body, no_update, [], aside(False)
+        return False, no_update, [], title, body, aside(True), SHOWN, HIDDEN
+    return True, title, body, no_update, [], aside(False), no_update, no_update
 
 
-#: The outputs of ``panel``.
+def closed(place: str | None) -> tuple:
+    """Return the settings closed (the outputs of ``panel``): docked, the aside a rail whose ``⚙`` opens them again; in the drawer, the aside collapsed."""
+    if place == "docked":
+        return (
+            False,
+            no_update,
+            [],
+            no_update,
+            [],
+            aside(False, rail=True),
+            HIDDEN,
+            SHOWN,
+        )
+    return (
+        no_update,
+        no_update,
+        no_update,
+        no_update,
+        [],
+        aside(False),
+        no_update,
+        no_update,
+    )
+
+
+#: The outputs of ``panel`` and ``closed``.
 PANEL = (
     ("ck-drawer", "opened"),
     ("ck-drawer", "title"),
@@ -97,6 +138,8 @@ PANEL = (
     ("ck-aside-title", "children"),
     ("ck-aside-body", "children"),
     ("ck-appshell", "aside"),
+    ("ck-aside-panel", "style"),
+    ("ck-aside-rail", "style"),
 )
 
 logger = logging.getLogger("dash_cockpit")
@@ -180,7 +223,8 @@ function (picked, stored) {
 
 #: In the browser: the sidebar. A burger's click is stored in ``ck-sidebar`` (local:
 #: ``{"mobile": open, "desktop": open}``); the stored state draws the burgers and the
-#: AppShell's navbar on load.
+#: AppShell's navbar on load. Closed on a large window, the navbar is a rail of page
+#: icons (``NAVBAR_RAIL``); on a small one, it is hidden.
 SIDEBAR = """
 function (mobile, desktop, stored) {
     const trigger = (window.dash_clientside.callback_context.triggered[0] || {}).prop_id || "";
@@ -188,7 +232,7 @@ function (mobile, desktop, stored) {
     let open = Object.assign({mobile: false, desktop: true}, stored || {});
     if (trigger.startsWith("ck-burger-mobile")) { open.mobile = !!mobile; }
     if (trigger.startsWith("ck-burger-desktop")) { open.desktop = !!desktop; }
-    const navbar = {width: WIDTH, breakpoint: "BREAKPOINT", collapsed: {mobile: !open.mobile, desktop: !open.desktop}};
+    const navbar = {width: open.desktop ? __FULL__ : __RAIL__, breakpoint: "__BREAKPOINT__", collapsed: {mobile: !open.mobile, desktop: false}};
     const nu = window.dash_clientside.no_update;
     return [fromBurger ? open : nu, open.mobile, open.desktop, navbar];
 }
@@ -356,6 +400,8 @@ def register(
     memo: Memo | None = None,
     pages: tuple[Page, ...] = (),
     grid: frozenset[str] = frozenset(),
+    page_links: str = "header",
+    regions: Mapping[str, str] | None = None,
 ) -> None:
     """Register the shell's callbacks on an app whose layout is ``shell.app.layout`` (with the report dialog if ``report_dialog``).
 
@@ -382,7 +428,16 @@ def register(
     grid
         The pages (app page ids, or top-level group node ids) drawn in the optional
         layout grid (``shell.grid_hook``).
+    page_links
+        Where the page links are drawn: ``"header"`` (badges) or ``"sidebar"`` (links
+        above the group controls); the layout holds ``ck-nav`` there.
+    regions
+        Groups placed by the app, group node id -> region (``core.pages.as_regions``):
+        those in ``"left"`` show in the sidebar on every page, above the page's own
+        groups.
     """
+    in_sidebar = page_links == "sidebar"
+    left = tuple(in_region(regions or {}, "left"))
     memo = Memo() if memo is None else memo
     # a tile's elements by node, run inputs and request: a tile on two pages runs once
     results = Memo(64)
@@ -421,6 +476,7 @@ def register(
         Output("ck-main", "children"),
         Output("ck-navbar", "children"),
         Output("ck-nav", "children"),
+        Output("ck-nav-rail", "children"),
         Output("ck-drawn", "data"),
         Input("ck-url", "pathname"),
         Input("ck-state", "data"),
@@ -428,44 +484,59 @@ def register(
     )
     def page(pathname: str | None, state: dict | None, drawn: list | None) -> tuple:
         if state is None:
-            return no_update, no_update, no_update, no_update
+            return (no_update,) * 5
+        # the groups shown on every page first, then the page's own
+        fixed, fixed_ids = frame.sidebar_groups(state, left, backends)
         if pages:
             shown = app_page_of(pages, pathname)
             main, navbar, drawn_ids = frame.app_page(
-                state, shown, list(pages), backends, grid=shown.id in grid
+                state,
+                shown,
+                list(pages),
+                backends,
+                grid=shown.id in grid,
+                apart=fixed_ids,
             )
             signature = [
                 shown.id,
-                drawn_ids,
+                [*fixed_ids, *drawn_ids],
                 [p.id for p in pages],
                 frame.arrangement(state, drawn_ids, backends),
             ]
             if signature == drawn:
-                return no_update, no_update, no_update, no_update
-            return main, navbar, frame.app_nav(list(pages), shown.id), signature
+                return (no_update,) * 5
+            items = [(p.id, p.label) for p in pages]
+            return (
+                main,
+                frame.stacked(fixed, navbar),
+                frame.links(items, shown.id, sidebar=in_sidebar),
+                frame.rail(items, shown.id),
+                signature,
+            )
         current = frame.page_of(state, pathname)
         drawn_ids = frame.on_page(state, current)
         signature = [
             current,
-            drawn_ids,
+            [*fixed_ids, *drawn_ids],
             [p["id"] for p in state_pages(state)],
             frame.arrangement(state, drawn_ids, backends),
         ]
         if signature == drawn:
-            return no_update, no_update, no_update, no_update
+            return (no_update,) * 5
         # the page group's controls, after its choice of layout template (several declared)
         navbar = (
             [
                 *settings.layout_choice(state, current, backends),
                 *frame.controls_panel(state, current, backends),
             ]
-            if current
+            if current and current not in fixed_ids
             else []
         )
         return (
             frame.main(state, current, backends, grid=current in grid),
-            navbar,
-            frame.nav(state, current, backends),
+            frame.stacked(fixed, navbar),
+            frame.nav(state, current, backends, sidebar=in_sidebar),
+            frame.rail(frame.page_items(state, backends), current),
             signature,
         )
 
@@ -490,9 +561,9 @@ def register(
 
     # the sidebar collapsed or open, per browser; the tiles' widths follow (WIDTH_SCRIPT)
     app.clientside_callback(
-        SIDEBAR.replace("WIDTH", str(NAVBAR_WIDTH)).replace(
-            "BREAKPOINT", NAVBAR_BREAKPOINT
-        ),
+        SIDEBAR.replace("__FULL__", str(NAVBAR_WIDTH))
+        .replace("__RAIL__", str(NAVBAR_RAIL))
+        .replace("__BREAKPOINT__", NAVBAR_BREAKPOINT),
         Output("ck-sidebar", "data"),
         Output("ck-burger-mobile", "opened"),
         Output("ck-burger-desktop", "opened"),
@@ -804,7 +875,8 @@ def register(
             if clicked and state is not None
             else None
         )
-        if node is None:
+        # a sidebar group's controls are in the sidebar: drawn twice, their ids would clash
+        if node is None or node["id"] in left:
             return (no_update,) * (len(PANEL) + 1)
         return *panel(
             place,
@@ -812,7 +884,8 @@ def register(
             settings.body(state, node["id"], backends),
         ), node["id"]
 
-    # the place switched while the settings are open: they move
+    # the place switched while the settings are open: they move; closed (and on load),
+    # the docked choice draws the rail
     @app.callback(
         *(Output(i, p, allow_duplicate=True) for i, p in PANEL),
         Input("ck-place", "data"),
@@ -820,7 +893,7 @@ def register(
         State("ck-state", "data"),
         State("ck-drawer", "opened"),
         State("ck-appshell", "aside"),
-        prevent_initial_call=True,
+        prevent_initial_call="initial_duplicate",
     )
     def move_settings(
         place: str | None,
@@ -830,28 +903,49 @@ def register(
         docked: dict | None,
     ) -> tuple:
         node = index(state).get(open_id) if state is not None and open_id else None
-        showing = bool(drawer) or not ((docked or {}).get("collapsed") or {}).get(
-            "desktop", True
-        )
-        if node is None or not showing:
-            return (no_update,) * len(PANEL)
+        if node is None or not is_open(drawer, docked):
+            return closed(place)
         return panel(
             place,
             frame.title(node, backends),
             settings.body(state, node["id"], backends),
         )
 
+    # the docked settings closed: a rail, which keeps the node to open again
     @app.callback(
-        Output("ck-appshell", "aside", allow_duplicate=True),
-        Output("ck-aside-body", "children", allow_duplicate=True),
-        Output("ck-open", "data", allow_duplicate=True),
+        *(Output(i, p, allow_duplicate=True) for i, p in PANEL),
         Input("ck-aside-close", "n_clicks"),
         prevent_initial_call=True,
     )
     def close_settings(n: int | None) -> tuple:
         if not n:
-            return no_update, no_update, no_update
-        return aside(False), [], None
+            return (no_update,) * len(PANEL)
+        return closed("docked")
+
+    # the rail's gear: the last node's settings again, else a hint
+    @app.callback(
+        *(Output(i, p, allow_duplicate=True) for i, p in PANEL),
+        Input("ck-aside-open", "n_clicks"),
+        State("ck-open", "data"),
+        State("ck-state", "data"),
+        prevent_initial_call=True,
+    )
+    def reopen_settings(
+        n: int | None, open_id: str | None, state: dict | None
+    ) -> tuple:
+        if not n:
+            return (no_update,) * len(PANEL)
+        node = index(state).get(open_id) if state is not None and open_id else None
+        if node is None:
+            hint = dmc.Text(
+                "Click a tile's ⚙ to see its settings.", c="dimmed", size="sm"
+            )
+            return panel("docked", "Settings", [hint])
+        return panel(
+            "docked",
+            frame.title(node, backends),
+            settings.body(state, node["id"], backends),
+        )
 
     @app.callback(
         Output("ck-state", "data", allow_duplicate=True),

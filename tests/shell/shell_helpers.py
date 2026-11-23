@@ -124,6 +124,7 @@ class Browser:
                 ("ck-main", "children"),
                 ("ck-navbar", "children"),
                 ("ck-nav", "children"),
+                ("ck-nav-rail", "children"),
                 ("ck-drawn", "data"),
             )
         ]

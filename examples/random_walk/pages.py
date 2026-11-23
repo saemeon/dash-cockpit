@@ -1,9 +1,15 @@
 """The example with app pages and a reference: the scenario's tiles on three pages (the level on each), compared with a baseline series group.
 
-The baseline has no tiles: it is compared with, and its controls show in the sidebar
-under the scenario's while it is. "Compare with" (the scenario's) chooses it or none. The third page, the board, is drawn
-in the layout grid (extra ``grid``): "Edit layout" unlocks its tiles to be moved and
-resized; the copied link keeps their places.
+The baseline is compared with, and its controls show in the sidebar under the
+scenario's while it is. "Compare with" (the scenario's) chooses it or none. The third
+page, the board, is drawn in the layout grid (extra ``grid``): "Edit layout" unlocks its
+tiles to be moved and resized; the copied link keeps their places. The fourth page
+shows the baseline's own level.
+
+The sidebar layout: the page links sit in the sidebar, above the controls; the
+scenario's controls show there on every page, the baseline page too, which places none
+of its tiles. A tile's settings open on its gear; docked (the header's choice), they
+collapse to a rail on the right.
 
 Run from this folder: ``uv run python pages.py`` (port from ``PORT``, default 8050).
 """
@@ -63,6 +69,13 @@ START = {
             "title": "Baseline",
             "values": {"trend": 0.0},
         },
+        {
+            "id": "walk-6",
+            "backend": "walk",
+            "view": "line",
+            "parent": "walk-5",
+            "values": {},
+        },
     ],
 }
 # the pages say where tiles go; the group says what they share: the level is on both
@@ -86,10 +99,22 @@ PAGES = [
         "template": ["level growth", "summary summary"],
         "place": {"walk-2": "level", "walk-3": "growth", "walk-4": "summary"},
     },
+    {
+        "id": "baseline",
+        "label": "Baseline",
+        "template": ["level"],
+        "place": {"walk-6": "level"},
+    },
 ]
 
 app = dash_cockpit.build(
-    SCENARIO, title="Random walk: pages", start=START, pages=PAGES, grid=["board"]
+    SCENARIO,
+    title="Random walk: pages",
+    start=START,
+    pages=PAGES,
+    grid=["board"],
+    page_links="sidebar",
+    regions={"walk-1": "left"},
 )
 
 if __name__ == "__main__":

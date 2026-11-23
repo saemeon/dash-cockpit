@@ -4,7 +4,7 @@ import dataclasses
 import hashlib
 import json
 import math
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping, Sequence
 
 import dash_mantine_components as dmc
 from dash import dcc, html
@@ -66,6 +66,12 @@ STYLE = """<style>
 .ck-bare:hover > .ck-menu, .ck-bare:focus-within > .ck-menu { opacity: 1; }
 @media (hover: none) { .ck-bare > .ck-menu { opacity: 0.6; } }
 .ck-tile { container-type: inline-size; }
+.ck-navbar-shell { container-type: inline-size; }
+.ck-narrow { display: none; }
+@container (max-width: 120px) {
+  .ck-wide { display: none; }
+  .ck-narrow { display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 10px; }
+}
 .ck-band { background: var(--mantine-color-gray-0); }
 [data-mantine-color-scheme="dark"] .ck-band { background: var(--mantine-color-dark-6); }
 [data-mantine-color-scheme="dark"] .ck-control > button { background: var(--mantine-color-default); color: var(--mantine-color-text); border: 1px solid var(--mantine-color-default-border); border-radius: 4px; }
@@ -257,8 +263,21 @@ def title(node: Mapping, backends: Mapping[str, Backend]) -> str:
     return view.label if view else f"{node.get('view')} (not available)"
 
 
+def gear(node_id: str, label: str = "Settings") -> dmc.ActionIcon:
+    """Return a node's ``⚙``: a click opens its settings (the drawer, or the docked panel)."""
+    return dmc.ActionIcon(
+        "⚙",
+        id=cid(node_id, "menu", "settings"),
+        n_clicks=0,
+        variant="subtle",
+        color="gray",
+        size="sm",
+        **{"aria-label": label},
+    )
+
+
 def menu(node_id: str, view: object = None) -> dmc.Menu:
-    """Return a tile's ``⋯`` menu: its view's own items (``View.menu``: a link, or an event), then Settings, Refresh (runs the tile again), Download and About."""
+    """Return a tile's ``⋯`` menu: its view's own items (``View.menu``: a link, or an event), then Refresh (runs the tile again), Download and About; its settings open on its ``⚙`` (``gear``)."""
     own = []
     for entry in getattr(view, "menu", ()):
         if entry.href:
@@ -270,7 +289,6 @@ def menu(node_id: str, view: object = None) -> dmc.Menu:
                 )
             )
     standard = (
-        ("settings", "Settings"),
         ("refresh", "Refresh"),
         ("download", "Download"),
         ("about", "About"),
@@ -347,14 +365,24 @@ def tile(
     # its id and class: the browser measures its width (``WIDTH_SCRIPT``)
     if not chrome:
         bare = html.Div(
-            [html.Div(menu(node["id"], view), className="ck-menu"), store, inner],
+            [
+                html.Div(
+                    dmc.Group([gear(node["id"]), menu(node["id"], view)], gap=2),
+                    className="ck-menu",
+                ),
+                store,
+                inner,
+            ],
             id=cid(node["id"], "tile"),
             className=f"ck-tile ck-bare {width}",
             style=style,
         )
         return bare
     head = dmc.Group(
-        [dmc.Text(title(node, backends), fw=600, size="sm"), menu(node["id"], view)],
+        [
+            dmc.Text(title(node, backends), fw=600, size="sm"),
+            dmc.Group([gear(node["id"]), menu(node["id"], view)], gap=2, wrap="nowrap"),
+        ],
         justify="space-between",
         wrap="nowrap",
     )
@@ -541,16 +569,10 @@ def group_body(
 
 def band(state: State, node: Mapping, backends: Mapping[str, Backend]) -> dmc.Paper:
     """Return a nested group: a titled band with its own ``⚙``, its tiles and groups inside."""
-    gear = dmc.ActionIcon(
-        "⚙",
-        id=cid(node["id"], "menu", "settings"),
-        n_clicks=0,
-        variant="subtle",
-        color="gray",
-        size="sm",
-        **{"aria-label": "Group settings"},
+    head = dmc.Group(
+        [dmc.Text(title(node, backends), fw=600), gear(node["id"], "Group settings")],
+        gap="xs",
     )
-    head = dmc.Group([dmc.Text(title(node, backends), fw=600), gear], gap="xs")
     return dmc.Paper(
         [head, *group_body(state, node["id"], backends)],
         withBorder=True,
@@ -616,6 +638,7 @@ def app_page(
     backends: Mapping[str, Backend],
     *,
     grid: bool = False,
+    apart: Collection[str] = (),
 ) -> tuple[list, list, list[str]]:
     """Return an app page (``build(pages=...)``): its main area (the tiles in the areas of its template), its navbar (the controls of every group its tiles sit in, each once, in reading order) and the ids of the nodes it draws.
 
@@ -635,6 +658,9 @@ def app_page(
     grid
         Draw the tiles in the optional layout grid (``grid_hook``), placed first as
         the template says; without the plug-in, in the template under a note.
+    apart
+        Group nodes whose controls are drawn elsewhere (``build(regions=...)``): left out
+        of the navbar and of the ids drawn here.
     """
     nodes = index(state)
     tiles = placed(page, state)
@@ -643,6 +669,7 @@ def app_page(
     groups += [
         g for g in compared(state, [n for n, _ in tiles], backends) if g not in groups
     ]
+    groups = [g for g in groups if g not in apart]
     notes = [
         f"{page.label}: no tile {node_id!r} (renamed or dropped by a link)."
         for node_id in missing(page, state)
@@ -696,20 +723,63 @@ def app_page(
     return main, navbar, [*groups, *ids]
 
 
-def app_nav(pages: list[Page], current: str | None) -> list:
-    """Return a link to every app page, the current one marked."""
+def links(
+    items: list[tuple[str, str]], current: str | None, *, sidebar: bool = False
+) -> list:
+    """Return a link to every page (``(id, label)``), the current one marked: badges in a row for the header, or a column of links for the sidebar."""
+    if sidebar:
+        found = [
+            dmc.NavLink(
+                label=label,
+                href="/" + page_id,
+                active=page_id == current,
+                refresh=False,
+                variant="light",
+            )
+            for page_id, label in items
+        ]
+        return [*found, dmc.Divider(my="sm")] if found else []
     return [
         dcc.Link(
             dmc.Badge(
-                p.label,
-                variant="filled" if p.id == current else "light",
+                label,
+                variant="filled" if page_id == current else "light",
                 style={"cursor": "pointer"},
             ),
-            href="/" + p.id,
+            href="/" + page_id,
             refresh=False,
         )
-        for p in pages
+        for page_id, label in items
     ]
+
+
+def app_nav(pages: list[Page], current: str | None, *, sidebar: bool = False) -> list:
+    """Return a link to every app page, the current one marked (``links``)."""
+    return links([(p.id, p.label) for p in pages], current, sidebar=sidebar)
+
+
+def sidebar_groups(
+    state: State, node_ids: Sequence[str], backends: Mapping[str, Backend]
+) -> tuple[list, list[str]]:
+    """Return the controls of the group nodes placed in the sidebar on every page (``build(regions={id: "left"})``), in the order given, with a note per one the state lacks (a link renamed or dropped it), and the ids drawn."""
+    nodes = index(state)
+    shown = [n for n in node_ids if n in nodes and is_group(nodes[n])]
+    parts = [
+        part
+        for i, node_id in enumerate(shown)
+        for part in ([dmc.Divider(my="sm")] if i else [])
+        + controls_panel(state, node_id, backends)
+    ]
+    lost = [n for n in node_ids if n not in shown]
+    if lost:
+        parts.append(
+            dmc.Text(
+                "Not in this state: " + ", ".join(lost) + ".",
+                c="dimmed",
+                size="sm",
+            )
+        )
+    return parts, shown
 
 
 def with_choices(
@@ -826,21 +896,56 @@ def controls_panel(
     return [*head, *sectioned(node_id, controls, boxes, shown=shown)]
 
 
-def nav(state: State, page: str | None, backends: Mapping[str, Backend]) -> list:
-    """Return a link to every page, the current one marked."""
-    links = []
-    for node in pages(state):
-        href = "/" + node["id"]
-        label = title(node, backends)
-        links.append(
-            dcc.Link(
-                dmc.Badge(
-                    label,
-                    variant="filled" if node["id"] == page else "light",
-                    style={"cursor": "pointer"},
+def stacked(*parts: list) -> list:
+    """Return parts of the navbar one under the other, a divider between two that are not empty."""
+    found: list = []
+    for part in parts:
+        if part:
+            found += [dmc.Divider(my="sm"), *part] if found else list(part)
+    return found
+
+
+def page_items(state: State, backends: Mapping[str, Backend]) -> list[tuple[str, str]]:
+    """Return ``(id, label)`` of every page without app pages: the top-level groups."""
+    return [(node["id"], title(node, backends)) for node in pages(state)]
+
+
+def nav(
+    state: State,
+    page: str | None,
+    backends: Mapping[str, Backend],
+    *,
+    sidebar: bool = False,
+) -> list:
+    """Return a link to every page (the top-level groups), the current one marked (``links``)."""
+    return links(page_items(state, backends), page, sidebar=sidebar)
+
+
+def initials(label: str) -> str:
+    """Return a page's icon in the sidebar's rail: the first letters of its first two words, or of one word its first two letters ("Board" and "Baseline" stay apart)."""
+    words = [w for w in label.split() if w[:1].isalnum()]
+    if len(words) == 1:
+        return words[0][:2].title()
+    return "".join(w[0] for w in words[:2]).upper() or "·"
+
+
+def rail(items: list[tuple[str, str]], current: str | None) -> list:
+    """Return the sidebar's rail (the sidebar collapsed on a large window): an icon per page (``(id, label)``), its name on hover, the current one marked."""
+    return [
+        dcc.Link(
+            dmc.Tooltip(
+                dmc.ActionIcon(
+                    initials(label),
+                    variant="filled" if page_id == current else "subtle",
+                    color="gray" if page_id != current else None,
+                    size="lg",
+                    **{"aria-label": label},
                 ),
-                href=href,
-                refresh=False,
-            )
+                label=label,
+                position="right",
+            ),
+            href="/" + page_id,
+            refresh=False,
         )
-    return links
+        for page_id, label in items
+    ]
