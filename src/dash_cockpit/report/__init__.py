@@ -428,8 +428,8 @@ def build_report(
     return data
 
 
-def plugin() -> "ui.Plugin":
-    """Return the "Report" dialog over the formats available here, for ``build(report=...)``."""
+def plugin(kinds: Kinds | None = None) -> "ui.Plugin":
+    """Return the "Report" dialog over the formats available here, for ``build(report=...)``; ``kinds``: a project's element kinds in reports, as ``build_report`` takes them."""
     from dash_cockpit.report import ui
 
-    return ui.plugin()
+    return ui.plugin(kinds)

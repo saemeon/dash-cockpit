@@ -529,9 +529,10 @@ page raises `ValueError`.
 
 `report.read` reads a recipe from a file's JSON or a link token, with the limits of the
 saved formats; `build_report` always reads its recipe that way. In the app,
-`build(..., report=report.plugin())` adds the header's "Report": it picks tiles (the
-page's, in order) and a format and downloads the file. Without `report=`, there is no
-button.
+`build(..., report=report.plugin())` adds the header's "Report": it lists every tile
+page by page (an app page's in the order of its areas) with the page's checked, and
+downloads the file in a chosen format. `report.plugin(kinds=...)` passes a project's
+element kinds in reports to `build_report`. Without `report=`, there is no button.
 
 ## Stories
 

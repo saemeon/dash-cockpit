@@ -7,8 +7,8 @@ state store ``ck-state`` and write the report with ``dash_cockpit.report``.
 
 import base64
 import logging
-from collections.abc import Mapping
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
 
 import dash_mantine_components as dmc
 from dash import Dash, Input, Output, State, dcc, no_update
@@ -16,7 +16,7 @@ from dash import Dash, Input, Output, State, dcc, no_update
 from dash_cockpit import report
 from dash_cockpit.core.backend import Backend
 from dash_cockpit.core.state import State as CockpitState
-from dash_cockpit.core.state import index, pages
+from dash_cockpit.core.state import index
 from dash_cockpit.shell.context import Cockpit
 from dash_cockpit.shell.export import Exporters, slug
 
@@ -58,11 +58,11 @@ def dialog(formats: Mapping[str, str]) -> dmc.Modal:
 
 
 def tiles(state: CockpitState, cockpit: Cockpit) -> list[tuple[str, str]]:
-    """Return every tile as ``(id, label)``, page by page in reading order, the label the page's title, then U+203A (single right-pointing angle quotation mark), then the tile's title."""
+    """Return every tile once as ``(id, label)``, page by page (``Cockpit.pages``: an app page's tiles in the order of its areas, a group page's in reading order), the label the page's label, then U+203A (single right-pointing angle quotation mark), then the tile's title; the tiles no page holds last, by their title alone."""
     nodes, found, seen = index(state), [], set()
-    for page in pages(state) or [None]:
-        prefix = cockpit.title(page) + " › " if page else ""  # noqa: RUF001 - the separator users see in the report dialog
-        for node_id in report.tiles(state, page["id"] if page else None):
+    for page in [*cockpit.pages(state), None]:
+        prefix = page.label + " › " if page is not None else ""  # noqa: RUF001 - the separator users see in the report dialog
+        for node_id in cockpit.page_tiles(state, page):
             if node_id not in seen:
                 seen.add(node_id)
                 found.append((node_id, prefix + cockpit.title(nodes[node_id])))
@@ -87,8 +87,10 @@ def download(
     fmt: str,
     title: str,
     cockpit: Cockpit,
+    *,
+    kinds: Mapping[str, Callable] | None = None,
 ) -> tuple[dict | None, str]:
-    """Return the ``dcc.Download`` data of a report of the chosen tiles (in the dialog's order), and a note."""
+    """Return the ``dcc.Download`` data of a report of the chosen tiles (in the dialog's order), and a note; ``kinds``: the project's element kinds in reports (``report.build_report``)."""
     backends: Mapping[str, Backend] = cockpit.backends
     exporters: Exporters = cockpit.options.exporters
     wanted = set(chosen or [])
@@ -98,7 +100,9 @@ def download(
     name = title or "Report"
     try:
         recipe = report.recipe(state, backends, order, title=name)
-        data = report.build_report(recipe, backends, fmt=fmt, renderers=exporters)
+        data = report.build_report(
+            recipe, backends, fmt=fmt, renderers=exporters, kinds=kinds
+        )
     except Exception as error:
         logger.exception("report failed: format=%s tiles=%s", fmt, order)
         return (
@@ -113,8 +117,10 @@ def download(
     return found, ""
 
 
-def register(app: Dash, cockpit: Cockpit) -> None:
-    """Register the dialog's callbacks: "Report" opens it with every tile, the page's checked; "Download" writes the file."""
+def register(
+    app: Dash, cockpit: Cockpit, *, kinds: Mapping[str, Callable] | None = None
+) -> None:
+    """Register the dialog's callbacks: "Report" opens it with every tile, the page's checked; "Download" writes the file (``kinds``: the project's element kinds in reports)."""
 
     @app.callback(
         Output(MODAL, "opened"),
@@ -159,7 +165,9 @@ def register(app: Dash, cockpit: Cockpit) -> None:
     ) -> tuple:
         if not n or state is None or not fmt:
             return no_update, no_update, no_update
-        found, note = download(state, chosen or [], fmt, (title or "")[:200], cockpit)
+        found, note = download(
+            state, chosen or [], fmt, (title or "")[:200], cockpit, kinds=kinds
+        )
         return (found if found is not None else no_update), note, found is None
 
 
@@ -171,9 +179,13 @@ class Plugin:
     ----------
     formats
         The formats offered, label by extension (``report.formats``).
+    kinds
+        A project's element kinds in reports: ``kind -> function(element) -> list of
+        dash-reportbuilder elements`` (``report.build_report``).
     """
 
     formats: Mapping[str, str]
+    kinds: Mapping[str, Callable] = field(default_factory=dict)
 
     def head(self) -> str:
         """Return the HTML for the index page's head: none."""
@@ -189,9 +201,9 @@ class Plugin:
 
     def register(self, app: Dash, cockpit: Cockpit) -> None:
         """Register the callbacks."""
-        register(app, cockpit)
+        register(app, cockpit, kinds=self.kinds)
 
 
-def plugin() -> Plugin:
-    """Return the report dialog over the formats available here, for ``build(report=...)``."""
-    return Plugin(report.formats())
+def plugin(kinds: Mapping[str, Callable] | None = None) -> Plugin:
+    """Return the report dialog over the formats available here, for ``build(report=...)``; ``kinds``: a project's element kinds in reports (``report.build_report``)."""
+    return Plugin(report.formats(), dict(kinds or {}))

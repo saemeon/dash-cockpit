@@ -4,6 +4,7 @@ from typing import cast
 
 from dash import MATCH, Dash, Input, Output, State, ctx, no_update
 
+from dash_cockpit.core.elements import note
 from dash_cockpit.core.shared import digest
 from dash_cockpit.core.state import State as CockpitState
 from dash_cockpit.core.state import (
@@ -57,7 +58,16 @@ def register_tiles(app: Dash, cockpit: Cockpit) -> None:
             found_elements = compute()
             results.put(key, found_elements)
         else:
-            found_elements = cast(list, results.get(key, compute))
+            try:
+                found_elements = cast(list, results.get(key, compute))
+            except TimeoutError:
+                # another request still runs this tile: a note, never an error
+                found_elements = [
+                    note(
+                        f"Still running after {results.timeout:g} s in another"
+                        " request: Refresh later."
+                    )
+                ]
         return render_elements(
             found_elements, node_id, renderers=elements, theme=scheme
         )
