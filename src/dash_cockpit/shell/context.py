@@ -4,10 +4,10 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from dash_cockpit.core.backend import Backend
-from dash_cockpit.core.pages import page_of, placed
+from dash_cockpit.core.pages import Page, page_of, placed
 from dash_cockpit.core.shared import Memo
-from dash_cockpit.core.state import State, index
-from dash_cockpit.core.state import page_of as page_of_group
+from dash_cockpit.core.state import State, index, is_group, on_page
+from dash_cockpit.core.state import pages as state_pages
 from dash_cockpit.shell import tile
 from dash_cockpit.shell.options import Options
 
@@ -37,25 +37,32 @@ class Cockpit:
     memo: Memo = field(default_factory=Memo)
     results: Memo = field(default_factory=lambda: Memo(64))
 
-    def page(self, state: State, pathname: str | None) -> str | None:
-        """Return the id of the page a path shows: an app page's, else a top-level group's."""
+    def pages(self, state: State) -> tuple[Page, ...]:
+        """Return the app's pages: its app pages, else a page per top-level group of the state (``Page.group``), labelled with the group's title.
+
+        The group pages are made from the state in force, so a link or preset with
+        other top-level groups shows those.
+        """
         if self.options.pages:
-            shown = page_of(self.options.pages, pathname)
-            return shown.id if shown is not None else None
-        return page_of_group(state, pathname)
+            return self.options.pages
+        found = tuple(
+            Page(id=n["id"], label=self.title(n), template=(), group=n["id"])
+            for n in state_pages(state)
+        )
+        return found
 
-    def page_tiles(self, state: State, page: str | None) -> list[str] | None:
-        """Return an app page's tiles in the order of its areas; None without app pages."""
-        found = next((p for p in self.options.pages if p.id == page), None)
-        return [n for n, _ in placed(found, state)] if found is not None else None
+    def page(self, state: State, pathname: str | None) -> Page | None:
+        """Return the page a path shows: ``/<page id>``, else the first (None: no page, as a state without groups)."""
+        return page_of(self.pages(state), pathname)
 
-    def page_title(self, state: State, page: str | None) -> str:
-        """Return a page's title: an app page's label, else a top-level group's title ("" for no page)."""
-        found = next((p for p in self.options.pages if p.id == page), None)
-        if found is not None:
-            return found.label
-        node = index(state).get(page) if page else None
-        return self.title(node) if node else ""
+    def page_tiles(self, state: State, page: Page | None) -> list[str]:
+        """Return a page's tiles in reading order: an app page's in the order of its areas, a group page's as drawn (with the loose tiles on the first); no page: every tile."""
+        nodes = index(state)
+        if page is None:
+            return [n["id"] for n in state["nodes"] if not is_group(n)]
+        if page.group is None:
+            return [n for n, _ in placed(page, state)]
+        return [i for i in on_page(state, page.group) if not is_group(nodes[i])]
 
     def title(self, node: Mapping) -> str:
         """Return a node's title (``shell.tile.title``)."""

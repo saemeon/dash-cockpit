@@ -21,7 +21,7 @@ from dash_cockpit.core.state import (
     template,
 )
 from dash_cockpit.shell.backends import Backends
-from dash_cockpit.shell.panels import controls_panel
+from dash_cockpit.shell.panels import controls_panel, layout_choice
 from dash_cockpit.shell.plugins import GridPlugin
 from dash_cockpit.shell.tile import gear, tile, title
 
@@ -287,12 +287,7 @@ def app_page(
     """
     nodes = index(state)
     tiles = placed(page, state)
-    groups = page_groups(state, [n for n, _ in tiles])
-    # the groups compared with are edited here too, after the page's own
-    groups += [
-        g for g in compared(state, [n for n, _ in tiles], backends) if g not in groups
-    ]
-    groups = [g for g in groups if g not in apart]
+    groups = app_groups(state, page, backends, apart=apart)
     notes = [
         f"{page.label}: no tile {node_id!r} (renamed or dropped by a link)."
         for node_id in missing(page, state)
@@ -326,6 +321,83 @@ def app_page(
         + controls_panel(state, group, backends)
     ]
     return main, navbar, [*groups, *ids]
+
+
+def app_groups(
+    state: State,
+    page: Page,
+    backends: Mapping[str, Backend],
+    *,
+    apart: Collection[str] = (),
+) -> list[str]:
+    """Return the group nodes whose controls an app page shows: those its tiles sit in, then those they compare with, each once, in reading order, without ``apart``."""
+    tiles = [n for n, _ in placed(page, state)]
+    groups = page_groups(state, tiles)
+    # the groups compared with are edited here too, after the page's own
+    groups += [g for g in compared(state, tiles, backends) if g not in groups]
+    found = [g for g in groups if g not in apart]
+    return found
+
+
+def nodes(
+    state: State,
+    page: Page | None,
+    backends: Mapping[str, Backend],
+    *,
+    apart: Collection[str] = (),
+) -> list[str]:
+    """Return the ids of the nodes a page draws, in reading order: an app page's groups (without ``apart``) and tiles; a group page's group, its descendants and, on the first page, the loose tiles; no page: the loose tiles."""
+    if page is None:
+        return on_page(state, None)
+    if page.group is not None:
+        return on_page(state, page.group)
+    found = [*app_groups(state, page, backends, apart=apart)]
+    found += [n for n, _ in placed(page, state)]
+    return found
+
+
+def draw(
+    state: State,
+    page: Page | None,
+    pages: Sequence[Page],
+    backends: Mapping[str, Backend],
+    *,
+    grid: GridPlugin | None = None,
+    apart: Collection[str] = (),
+) -> tuple[list, list]:
+    """Return a page's main area and its navbar: an app page's (``app_page``), or a group page's (``main``; the navbar its group's choice of layout template and controls, unless drawn elsewhere); no page: the loose tiles, no navbar.
+
+    Parameters
+    ----------
+    state
+        The cockpit state.
+    page
+        The page to draw (``shell.context.Cockpit.page``).
+    pages
+        The app's pages, in order.
+    backends
+        The backends, by id.
+    grid
+        The layout grid plug-in, if it draws this page; None: not.
+    apart
+        Group nodes whose controls are drawn elsewhere (``build(regions=...)``).
+    """
+    if page is None or page.group is not None:
+        group = page.group if page is not None else None
+        # the page group's controls, after its choice of layout template (several declared)
+        navbar = (
+            [
+                *layout_choice(state, group, backends),
+                *controls_panel(state, group, backends),
+            ]
+            if group and group not in apart
+            else []
+        )
+        return main(state, group, backends, grid=grid), navbar
+    found, navbar, _ = app_page(
+        state, page, list(pages), backends, grid=grid, apart=apart
+    )
+    return found, navbar
 
 
 def compared(

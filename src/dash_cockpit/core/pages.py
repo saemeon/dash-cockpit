@@ -29,12 +29,17 @@ class Page:
     place
         The tiles by node id (ids of the app's start state), each in an area of the
         template; one tile per area.
+    group
+        The group node the page draws (its tiles, its layout template, its nested
+        groups), with no template and no place: the pages of an app without app pages,
+        one per top-level group, made by the shell. None: an app page.
     """
 
     id: str
     label: str
     template: Sequence[Sequence[str]]
     place: Mapping[str, str] = field(default_factory=dict)
+    group: str | None = None
 
 
 def _get(obj: object, name: str, fallback: object = None) -> object:

@@ -2,15 +2,11 @@
 
 from dash import Dash, Input, Output, State, ctx, no_update
 
-from dash_cockpit.core.pages import page_of as app_page_of
 from dash_cockpit.core.saved import decode_link
 from dash_cockpit.core.state import State as CockpitState
 from dash_cockpit.core.state import (
     index,
-    on_page,
-    page_of,
 )
-from dash_cockpit.core.state import pages as state_pages
 from dash_cockpit.kit.ids import pattern
 from dash_cockpit.shell import clientside, nav, page, panels, tile
 from dash_cockpit.shell.context import Cockpit
@@ -19,7 +15,6 @@ from dash_cockpit.shell.context import Cockpit
 def register_routing(app: Dash, cockpit: Cockpit) -> None:
     """Register hydrate, page, router and the clientside scheme, measure and sidebar."""
     backends, start, options = cockpit.backends, cockpit.start, cockpit.options
-    pages = options.pages
     in_sidebar = options.page_links == "sidebar"
     left = options.in_region("left")
 
@@ -36,9 +31,7 @@ def register_routing(app: Dash, cockpit: Cockpit) -> None:
         found, page, notes = decode_link(search)
         if found is None:
             return start, no_update, ("Link: " + "; ".join(notes)) if notes else ""
-        known = (
-            [p.id for p in pages] if pages else [p["id"] for p in state_pages(found)]
-        )
+        known = [p.id for p in cockpit.pages(found)]
         path = "/" + page if page in known else no_update
         return found, path, ("Link: " + "; ".join(notes)) if notes else ""
 
@@ -59,58 +52,32 @@ def register_routing(app: Dash, cockpit: Cockpit) -> None:
             return (no_update,) * 5
         # the groups shown on every page first, then the page's own
         fixed, fixed_ids = panels.sidebar_groups(state, left, backends)
-        if pages:
-            shown = app_page_of(pages, pathname)
-            if shown is None:  # pages is not empty
-                return (no_update,) * 5
-            main, navbar, drawn_ids = page.app_page(
-                state,
-                shown,
-                list(pages),
-                backends,
-                grid=options.in_grid(shown.id),
-                apart=fixed_ids,
-            )
-            signature = [
-                shown.id,
-                [*fixed_ids, *drawn_ids],
-                [p.id for p in pages],
-                page.arrangement(state, drawn_ids, backends),
-            ]
-            if signature == drawn:
-                return (no_update,) * 5
-            items = [(p.id, p.label) for p in pages]
-            return (
-                main,
-                nav.stacked(fixed, navbar),
-                nav.links(items, shown.id, sidebar=in_sidebar),
-                nav.rail(items, shown.id),
-                signature,
-            )
-        current = page_of(state, pathname)
-        drawn_ids = on_page(state, current)
+        listed = cockpit.pages(state)
+        shown = cockpit.page(state, pathname)
+        current = shown.id if shown is not None else None
+        drawn_ids = page.nodes(state, shown, backends, apart=fixed_ids)
         signature = [
             current,
             [*fixed_ids, *drawn_ids],
-            [p["id"] for p in state_pages(state)],
+            [p.id for p in listed],
             page.arrangement(state, drawn_ids, backends),
         ]
         if signature == drawn:
             return (no_update,) * 5
-        # the page group's controls, after its choice of layout template (several declared)
-        navbar = (
-            [
-                *panels.layout_choice(state, current, backends),
-                *panels.controls_panel(state, current, backends),
-            ]
-            if current and current not in fixed_ids
-            else []
+        main, navbar = page.draw(
+            state,
+            shown,
+            listed,
+            backends,
+            grid=options.in_grid(current),
+            apart=fixed_ids,
         )
+        items = [(p.id, p.label) for p in listed]
         return (
-            page.main(state, current, backends, grid=options.in_grid(current)),
+            main,
             nav.stacked(fixed, navbar),
-            nav.nav(state, current, backends, sidebar=in_sidebar),
-            nav.rail(nav.page_items(state, backends), current),
+            nav.links(items, current, sidebar=in_sidebar),
+            nav.rail(items, current),
             signature,
         )
 

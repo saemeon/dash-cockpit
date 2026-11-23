@@ -132,14 +132,11 @@ def register(app: Dash, cockpit: Cockpit) -> None:
         if not n or state is None:
             return no_update, no_update, no_update, no_update
         page = cockpit.page(state, pathname)
-        chosen = cockpit.page_tiles(state, page)
-        if chosen is None:
-            chosen = report.tiles(state, page)
         return (
             True,
             checkboxes(state, cockpit),
-            chosen,
-            cockpit.page_title(state, page) or "Report",
+            cockpit.page_tiles(state, page),
+            page.label if page is not None else "Report",
         )
 
     @app.callback(

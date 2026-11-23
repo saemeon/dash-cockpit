@@ -229,7 +229,8 @@ def register_actions(app: Dash, cockpit: Cockpit) -> None:
     ) -> tuple:
         if state is None:
             return no_update, no_update, no_update
-        page = cockpit.page(state, pathname)
+        shown = cockpit.page(state, pathname)
+        page = shown.id if shown is not None else None
         query = encode_link(state, backends, page=page, follow_defaults=bool(follow))
         # pinned stays pinned: a link too long is refused, never written sparse instead
         if problem := too_long(query):

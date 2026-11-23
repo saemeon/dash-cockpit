@@ -1,16 +1,7 @@
 """The navigation: the AppShell's navbar, the page links (header badges or sidebar links), the sidebar's rail of page icons, and the groups shown in the sidebar on every page."""
 
-from collections.abc import Mapping
-
 import dash_mantine_components as dmc
 from dash import dcc
-
-from dash_cockpit.core.backend import Backend
-from dash_cockpit.core.state import (
-    State,
-    pages,
-)
-from dash_cockpit.shell.tile import title
 
 #: The sidebar's width in pixels and the window width below which it overlays the page
 #: (Mantine's breakpoint; ``shell.app.navbar``).
@@ -68,22 +59,6 @@ def stacked(*parts: list) -> list:
         if part:
             found += [dmc.Divider(my="sm"), *part] if found else list(part)
     return found
-
-
-def page_items(state: State, backends: Mapping[str, Backend]) -> list[tuple[str, str]]:
-    """Return ``(id, label)`` of every page without app pages: the top-level groups."""
-    return [(node["id"], title(node, backends)) for node in pages(state)]
-
-
-def nav(
-    state: State,
-    page: str | None,
-    backends: Mapping[str, Backend],
-    *,
-    sidebar: bool = False,
-) -> list:
-    """Return a link to every page (the top-level groups), the current one marked (``links``)."""
-    return links(page_items(state, backends), page, sidebar=sidebar)
 
 
 def initials(label: str) -> str:
