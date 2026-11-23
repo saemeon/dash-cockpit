@@ -2,19 +2,17 @@
 
 import logging
 from collections.abc import Callable, Mapping, Sequence
-from typing import Protocol
 
 import dash_mantine_components as dmc
 from dash import Dash, _dash_renderer, dcc, html
 
 from dash_cockpit.core.backend import Backend, Lazy, as_backend, as_lazy
-from dash_cockpit.core.pages import as_pages, as_regions, check_pages
 from dash_cockpit.core.saved import read_state
 from dash_cockpit.core.state import start_state
-from dash_cockpit.kit.renderers import with_kinds
 from dash_cockpit.shell import callbacks, frame, grid_hook, reports
 from dash_cockpit.shell.backends import Backends
 from dash_cockpit.shell.export import Renderers
+from dash_cockpit.shell.options import Options, PresetsPlugin, options
 
 logger = logging.getLogger("dash_cockpit")
 
@@ -32,22 +30,6 @@ SCHEME_CHOICES = [
     {"value": "dark", "label": "☾"},
     {"value": "auto", "label": "Auto"},
 ]
-
-
-class PresetsPlugin(Protocol):
-    """What ``build(presets=...)`` takes (``dash_cockpit.presets.plugin``): components for the header and the layout's root, and their callbacks."""
-
-    def header(self) -> list:
-        """Return the header's components."""
-        ...
-
-    def dialogs(self) -> list:
-        """Return the dialogs at the layout's root."""
-        ...
-
-    def register(self, app: Dash, backends: Mapping[str, Backend]) -> None:
-        """Register the callbacks."""
-        ...
 
 
 def load(backends: object) -> tuple[Backends, dict[str, str]]:
@@ -102,37 +84,20 @@ def content_style(max_width: int | None) -> dict:
     }
 
 
-def layout(
-    title: str,
-    failures: Mapping[str, str],
-    *,
-    report_formats: Mapping[str, str] | None = None,
-    max_width: int | None = None,
-    presets: PresetsPlugin | None = None,
-    page_links: str = "header",
-) -> dmc.MantineProvider:
-    """Return the app's layout: the stores at the root, the AppShell (header, navbar, main), the settings drawer, the report dialog when ``report_formats`` is given, and the presets dialog when ``presets`` is.
+def layout(options: Options, failures: Mapping[str, str]) -> dmc.MantineProvider:
+    """Return the app's layout: the stores at the root, the AppShell (header, navbar, main), the settings drawer, the report dialog when the options have report formats, and the presets dialog when they have the presets plug-in.
 
     Parameters
     ----------
-    title
-        The app's title, in the header.
+    options
+        The app's options (``shell.options.options``).
     failures
         The error of each backend that could not be read, by name; the header names
         them.
-    report_formats
-        The report formats of the report dialog, label by extension; None: no report
-        dialog.
-    max_width
-        The widest the page's content is drawn, in pixels, centred; None: the full width.
-    presets
-        The presets plug-in (``presets.plugin``): its ``header()`` in the header, its
-        ``dialogs()`` at the root; None: no presets.
-    page_links
-        Where the page links (``ck-nav``) are drawn: ``"header"`` or ``"sidebar"``
-        (above the group controls).
     """
-    in_sidebar = page_links == "sidebar"
+    title, presets = options.title, options.presets
+    report_formats = options.report_formats
+    in_sidebar = options.page_links == "sidebar"
     links = html.Div(
         id="ck-nav",
         style=(
@@ -230,7 +195,7 @@ def layout(
                 className="ck-navbar-shell",
                 style={"overflowY": "auto"},
             ),
-            dmc.AppShellMain(html.Div(id="ck-main", style=content_style(max_width))),
+            dmc.AppShellMain(html.Div(id="ck-main", style=content_style(options.max_width))),
             # the settings docked beside the page (``ck-place``: "docked"): open, or a
             # rail whose gear opens them again; collapsed in the drawer's place
             dmc.AppShellAside(
@@ -391,13 +356,6 @@ def build(
     ``register``), a ``page_links`` other than "header" or "sidebar", or
     ``regions`` that name a node the start state lacks, a tile, or an unknown region.
     """
-    if max_width is not None and (
-        isinstance(max_width, bool) or not isinstance(max_width, int) or max_width < 320
-    ):
-        raise ValueError(
-            f"max_width is None or pixels, at least 320, not {max_width!r}"
-        )
-    kinds = with_kinds(elements)
     found, failures = load(backends)
     if start is None:
         initial = start_state(found.loaded())
@@ -405,22 +363,20 @@ def build(
         initial, notes = read_state(start)
         if initial is None:
             raise ValueError(f"start is not a state: {notes}")
-    app_pages = as_pages(pages) if pages is not None else ()
-    if problems := check_pages(app_pages, initial):
-        raise ValueError(f"pages: {problems}")
-    if isinstance(grid, str) or not all(isinstance(g, str) for g in grid):
-        raise ValueError(f"grid is a list of page ids, not {grid!r}")
-    if app_pages and (unknown := set(grid) - {p.id for p in app_pages}):
-        raise ValueError(f"grid: no page {sorted(unknown)}")
-    if page_links not in ("header", "sidebar"):
-        raise ValueError(f"page_links is 'header' or 'sidebar', not {page_links!r}")
-    placed_groups = as_regions(regions, initial)
-    if presets is not None and not all(
-        callable(getattr(presets, a, None)) for a in ("header", "dialogs", "register")
-    ):
-        raise ValueError(
-            f"presets is dash_cockpit.presets.plugin(store), not {presets!r}"
-        )
+    # the "Report" action, when dash-reportbuilder is installed (extra "report")
+    checked = options(
+        initial,
+        title=title,
+        renderers=renderers,
+        elements=elements,
+        max_width=max_width,
+        pages=pages,
+        grid=grid,
+        presets=presets,
+        page_links=page_links,
+        regions=regions,
+        report_formats=reports.available(),
+    )
     plugin = grid_hook.plugin() if grid else None
     # Mantine 9 (dash-mantine-components 3) runs on React 19
     _dash_renderer._set_react_version(REACT_VERSION)
@@ -428,30 +384,10 @@ def build(
     # the tile widths (``span``): column spans of the grid; the tiles' measured widths
     head = frame.STYLE + frame.WIDTH_SCRIPT + (plugin.draw.STYLE if plugin else "")
     app.index_string = app.index_string.replace("</head>", head + "</head>")
-    # the "Report" action, when dash-reportbuilder is installed (extra "report")
-    report_formats = reports.available()
-    app.layout = layout(
-        title,
-        failures,
-        report_formats=report_formats,
-        max_width=max_width,
-        presets=presets,
-        page_links=page_links,
-    )
-    callbacks.register(
-        app,
-        found,
-        initial,
-        renderers=renderers or {},
-        elements=kinds,
-        report_dialog=report_formats is not None,
-        pages=app_pages,
-        grid=frozenset(grid),
-        page_links=page_links,
-        regions=placed_groups,
-    )
+    app.layout = layout(checked, failures)
+    callbacks.register(app, found, initial, checked)
     if plugin is not None:
         plugin.draw.register(app)
-    if presets is not None:
-        presets.register(app, found)
+    if checked.presets is not None:
+        checked.presets.register(app, found)
     return app

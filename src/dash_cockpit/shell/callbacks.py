@@ -63,9 +63,10 @@ from dash_cockpit.core.state import (
 from dash_cockpit.core.state import pages as state_pages
 from dash_cockpit.kit.components import box_style, from_component, to_component
 from dash_cockpit.kit.ids import part_pattern, pattern, redrawn
-from dash_cockpit.kit.renderers import RENDERERS, render_elements
+from dash_cockpit.kit.renderers import render_elements
 from dash_cockpit.shell import export, frame, reports, settings
 from dash_cockpit.shell.deployment import deployment
+from dash_cockpit.shell.options import Options
 
 #: The sidebar's width in pixels and the window width below which it overlays the page
 #: (Mantine's breakpoint; ``shell.app.navbar``).
@@ -393,17 +394,11 @@ def register(
     app: Dash,
     backends: Mapping[str, Backend],
     start: CockpitState,
+    options: Options,
     *,
-    renderers: export.Renderers,
-    elements: Mapping[str, Callable] = RENDERERS,
-    report_dialog: bool = False,
     memo: Memo | None = None,
-    pages: tuple[Page, ...] = (),
-    grid: frozenset[str] = frozenset(),
-    page_links: str = "header",
-    regions: Mapping[str, str] | None = None,
 ) -> None:
-    """Register the shell's callbacks on an app whose layout is ``shell.app.layout`` (with the report dialog if ``report_dialog``).
+    """Register the shell's callbacks on an app whose layout is ``shell.app.layout`` of the same options.
 
     Parameters
     ----------
@@ -413,31 +408,17 @@ def register(
         The backends, by id.
     start
         The state the app starts with when the link holds none.
-    renderers
-        House-style files for downloads: ``export_kind -> (extension, function(table,
-        title) -> bytes)``.
-    elements
-        The renderer of each element kind (``kit.renderers.with_kinds``).
-    report_dialog
-        If True, the layout has the report dialog and its callbacks are registered.
+    options
+        The app's options (``shell.options.options``): pages, regions, grid pages,
+        renderers, element kinds, the report dialog.
     memo
         Where the groups' shared steps are kept, for the tiles and downloads. None: a
         new one.
-    pages
-        The app's pages (``core.pages``); empty: the state's top-level groups.
-    grid
-        The pages (app page ids, or top-level group node ids) drawn in the optional
-        layout grid (``shell.grid_hook``).
-    page_links
-        Where the page links are drawn: ``"header"`` (badges) or ``"sidebar"`` (links
-        above the group controls); the layout holds ``ck-nav`` there.
-    regions
-        Groups placed by the app, group node id -> region (``core.pages.as_regions``):
-        those in ``"left"`` show in the sidebar on every page, above the page's own
-        groups.
     """
-    in_sidebar = page_links == "sidebar"
-    left = tuple(in_region(regions or {}, "left"))
+    pages, grid, renderers = options.pages, options.grid, options.renderers
+    elements = options.elements
+    in_sidebar = options.page_links == "sidebar"
+    left = tuple(in_region(options.regions, "left"))
     memo = Memo() if memo is None else memo
     # a tile's elements by node, run inputs and request: a tile on two pages runs once
     results = Memo(64)
@@ -1062,5 +1043,5 @@ def register(
         base = (href or "").split("?")[0].split("#")[0]
         return base + query, base + query, ""
 
-    if report_dialog:
+    if options.report_formats is not None:
         _register_reports(app, backends, renderers, current, page_tiles, pages)
