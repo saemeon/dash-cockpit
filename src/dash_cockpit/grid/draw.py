@@ -164,7 +164,9 @@ def register(app: Dash) -> None:
         State("ck-state", "data"),
         prevent_initial_call=True,
     )
-    def moved(items: list | None, drawn: dict | None, state: dict | None) -> object:
+    def moved(
+        items: list | None, drawn: dict | None, state: CockpitState | None
+    ) -> object:
         if state is None or not isinstance(drawn, dict):
             return no_update
         nodes = index(state)

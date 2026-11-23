@@ -2,6 +2,7 @@
 
 import logging
 from collections.abc import Callable, Mapping, Sequence
+from typing import cast
 
 import dash_mantine_components as dmc
 from dash import Dash, _dash_renderer, dcc, html
@@ -49,7 +50,7 @@ def load(backends: object) -> tuple[Backends, dict[str, str]]:
     failures: dict[str, str] = {}
     for i, item in enumerate(items):
         try:
-            entry = as_lazy(item) or as_backend(item)
+            entry = as_lazy(item) or as_backend(cast("Backend | Mapping", item))
         except Exception as error:
             name = (
                 item.get("id")
@@ -61,7 +62,10 @@ def load(backends: object) -> tuple[Backends, dict[str, str]]:
             continue
         if entry.id in found or entry.id in lazy:
             raise ValueError(f"two backends with the id {entry.id!r}")
-        (lazy if isinstance(entry, Lazy) else found)[entry.id] = entry
+        if isinstance(entry, Lazy):
+            lazy[entry.id] = entry
+        else:
+            found[entry.id] = entry
     return Backends(found, lazy), failures
 
 

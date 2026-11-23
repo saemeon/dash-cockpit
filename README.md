@@ -323,8 +323,26 @@ dash_cockpit.build(BACKEND, title="Scenario", presets=presets.plugin(store))
 
 Example: `examples/random_walk/app.py` (files in `presets/` there, or the folder
 `PRESETS` names). Removing the plug-in: delete `src/dash_cockpit/presets/`,
-`tests/presets/`, the preset import tests in `tests/test_imports.py`, and the
-`presets=` option of `shell.app.build` and `layout` (with `PresetsPlugin`).
+`tests/presets/` and the preset import tests in `tests/test_imports.py`; the shell's
+`presets=` option may stay.
+
+## Plug-ins
+
+`build` takes three optional plug-ins, one keyword each: `grid=`, `report=` and
+`presets=`. The shell imports none of them (a test checks it). A plug-in is an object
+with four methods (`shell.plugins.Plugin`), each called once at build:
+
+- `head()`: HTML put into the index page's head (CSS, scripts), or `""`;
+- `header()`: components for the header, beside the shell's own actions;
+- `dialogs()`: components at the layout's root (dialogs, downloads, stores);
+- `register(app, cockpit)`: its callbacks; `cockpit` is the shell's context
+  (`shell.context.Cockpit`): `backends`, `start`, `options`, the memo of shared steps,
+  `pages(state)`, `page(state, pathname)`, `page_tiles(state, page)` and `title(node)`.
+
+The layout grid also has `pages`, `unavailable` and `draw(...)`
+(`shell.plugins.GridPlugin`). Every callback of a plug-in reads the state store
+`ck-state`; one that writes it sends `kit.patch.changes(state, changed)`, a
+`dash.Patch` of the nodes it changes.
 
 ## References
 
@@ -573,8 +591,9 @@ to_html(steps, "story.html", backends=BACKEND, title="Oil")  # plotly="inline": 
 - `dash_cockpit.core`: controls, backends, elements, state, saved formats; standard
   library only.
 - `dash_cockpit.kit`: control and element components in Dash core components, no Mantine.
-- `dash_cockpit.shell`: the Mantine app (`build`).
-- `dash_cockpit.report`: reports from recipes, no Dash (extra `report`).
+- `dash_cockpit.shell`: the Mantine app (`build`); `shell.plugins`, the plug-in protocol.
+- `dash_cockpit.report`: reports from recipes, no Dash (extra `report`); `report.plugin()`
+  the shell's "Report" dialog.
 - `dash_cockpit.grid`: the layout grid, a plug-in of the shell (extra `grid`).
 - `dash_cockpit.presets`: named presets and their dialog, a plug-in of the shell; its
   stores and actions import no Dash.

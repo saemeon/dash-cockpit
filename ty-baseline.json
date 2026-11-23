@@ -341,14 +341,6 @@
         "lineCount": 1
       }
     ],
-    "src/dash_cockpit/grid/draw.py": [
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 22,
-        "endColumn": 27,
-        "lineCount": 1
-      }
-    ],
     "src/dash_cockpit/grid/layout.py": [
       {
         "rule": "invalid-argument-type",
@@ -696,94 +688,6 @@
         "rule": "invalid-argument-type",
         "startColumn": 20,
         "endColumn": 25,
-        "lineCount": 1
-      }
-    ],
-    "src/dash_cockpit/report/__init__.py": [
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 29,
-        "endColumn": 58,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 20,
-        "endColumn": 25,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 32,
-        "endColumn": 39,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 30,
-        "endColumn": 37,
-        "lineCount": 1
-      },
-      {
-        "rule": "not-subscriptable",
-        "startColumn": 55,
-        "endColumn": 67,
-        "lineCount": 1
-      },
-      {
-        "rule": "not-subscriptable",
-        "startColumn": 37,
-        "endColumn": 52,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 27,
-        "endColumn": 44,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 27,
-        "endColumn": 44,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 27,
-        "endColumn": 44,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 24,
-        "endColumn": 41,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 29,
-        "endColumn": 59,
-        "lineCount": 1
-      }
-    ],
-    "src/dash_cockpit/shell/app.py": [
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 48,
-        "endColumn": 52,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-assignment",
-        "startColumn": 8,
-        "endColumn": 70,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-assignment",
-        "startColumn": 8,
-        "endColumn": 70,
         "lineCount": 1
       }
     ]

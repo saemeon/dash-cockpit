@@ -20,7 +20,7 @@ import logging
 import math
 import shutil
 from collections.abc import Callable, Mapping, Sequence
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, cast
 
 from dash_reportbuilder import (
     CaptionElement,
@@ -92,7 +92,7 @@ def as_backends(backends: object) -> Mapping[str, Backend]:
     found = {}
     for item in items:
         lazy = as_lazy(item)
-        backend = as_backend(lazy.load() if lazy else item)
+        backend = as_backend(cast("Backend | Mapping", lazy.load() if lazy else item))
         found[backend.id] = backend
     return found
 
@@ -251,18 +251,19 @@ def _mapped(
     """Return the report elements of one element, and a note when it is skipped."""
     if not isinstance(element, dict):
         return [], "an element that is not a dict skipped"
-    kind, data = element.get("kind"), element.get("data")
+    # an element as a view returns it: read as a plain mapping, its parts checked here
+    kind, data = element.get("kind"), cast("Any", element.get("data"))
     title, caption = element.get("title") or None, element.get("caption") or None
-    if kind in kinds:
+    if isinstance(kind, str) and kind in kinds:
         try:
-            found = kinds[kind](element)
+            found = kinds[kind](cast("Element", element))
         except Exception:
             logger.exception("report element %s failed: node=%s", kind, node_id)
             return [], f"a {kind} could not be written"
         return list(found or []), None
     try:
         if kind == "figure":
-            image = _rendered(element, renderers, node_id)
+            image = _rendered(cast("Element", element), renderers, node_id)
             return [
                 FigureElement(figure=data, image=image, title=title, caption=caption)
             ], None
@@ -360,14 +361,18 @@ def elements(
     return items, notes
 
 
-def _backend(fmt: str, title: str, template: object) -> object:
+def _backend(
+    fmt: str, title: str, template: object
+) -> DocxBackend | PptxBackend | HtmlBackend | TypstBackend:
+    # the template's type is the format's: dash-reportbuilder checks it
+    chosen = cast("Any", template)
     if fmt == "docx":
-        return DocxBackend(template=template, title=title)
+        return DocxBackend(template=chosen, title=title)
     if fmt == "pptx":
-        return PptxBackend(template=template)
+        return PptxBackend(template=chosen)
     if fmt == "html":
-        return HtmlBackend(template=template, title=title)
-    return TypstBackend(template=template, title=title)
+        return HtmlBackend(template=chosen, title=title)
+    return TypstBackend(template=chosen, title=title)
 
 
 def build_report(
