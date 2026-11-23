@@ -4,11 +4,12 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
 
-from dash_cockpit.core.pages import Page, as_pages, as_regions, check_pages
+from dash_cockpit.core.pages import Page, as_pages, check_pages
 from dash_cockpit.core.state import State
 from dash_cockpit.kit.renderers import RENDERERS, with_kinds
-from dash_cockpit.shell.export import Renderers
+from dash_cockpit.shell.export import Exporters
 from dash_cockpit.shell.plugins import GridPlugin, Plugin, check
+from dash_cockpit.shell.regions import as_regions, in_region
 
 #: Where the page links are drawn.
 PAGE_LINKS = ("header", "sidebar")
@@ -32,7 +33,7 @@ class Options:
         The app's pages; empty: the state's top-level groups.
     regions
         Groups placed by the app, group node id -> region.
-    renderers
+    exporters
         House-style files for downloads, by export kind.
     elements
         The renderer of each element kind (the kit's, with the project's).
@@ -49,7 +50,7 @@ class Options:
     page_links: str = "header"
     pages: tuple[Page, ...] = ()
     regions: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
-    renderers: Renderers = field(default_factory=lambda: MappingProxyType({}))
+    exporters: Exporters = field(default_factory=lambda: MappingProxyType({}))
     elements: Mapping[str, Callable] = RENDERERS
     grid: GridPlugin | None = None
     report: Plugin | None = None
@@ -62,7 +63,7 @@ class Options:
 
     def in_region(self, region: str) -> tuple[str, ...]:
         """Return the group node ids placed in a region, in the order given."""
-        return tuple(n for n, r in self.regions.items() if r == region)
+        return tuple(in_region(self.regions, region))
 
     def in_grid(self, page: str | None) -> GridPlugin | None:
         """Return the grid plug-in if it draws a page, else None."""
@@ -73,7 +74,7 @@ def options(
     start: State,
     *,
     title: str,
-    renderers: Renderers | None = None,
+    exporters: Exporters | None = None,
     elements: Mapping[str, Callable] | None = None,
     max_width: int | None = 1600,
     pages: object = None,
@@ -123,7 +124,7 @@ def options(
         page_links=page_links,
         pages=app_pages,
         regions=MappingProxyType(dict(placed)),
-        renderers=MappingProxyType(dict(renderers or {})),
+        exporters=MappingProxyType(dict(exporters or {})),
         elements=kinds,
         grid=grid,
         report=report,

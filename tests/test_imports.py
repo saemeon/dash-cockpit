@@ -239,3 +239,90 @@ def test_the_core_works_with_dash_blocked():
     )
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
     assert out.returncode == 0 and out.stdout.strip().endswith("ok"), out.stderr[-2000:]
+
+
+#: The core's names that dash-cockpit's own packages use beyond ``core.__all__`` (the
+#: names backends and consumers use), by module, each with its reason.
+LIBRARY = {
+    # the shell, the grid, the report and the stories walk, draw and edit the state
+    "dash_cockpit.core.state": {
+        "area",  # a tile's area in a layout template
+        "chain",  # a tile's groups, for a report's headings
+        "children",  # a group's tiles and bands
+        "hook",  # whether a control's change reaches on_event
+        "is_group",  # a tile or a group node
+        "is_pos",  # the grid's positions
+        "loose",  # the tiles of no group, on the first page
+        "on_page",  # the nodes a group page draws
+        "own_controls",  # a node's own controls, drawn in the settings
+        "page_of",  # the group page of a path (reports without app pages)
+        "pages",  # the top-level groups: the pages without app pages
+        "ref_choices",  # the group nodes a ref control may name
+        "reference",  # the group a tile compares with
+        "reference_key",  # a compared group's values in a tile's hash
+        "set_layout",  # a group's choice of layout template
+        "shared_key",  # a group's shared values in a tile's hash
+        "span",  # a tile's width
+        "template",  # a group's layout template
+    },
+    # the kit draws controls; the shell reads their changes and visibility
+    "dash_cockpit.core.controls": {"coerce_one", "default", "options", "visible"},
+    # the kit draws containers; downloads and reports write nested elements
+    "dash_cockpit.core.elements": {"CONTAINERS", "MAX_NESTING", "flatten"},
+    # the tiles' memo is keyed by a digest of the request
+    "dash_cockpit.core.shared": {"digest"},
+    # the preset store and the report reader keep the limits of the saved formats
+    "dash_cockpit.core.saved": {"MAX_JSON", "MAX_TITLE", "decode_token"},
+    # build and reports read lazy backends
+    "dash_cockpit.core.backend": {"as_lazy"},
+    # an app page's groups, drawn in its navbar
+    "dash_cockpit.core.pages": {"page_groups"},
+}
+
+
+def _core_names(path: Path) -> set[tuple[str, str]]:
+    """Return ``(module, name)`` of each core name a file imports or reads from ``core``."""
+    tree = ast.parse(path.read_text())
+    aliases = {
+        a.asname or a.name
+        for node in ast.walk(tree)
+        if isinstance(node, ast.ImportFrom) and node.module == "dash_cockpit"
+        for a in node.names
+        if a.name == "core"
+    }
+    found = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and (node.module or "").startswith(
+            "dash_cockpit.core"
+        ):
+            found |= {(node.module, a.name) for a in node.names}
+        elif (
+            isinstance(node, ast.Attribute)
+            and isinstance(node.value, ast.Name)
+            and node.value.id in aliases
+        ):
+            found.add(("dash_cockpit.core", node.attr))
+    return found
+
+
+@pytest.mark.parametrize(
+    "path",
+    sorted(
+        p
+        for p in [*SRC.rglob("*.py"), *EXAMPLE.glob("*.py")]
+        if p.parent != SRC / "core"
+    ),
+    ids=lambda p: f"{p.parent.name}/{p.name}",
+)
+def test_code_outside_the_core_uses_its_public_names(path):
+    import dash_cockpit.core
+
+    public = set(dash_cockpit.core.__all__)
+    # the examples are consumers: the public names only
+    library = SRC in path.parents
+    outside = {
+        (module, name)
+        for module, name in _core_names(path)
+        if name not in public and not (library and name in LIBRARY.get(module, set()))
+    }
+    assert outside == set()

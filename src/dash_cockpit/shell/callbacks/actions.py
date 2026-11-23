@@ -95,9 +95,9 @@ def _events(
 
 def register_actions(app: Dash, cockpit: Cockpit) -> None:
     """Register the clientside relayout, events, menu_item, download, about and link."""
-    backends, renderers, memo = (
+    backends, exporters, memo = (
         cockpit.backends,
-        cockpit.options.renderers,
+        cockpit.options.exporters,
         cockpit.memo,
     )
 
@@ -182,7 +182,7 @@ def register_actions(app: Dash, cockpit: Cockpit) -> None:
             state,
             clicked[0]["node"],
             backends,
-            renderers,
+            exporters,
             memo=memo,
             deployment=deployment(),
         )

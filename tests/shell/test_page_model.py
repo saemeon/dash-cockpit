@@ -18,9 +18,7 @@ def test_group_pages_are_pages_with_their_group():
     cockpit = _cockpit(two)
     pages = cockpit.pages(two.START)
     # the top-level groups, in order; the nested group "walk-3" is no page
-    assert pages == (
-        Page(id="walk-1", label="Seed 1", template=(), group="walk-1"),
-    )
+    assert pages == (Page(id="walk-1", label="Seed 1", template=(), group="walk-1"),)
     assert cockpit.page(two.START, "/nowhere") == pages[0]
     # the page's tiles as drawn: its group's, then the loose tile of the first page
     assert cockpit.page_tiles(two.START, pages[0]) == [

@@ -98,7 +98,7 @@ above the group controls (default `"header"`: badges beside the title).
 state -> region. Their controls show in that region on every page, in the order
 given, even on a page that places none of their tiles: one global question set from
 anywhere. `"left"` is the sidebar, above the page's own groups; it is the only region
-so far (`core.pages.REGIONS`). It is app data, like `pages=`: the backend, the state
+so far (`shell.regions.REGIONS`). It is app data, like `pages=`: the backend, the state
 and the saved formats do not know it. `build` raises on an id the start state lacks, a
 tile, or an unknown region; a link that drops the node is named in the sidebar. Their
 settings do not open in the drawer (the controls are in the sidebar already).
@@ -414,7 +414,7 @@ dash_cockpit.build(BACKEND, title="Demo").run()
 ```
 
 Without a start state, each backend opens as one node of its first group with one tile per
-view. `build([a, b], title=...)` takes several backends; `start=` a state; `renderers=`
+view. `build([a, b], title=...)` takes several backends; `start=` a state; `exporters=`
 house-style files for downloads; `max_width=` the widest the page's content is drawn, in
 pixels, centred on a wider window (default 1600; None: the full width).
 

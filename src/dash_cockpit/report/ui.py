@@ -18,7 +18,7 @@ from dash_cockpit.core.backend import Backend
 from dash_cockpit.core.state import State as CockpitState
 from dash_cockpit.core.state import index, pages
 from dash_cockpit.shell.context import Cockpit
-from dash_cockpit.shell.export import Renderers, slug
+from dash_cockpit.shell.export import Exporters, slug
 
 logger = logging.getLogger("dash_cockpit")
 
@@ -90,7 +90,7 @@ def download(
 ) -> tuple[dict | None, str]:
     """Return the ``dcc.Download`` data of a report of the chosen tiles (in the dialog's order), and a note."""
     backends: Mapping[str, Backend] = cockpit.backends
-    renderers: Renderers = cockpit.options.renderers
+    exporters: Exporters = cockpit.options.exporters
     wanted = set(chosen or [])
     order = [node_id for node_id, _ in tiles(state, cockpit) if node_id in wanted]
     if not order:
@@ -98,7 +98,7 @@ def download(
     name = title or "Report"
     try:
         recipe = report.recipe(state, backends, order, title=name)
-        data = report.build_report(recipe, backends, fmt=fmt, renderers=renderers)
+        data = report.build_report(recipe, backends, fmt=fmt, renderers=exporters)
     except Exception as error:
         logger.exception("report failed: format=%s tiles=%s", fmt, order)
         return (

@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from dash_cockpit.core.backend import Backend
-from dash_cockpit.core.pages import Page, page_of, placed
+from dash_cockpit.core.pages import Page, page_by_path, placed
 from dash_cockpit.core.shared import Memo
 from dash_cockpit.core.state import State, index, is_group, on_page
 from dash_cockpit.core.state import pages as state_pages
@@ -53,7 +53,7 @@ class Cockpit:
 
     def page(self, state: State, pathname: str | None) -> Page | None:
         """Return the page a path shows: ``/<page id>``, else the first (None: no page, as a state without groups)."""
-        return page_of(self.pages(state), pathname)
+        return page_by_path(self.pages(state), pathname)
 
     def page_tiles(self, state: State, page: Page | None) -> list[str]:
         """Return a page's tiles in reading order: an app page's in the order of its areas, a group page's as drawn (with the loose tiles on the first); no page: every tile."""

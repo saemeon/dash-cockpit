@@ -64,7 +64,7 @@ def register(app: Dash, cockpit: Cockpit) -> None:
         The Dash app.
     cockpit
         The app's context: backends, start state, options (pages, regions, grid,
-        renderers, element kinds) and the memos of the groups' shared steps and of
+        exporters, element kinds) and the memos of the groups' shared steps and of
         the tiles' elements.
     """
     register_routing(app, cockpit)

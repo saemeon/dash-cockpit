@@ -7,8 +7,8 @@ from dash_cockpit.core.pages import (
     as_pages,
     check_pages,
     missing,
+    page_by_path,
     page_groups,
-    page_of,
     placed,
     unplaced,
 )
@@ -33,10 +33,10 @@ def test_pages_are_read_and_place_tiles_in_the_order_of_their_areas(state):
     assert check_pages(as_pages(PAGES), state) == []
     assert unplaced(as_pages(PAGES), state) == ["walk-5"]
     assert (
-        page_of(as_pages(PAGES), "/expert").id == "expert"
-        and page_of(as_pages(PAGES), "/nope").id == "overview"
+        page_by_path(as_pages(PAGES), "/expert").id == "expert"
+        and page_by_path(as_pages(PAGES), "/nope").id == "overview"
     )
-    assert page_of((), "/x") is None
+    assert page_by_path((), "/x") is None
 
 
 def test_the_groups_of_a_page_are_those_its_tiles_sit_in(state):
@@ -98,29 +98,3 @@ def test_problems_against_a_state(state):
 def test_pages_that_cannot_be_read(raw, message):
     with pytest.raises(ValueError, match=message):
         as_pages(raw)
-
-
-def test_regions_place_groups_by_node_id_and_only_known_regions():
-    from dash_cockpit.core.pages import REGIONS, as_regions, in_region
-
-    state = {
-        "v": 1,
-        "nodes": [
-            {"id": "q-1", "backend": "b", "group": "question", "values": {}},
-            {"id": "s-1", "backend": "b", "group": "slice", "values": {}},
-            {"id": "q-2", "backend": "b", "view": "net", "parent": "q-1", "values": {}},
-        ],
-    }
-    assert REGIONS == ("left",)
-    found = as_regions({"s-1": "left", "q-1": "left"}, state)
-    # the order given, not the state's
-    assert in_region(found, "left") == ["s-1", "q-1"] and in_region(found, "top") == []
-    assert as_regions(None, state) == {}
-    for bad, message in (
-        ({"x-1": "left"}, "no node 'x-1'"),
-        ({"q-2": "left"}, "is a tile"),
-        ({"q-1": "right"}, "region 'right'"),
-        (["q-1"], "mapping"),
-    ):
-        with pytest.raises(ValueError, match=message):
-            as_regions(bad, state)

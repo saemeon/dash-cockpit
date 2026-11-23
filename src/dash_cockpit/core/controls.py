@@ -18,7 +18,7 @@ Condition = tuple[str | frozenset[str], tuple]
 ID = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
 #: The kinds of control. ``action`` is a button: it holds no value; ``json`` holds a
 #: JSON object or list; ``ref`` names another group node (a reference) or none (``""``).
-KINDS = frozenset(
+CONTROL_KINDS = frozenset(
     {
         "select",
         "multiselect",
@@ -58,7 +58,7 @@ class Control:
     label
         Its text in the settings.
     kind
-        One of ``KINDS``: ``select``, ``radio`` (one of ``options``), ``multiselect``,
+        One of ``CONTROL_KINDS``: ``select``, ``radio`` (one of ``options``), ``multiselect``,
         ``checklist`` (several of ``options``), ``switch`` (on or off), ``slider``,
         ``number`` (a number in ``[min, max]``), ``range`` (several numbers, sorted),
         ``action`` (a button, no value), ``json`` (a JSON object or list, at most
@@ -129,7 +129,7 @@ def controls_of(spec: Iterable["Control | Mapping"]) -> list[Control]:
             item = Control(**item)
         if not isinstance(item, Control):
             raise ValueError(f"not a control: {item!r}")
-        if item.kind not in KINDS:
+        if item.kind not in CONTROL_KINDS:
             raise ValueError(f"control {item.key!r}: unknown kind {item.kind!r}")
         if item.updatemode not in UPDATEMODES:
             raise ValueError(

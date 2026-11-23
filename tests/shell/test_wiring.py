@@ -353,7 +353,7 @@ def test_download_is_server_side(two):
     assert data["filename"].endswith(".csv")
 
 
-def test_renderers_add_house_style_files(example):
+def test_exporters_add_house_style_files(example):
     def line(values, context):
         return [
             {
@@ -367,7 +367,7 @@ def test_renderers_add_house_style_files(example):
 
     backend = {**example.BACKEND, "views": {"line": {"label": "L", "run": line}}}
     app = dash_cockpit.build(
-        backend, title="T", renderers={"house": ("svg", lambda table, title: b"<svg/>")}
+        backend, title="T", exporters={"house": ("svg", lambda table, title: b"<svg/>")}
     )
     state = Browser(app).hydrate("")["ck-state"]["data"]
     key = key_of(app, "..ck-download.data")

@@ -12,7 +12,7 @@ from dash_cockpit.core.state import start_state
 from dash_cockpit.shell import callbacks, clientside, nav, panels, style
 from dash_cockpit.shell.backends import Backends
 from dash_cockpit.shell.context import Cockpit
-from dash_cockpit.shell.export import Renderers
+from dash_cockpit.shell.export import Exporters
 from dash_cockpit.shell.options import Options, options
 from dash_cockpit.shell.plugins import GridPlugin, Plugin
 
@@ -271,7 +271,7 @@ def build(
     *,
     title: str,
     start: dict | None = None,
-    renderers: Renderers | None = None,
+    exporters: Exporters | None = None,
     elements: Mapping[str, Callable] | None = None,
     max_width: int | None = 1600,
     pages: object = None,
@@ -296,7 +296,7 @@ def build(
         The state the app opens with when the address carries no link (read with the
         limits of saved states). None: per backend, a node of its first group with one
         tile per view (which loads the lazy backends here).
-    renderers
+    exporters
         House-style files for downloads: ``export_kind -> (extension, function(table,
         title) -> bytes)``; one whose extension is an image (png, jpg, svg) also draws
         the figures of reports.
@@ -332,7 +332,7 @@ def build(
         ``"sidebar"``, a column of links above the group controls.
     regions
         Groups placed by the app, group node id of the start state -> region
-        (``core.pages.REGIONS``): their controls show there on every page, in this
+        (``shell.regions.REGIONS``): their controls show there on every page, in this
         order, even on a page that places none of their tiles. ``"left"``: the
         sidebar, above the page's own groups. A link that drops one names it there.
         None: none.
@@ -354,7 +354,7 @@ def build(
     checked = options(
         initial,
         title=title,
-        renderers=renderers,
+        exporters=exporters,
         elements=elements,
         max_width=max_width,
         pages=pages,

@@ -316,7 +316,7 @@ def elements(
     the notes; so is an element that cannot be written. A group's shared step runs once
     per report and values. A container's elements are written in its place, in order
     (``core.elements.flatten``). An element of a kind outside
-    ``KINDS`` is written by ``kinds`` when it names the kind, else as its ``table``,
+    ``core.elements.ELEMENT_KINDS`` is written by ``kinds`` when it names the kind, else as its ``table``,
     else skipped with a note.
     """
     known = as_backends(backends)
@@ -396,7 +396,7 @@ def build_report(
         ``IMAGES``); other figures are drawn by kaleido.
     kinds
         A project's element kinds: ``kind -> function(element) -> list of
-        dash-reportbuilder elements``. None: an element of a kind outside ``KINDS`` is
+        dash-reportbuilder elements``. None: an element of a kind outside ``core.elements.ELEMENT_KINDS`` is
         written as its ``table``.
     template
         The dash-reportbuilder template of the format (``DocxTemplate``, ...); None: the
