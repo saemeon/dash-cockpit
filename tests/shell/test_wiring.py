@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 from shell_helpers import (
     Browser,
+    applied,
     dispatch,
     ids_in,
     item,
@@ -297,7 +298,7 @@ def test_settings_and_own(two):
         app, own_key, [[item(s, "checked", s["key"] == "seed") for s in switches]], [item("ck-state", "data", start), item("ck-place", "data", None)],
         [item("ck-state", "data", out=True), item("ck-drawer-body", "children", out=True), item("ck-aside-body", "children", out=True)], [pid(switches[0]) + ".checked"],
     )  # fmt: skip
-    state = response["ck-state"]["data"]
+    state = applied(start, response["ck-state"]["data"])
     assert next(n for n in state["nodes"] if n["id"] == "walk-4")["values"] == {
         "seed": 2
     }
@@ -318,9 +319,11 @@ def test_settings_and_own(two):
         [item("ck-state", "data", out=True), item("ck-drawer-body", "children", out=True), item("ck-aside-body", "children", out=True)], [pid(switches[0]) + ".checked"],
     )  # fmt: skip
     assert (
-        next(n for n in response["ck-state"]["data"]["nodes"] if n["id"] == "walk-4")[
-            "values"
-        ]
+        next(
+            n
+            for n in applied(changed, response["ck-state"]["data"])["nodes"]
+            if n["id"] == "walk-4"
+        )["values"]
         == {}
     )
 

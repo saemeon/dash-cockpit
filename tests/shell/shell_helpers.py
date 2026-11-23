@@ -1,5 +1,6 @@
 """Drive the shell's callbacks as the browser does: posts to Dash's update endpoint (``/_dash-update-component``)."""
 
+import copy
 import importlib.util
 import json
 import sys
@@ -67,6 +68,25 @@ def dispatch(
     return (
         response.get_json().get("response", {}) if response.status_code == 200 else {}
     )
+
+
+def applied(held: object, data: object) -> object:
+    """Return a store's data after a callback's output, as the browser holds it: a ``dash.Patch`` (its operations) applied to ``held``, anything else as it is."""
+    if not (isinstance(data, dict) and "__dash_patch_update" in data):
+        return data
+    found = copy.deepcopy(held)
+    for op in data["operations"]:
+        *path, last = op["location"]
+        target = found
+        for step in path:
+            target = target[step]
+        if op["operation"] == "Assign":
+            target[last] = op["params"]["value"]
+        elif op["operation"] == "Delete":
+            del target[last]
+        else:
+            raise NotImplementedError(op["operation"])
+    return found
 
 
 def to_json(component: object) -> object:
@@ -183,7 +203,8 @@ class Browser:
             self.app, key, inputs, states, outputs, [pid(changed) + ".value"]
         )
         self.rev = response.get("ck-rev", {}).get("data")
-        return response.get("ck-state", {}).get("data")
+        found = response.get("ck-state", {}).get("data")
+        return applied(state, found) if found is not None else None
 
     def event(
         self,
@@ -231,8 +252,9 @@ class Browser:
             outputs,
             [changed] if isinstance(changed, str) else changed,
         )
+        found = response.get("ck-state", {}).get("data")
         return (
-            response.get("ck-state", {}).get("data"),
+            applied(state, found) if found is not None else None,
             response.get("ck-rev", {}).get("data"),
             response.get("ck-live", {"data": {}}).get("data"),
         )

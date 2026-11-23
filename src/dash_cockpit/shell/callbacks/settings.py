@@ -18,9 +18,10 @@ from dash_cockpit.core.state import (
 )
 from dash_cockpit.kit.components import box_style, from_component, to_component
 from dash_cockpit.kit.ids import pattern
+from dash_cockpit.kit.patch import changes
 from dash_cockpit.shell import clientside, panels, tile
 from dash_cockpit.shell.callbacks import inputs
-from dash_cockpit.shell.callbacks.inputs import log, triggered
+from dash_cockpit.shell.callbacks.inputs import drawn, log, triggered
 from dash_cockpit.shell.context import Cockpit
 
 
@@ -41,17 +42,28 @@ def register_settings(app: Dash, cockpit: Cockpit) -> None:
         if state is None:
             return no_update, no_update
         changed, moved = state, False
-        for id_, raw in triggered("control"):
+        touched = {(i["node"], i["key"]) for i, _ in triggered("control")}
+        # every drawn control, not only the triggered ones: Dash drops the answer of a
+        # call once a newer call of the same callback is sent, so a change may arrive
+        # only with the next call, untriggered
+        for id_, raw in drawn("control"):
             node_id, key = id_["node"], id_["key"]
             control = panels.settable(changed, node_id, backends).get(key)
             if control is None:
-                inputs.logger.warning(
-                    "a value of an undeclared key dropped: node=%s key=%s", node_id, key
-                )
+                if (node_id, key) in touched:
+                    inputs.logger.warning(
+                        "a value of an undeclared key dropped: node=%s key=%s",
+                        node_id,
+                        key,
+                    )
+                continue
+            in_force = resolve(changed, node_id, backends)[0].get(key)
+            # untouched and drawn as the store holds it: nothing to write
+            if (node_id, key) not in touched and to_component(control, in_force) == raw:
                 continue
             value = coerce_one(control, from_component(control, raw))[0]
             # a control that is only being drawn holds the value in force: nothing to write
-            if resolve(changed, node_id, backends)[0].get(key) == value:
+            if in_force == value:
                 continue
             changed = set_values(changed, node_id, {key: value})
             node = index(changed)[node_id]
@@ -64,7 +76,7 @@ def register_settings(app: Dash, cockpit: Cockpit) -> None:
                 changed = after
         if changed is state:
             return no_update, no_update
-        return changed, ((rev or 0) + 1) if moved else no_update
+        return changes(state, changed), ((rev or 0) + 1) if moved else no_update
 
     @app.callback(
         Output(pattern("control"), "value"),
@@ -260,9 +272,9 @@ def register_settings(app: Dash, cockpit: Cockpit) -> None:
             return no_update, no_update, no_update
         drawn = panels.body(changed, last, backends)
         return (
-            (changed, no_update, drawn)
+            (changes(state, changed), no_update, drawn)
             if place == "docked"
-            else (changed, drawn, no_update)
+            else (changes(state, changed), drawn, no_update)
         )
 
     @app.callback(
@@ -278,4 +290,4 @@ def register_settings(app: Dash, cockpit: Cockpit) -> None:
         for id_, name in triggered("layout"):
             if isinstance(name, str):
                 changed = set_layout(changed, id_["node"], name, backends)
-        return no_update if changed is state else changed
+        return changes(state, changed)

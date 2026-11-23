@@ -16,6 +16,7 @@ from dash import Dash, Input, Output, State, no_update
 
 from dash_cockpit.core.backend import Backend
 from dash_cockpit.core.state import State as CockpitState
+from dash_cockpit.kit.patch import changes
 from dash_cockpit.presets import actions
 from dash_cockpit.presets.store import Store
 
@@ -130,17 +131,21 @@ def register(app: Dash, store: Store, backends: Mapping[str, Backend]) -> None:
         Input(LOAD, "n_clicks"),
         State(LIST, "value"),
         State("ck-rev", "data"),
+        State("ck-state", "data"),
         prevent_initial_call=True,
     )
-    def load(n: int | None, chosen: str | None, rev: int | None) -> tuple:
+    def load(
+        n: int | None, chosen: str | None, rev: int | None, held: CockpitState | None
+    ) -> tuple:
         if not n:
             return (no_update,) * 5
         state, message, notes = actions.load(store, chosen)
         if state is None:
             return no_update, no_update, no_update, message, no_update
-        # the header names only what the limits changed (and drops an older note)
+        # the header names only what the limits changed (and drops an older note); a
+        # patch of what differs when the nodes are the same, else the whole state
         return (
-            state,
+            changes(held, state) if held is not None else state,
             (rev or 0) + 1,
             False,
             message,

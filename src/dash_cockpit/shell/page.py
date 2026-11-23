@@ -148,6 +148,7 @@ def group_body(
     *,
     extra: list | None = None,
     grid: GridPlugin | None = None,
+    seen: frozenset[str] = frozenset(),
 ) -> list:
     """Return a group's tiles, in its layout template (the tiles of no area of it after, in a grid) or in a grid, then its nested groups as bands.
 
@@ -165,9 +166,17 @@ def group_body(
         The layout grid plug-in that draws the tiles, placed first as the template
         says; when it is not available, they are drawn as usual under its note. None:
         no grid.
+    seen
+        The groups drawn around this one: a nested group among them (a cycle of
+        parents) is not drawn again.
     """
+    seen = seen | {group_id} if group_id else seen
     tiles = [n for n in [*children(state, group_id), *(extra or [])] if not is_group(n)]
-    bands = [band(state, n, backends) for n in children(state, group_id) if is_group(n)]
+    bands = [
+        band(state, n, backends, seen=seen)
+        for n in children(state, group_id)
+        if is_group(n) and n["id"] not in seen
+    ]
     chosen = template(index(state).get(group_id or "", {}), backends)
     drawn, notes = in_grid(
         grid,
@@ -190,14 +199,20 @@ def group_body(
     return found
 
 
-def band(state: State, node: Mapping, backends: Mapping[str, Backend]) -> dmc.Paper:
+def band(
+    state: State,
+    node: Mapping,
+    backends: Mapping[str, Backend],
+    *,
+    seen: frozenset[str] = frozenset(),
+) -> dmc.Paper:
     """Return a nested group: a titled band with its own ``⚙``, its tiles and groups inside."""
     head = dmc.Group(
         [dmc.Text(title(node, backends), fw=600), gear(node["id"], "Group settings")],
         gap="xs",
     )
     return dmc.Paper(
-        [head, *group_body(state, node["id"], backends)],
+        [head, *group_body(state, node["id"], backends, seen=seen)],
         withBorder=True,
         radius="md",
         p="sm",

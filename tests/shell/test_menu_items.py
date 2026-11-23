@@ -3,7 +3,7 @@
 import json
 
 import pytest
-from shell_helpers import Browser, dispatch, ids_in, item, pid, to_json
+from shell_helpers import Browser, applied, dispatch, ids_in, item, pid, to_json
 
 import dash_cockpit
 from dash_cockpit.core.backend import MenuItem, as_backend
@@ -60,7 +60,7 @@ def test_an_item_reaches_on_event_and_a_link_opens():
     )
     assert RECEIVED == [{"type": "menu", "source": "zero", "data": None}]
     assert (
-        response["ck-state"]["data"]["nodes"][0]["values"] == {"n": 0}
+        applied(state, response["ck-state"]["data"])["nodes"][0]["values"] == {"n": 0}
         and response["ck-rev"]["data"] == 1
     )
 

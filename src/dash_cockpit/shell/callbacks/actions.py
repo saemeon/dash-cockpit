@@ -13,6 +13,7 @@ from dash_cockpit.core.state import (
     index,
 )
 from dash_cockpit.kit.ids import part_pattern, pattern, redrawn
+from dash_cockpit.kit.patch import changes
 from dash_cockpit.shell import clientside, export, tile
 from dash_cockpit.shell.callbacks.inputs import log, triggered
 from dash_cockpit.shell.context import Cockpit
@@ -145,7 +146,7 @@ def register_actions(app: Dash, cockpit: Cockpit) -> None:
         live_out = held if held != live else no_update
         if changed == state:
             return no_update, no_update, live_out
-        return changed, (rev or 0) + 1, live_out
+        return changes(state, changed), (rev or 0) + 1, live_out
 
     # an item of a view's own menu: an event of type "menu" for the tile's on_event
     @app.callback(
@@ -165,7 +166,7 @@ def register_actions(app: Dash, cockpit: Cockpit) -> None:
         log(notes)
         if changed == state:
             return no_update, no_update
-        return changed, (rev or 0) + 1
+        return changes(state, changed), (rev or 0) + 1
 
     @app.callback(
         Output("ck-download", "data"),
