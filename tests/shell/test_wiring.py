@@ -204,10 +204,15 @@ def test_a_link_round_trip_gives_the_same_state(two):
     url = _link(app, start)
     golden = (GOLDEN / "two_series_link.txt").read_text().strip()
     search = "?" + urllib.parse.urlsplit(url).query
-    # the link holds what the golden (plain) link holds, compressed
-    assert url.startswith("http://localhost:8050/walk-1?s=z.") and decode_link(
-        search
-    ) == decode_link(golden)
+    # the link holds what the golden (plain) link holds, compressed; the loose tile
+    # walk-5 also pins the group keys it reads at their defaults (D8)
+    expected = decode_link(golden)
+    loose = next(n for n in expected[0]["nodes"] if n["id"] == "walk-5")
+    loose["values"] = {"months": 60, "noise": 1.0, "seed": 1, "trend": 0.2}
+    assert (
+        url.startswith("http://localhost:8050/walk-1?s=z.")
+        and decode_link(search) == expected
+    )
     response = Browser(app).hydrate(search)
     assert (
         response["ck-state"]["data"] == pin(start, backends)

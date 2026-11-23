@@ -3,7 +3,8 @@
 Headless: imports no Dash, so a report can be built from a script. Needs the extra
 ``report`` (dash-reportbuilder; kaleido draws the figures).
 
-- ``recipe``: the recipe of a state's tiles (default: a page's, in reading order);
+- ``recipe``: the recipe of a state's tiles (default: a page's: an app page's in its
+  areas' order, else a top-level group's in reading order);
 - ``read``: a recipe from a file's text, a dict or a link token, with the limits of
   saved formats;
 - ``elements``: the report's elements of a recipe, and notes;
@@ -34,6 +35,7 @@ from dash_reportbuilder import (
 
 from dash_cockpit.core.backend import Backend, as_backend, as_lazy
 from dash_cockpit.core.elements import Element, Table, flatten
+from dash_cockpit.core.pages import as_pages, placed
 from dash_cockpit.core.saved import MAX_JSON, decode_token, read_recipe, write_recipe
 from dash_cockpit.core.shared import Memo
 from dash_cockpit.core.state import (
@@ -45,6 +47,7 @@ from dash_cockpit.core.state import (
     page_of,
     run_node,
 )
+from dash_cockpit.core.state import pages as state_pages
 
 logger = logging.getLogger("dash_cockpit")
 
@@ -88,14 +91,36 @@ def as_backends(backends: object) -> Mapping[str, Backend]:
     return found
 
 
-def tiles(state: State, page: str | None = None) -> list[str]:
-    """Return the ids of a page's tiles in reading order (with the loose tiles on the first page); None: every tile of the state."""
+def tiles(state: State, page: str | None = None, *, pages: object = None) -> list[str]:
+    """Return the ids of a page's tiles in reading order; None: every tile of the state.
+
+    Parameters
+    ----------
+    state
+        The cockpit state.
+    page
+        The id of a page: an app page's (with ``pages``), its tiles in the order of its
+        template's areas; else a top-level group's, its tiles in reading order (with
+        the loose tiles on the first page).
+    pages
+        The app's pages (``core.pages.Page`` or mappings with its keys); None: the
+        state's top-level groups.
+
+    Raises ``ValueError`` on a page that is not one of them.
+    """
     if page is None:
         return [n["id"] for n in state["nodes"] if not is_group(n)]
+    if pages is not None:
+        app = as_pages(pages)
+        found = next((p for p in app if p.id == page), None)
+        if found is None:
+            raise ValueError(f"no page {page!r}: one of {[p.id for p in app]}")
+        return [node_id for node_id, _ in placed(found, state)]
+    known = [p["id"] for p in state_pages(state)]
+    if page not in known:
+        raise ValueError(f"no page {page!r}: one of {known}")
     nodes = index(state)
-    return [
-        i for i in on_page(state, page_of(state, "/" + page)) if not is_group(nodes[i])
-    ]
+    return [i for i in on_page(state, page) if not is_group(nodes[i])]
 
 
 def recipe(
@@ -104,6 +129,7 @@ def recipe(
     order: Sequence[str] | None = None,
     *,
     page: str | None = None,
+    pages: object = None,
     title: str = "Report",
     created: str | None = None,
 ) -> dict:
@@ -118,14 +144,20 @@ def recipe(
     order
         The ids of the tiles, in the report's order; None: the tiles of ``page``.
     page
-        The page whose tiles a recipe without ``order`` holds; None: every tile.
+        The page whose tiles a recipe without ``order`` holds (``tiles``); None: every
+        tile.
+    pages
+        The app's pages (``core.pages.Page`` or mappings with its keys); None: the
+        state's top-level groups.
     title
         The report's title.
     created
         A time stamp (ISO 8601); None: now, in UTC.
+
+    Raises ``ValueError`` on a ``page`` that is not one of the pages.
     """
     found = as_backends(backends)
-    ids = list(order) if order is not None else tiles(state, page)
+    ids = list(order) if order is not None else tiles(state, page, pages=pages)
     stamp = created or datetime.datetime.now(datetime.timezone.utc).strftime(
         "%Y-%m-%dT%H:%M:%SZ"
     )

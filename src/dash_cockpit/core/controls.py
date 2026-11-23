@@ -250,7 +250,7 @@ def _number(control: Control, value: object) -> tuple[Value, str | None]:
         return default(control), f"{control.label}: {_short(value)} is not a number"
     try:
         number = float(value)
-    except ValueError:
+    except (ValueError, OverflowError):
         return default(control), f"{control.label}: {_short(value)} is not a number"
     if not math.isfinite(number):
         return default(control), f"{control.label}: {_short(value)} is not a number"
@@ -400,7 +400,7 @@ def _bad_number(value: object) -> bool:
         return True
     try:
         return not math.isfinite(float(value))
-    except ValueError:
+    except (ValueError, OverflowError):
         return True
 
 

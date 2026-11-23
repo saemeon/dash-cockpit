@@ -17,7 +17,7 @@ from dash_cockpit.core.backend import (
     Backend,
     Event,
     Values,
-    group_defaults,
+    group_controls,
     is_span,
     read_values,
 )
@@ -279,8 +279,9 @@ def resolve(
 
     The chain's values are merged root first (the nearest node wins), then coerced
     against the declared controls: undeclared keys never reach a view. A key that a
-    group of the backend declares but no group in the chain does takes that group
-    control's default.
+    group of the backend declares but no group in the chain does takes the value a
+    node of the chain holds (a pinned link writes it), else that group control's
+    default. A node written under another version of its backend (``v``) gets a note.
     """
     nodes, notes = _chain_of_backend(state, node_id)
     if not nodes:
@@ -295,8 +296,23 @@ def resolve(
         values = node.get("values")
         merged.update(values if isinstance(values, Mapping) else {})
     coerced, coerce_notes = coerce(list(controls.values()), merged)
-    fallback = {k: v for k, v in group_defaults(backend).items() if k not in controls}
-    return {**fallback, **coerced}, notes + coerce_notes
+    # a key no group of the chain declares: a value pinned in the chain, else the default
+    fallback, fallback_notes = coerce(fallback_controls(backend, controls), merged)
+    versions = [
+        f"{n['id']}: written under version {n['v']} of {backend.title}, now version {backend.version}"
+        for n in nodes
+        if isinstance(n.get("v"), int)
+        and not isinstance(n["v"], bool)
+        and n["v"] != backend.version
+    ]
+    return {**fallback, **coerced}, notes + versions + coerce_notes + fallback_notes
+
+
+def fallback_controls(
+    backend: Backend, declared: Mapping[str, object]
+) -> list[Control]:
+    """Return the backend's group controls whose keys are not in ``declared``: those a node reads at their default unless its chain pins a value."""
+    return [c for k, c in group_controls(backend).items() if k not in declared]
 
 
 def prepared_group(
@@ -349,7 +365,9 @@ def prepare(
     group does not read prepares nothing.
 
     Never raises: a ``prepare`` that raises gives ``(False, None)`` and its traceback goes
-    to the log (once per memo and values).
+    to the log; the failure is not kept, so the next call prepares again. A wait for
+    another thread's ``prepare`` longer than the memo's ``timeout`` gives
+    ``(False, None)`` and a log line.
 
     Parameters
     ----------
@@ -387,7 +405,19 @@ def prepare(
 
     if memo is None:
         return compute()
-    return memo.get(_key(backend, node, values), compute)  # type: ignore[return-value]
+    try:
+        return memo.get(  # type: ignore[return-value]
+            _key(backend, node, values), compute, keep=lambda found: found[0]
+        )
+    except TimeoutError:
+        logger.error(
+            "prepare still running after %s s: node=%s backend=%s group=%s",
+            memo.timeout,
+            group_id,
+            backend.id,
+            node.get("group"),
+        )
+        return False, None
 
 
 def _ref_holder(
@@ -796,6 +826,8 @@ def on_page(state: State, page: str | None) -> list[str]:
     found, todo = [], [page] if page else []
     while todo:
         node_id = todo.pop(0)
+        if node_id in found:
+            continue  # a node met twice (a cycle, or two nodes of one id) is drawn once
         found.append(node_id)
         todo += [n["id"] for n in children(state, node_id)]
     first = page_of(state, None)

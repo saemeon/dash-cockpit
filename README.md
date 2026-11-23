@@ -24,7 +24,7 @@ keeps the state in one store and writes it into a link that reproduces the view.
 | group | shared controls; a tile inherits from the groups it sits in, nearest first; optional `prepare(values, context) -> result`: a shared step (below) |
 | node | one entry of the state: a tile (a view) or a group, with its own values and an optional `parent`; a tile's `span` and `area` override its view's, a group's `layout` names its template (all kept in links) |
 | element | `{"kind": "figure" \| "table" \| "text" \| "note", "data": ...}`; containers `columns` and `stack` hold other elements (below) |
-| link | `?s=<token>`: the state, pinned (every value and the backend version) or sparse ("follow the defaults"); the token compressed (`z.` prefix) when that is shorter; a link over 16,000 characters is refused with a note, never shortened |
+| link | `?s=<token>`: the state, pinned (every value, the group defaults a tile reads outside any group, and the backend version; a tile written under another version shows a note) or sparse ("follow the defaults"); the token compressed (`z.` prefix) when that is shorter; a link over 16,000 characters is refused with a note, never shortened |
 
 Nothing is shared unless a tile sits in a group. A tile may set an inherited key itself ("Own").
 
@@ -172,8 +172,9 @@ with a `prepare` (a group without one in between is passed over); a nested group
 still gets its group's result, and re-runs when the group's values change. `prepare` is
 pure: the results are kept in a bounded memo keyed by the group node and a hash of its
 values (`dash_cockpit.core.Memo`, 32 entries, least recently used dropped), shared by
-the tiles' parallel requests: the first computes, the others wait. One that raises gives
-each tile a note and is logged once. `reads=["n", ...]` names the keys `prepare`
+the tiles' parallel requests: the first computes, the others wait (at most 120 s,
+`Memo(timeout=)`; then the tile gets a note). One that raises gives each waiting tile a
+note and is logged once; the failure is not kept, so the next run prepares again. `reads=["n", ...]` names the keys `prepare`
 depends on: it gets only those, and only a change of one of them prepares again (the
 memo's key and the tiles' hash take only them); None (default): every key in force.
 Headless, `run_node(..., memo=Memo())` shares the
@@ -513,6 +514,10 @@ from dash_cockpit import report
 recipe = report.recipe(state, backends, page="walk-1", title="Monthly note")
 data = report.build_report(recipe, backends, fmt="docx")  # or "pptx", "html", "pdf"
 ```
+
+With app pages, pass them: `report.recipe(state, backends, page="overview",
+pages=PAGES)` holds the page's tiles in the order of its template's areas. An unknown
+page raises `ValueError`.
 
 `report.read` reads a recipe from a file's JSON or a link token, with the limits of the
 saved formats; `build_report` always reads its recipe that way. In the app, the header's
