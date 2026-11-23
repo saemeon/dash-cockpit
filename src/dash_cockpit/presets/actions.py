@@ -1,16 +1,30 @@
 """What the presets dialog does, without Dash: list, save, load and delete, each returning what the dialog shows.
 
 The dialog's callbacks (``presets.ui``) only pass their inputs here. Nothing here
-raises on a viewer's input: a refusal is a message.
+raises, on a viewer's input or on a store that fails: a refusal is a message, and a
+store's error is logged and named in a message.
 """
 
 import json
+import logging
 from collections.abc import Mapping
 
 from dash_cockpit.core.backend import Backend
 from dash_cockpit.core.saved import MAX_TITLE, read_preset, write_preset
 from dash_cockpit.core.state import State
 from dash_cockpit.presets.store import Key, Store
+
+logger = logging.getLogger("dash_cockpit")
+
+
+def _message(what: str) -> str:
+    return f"The presets could not be {what} (see the log)."
+
+
+def _failed(what: str) -> str:
+    """Log the error being handled and return the viewer's message; the error's text stays in the log."""
+    logger.exception("preset store failed: the presets could not be %s", what)
+    return _message(what)
 
 
 def label(group: str, name: str) -> str:
@@ -40,23 +54,57 @@ def key_of(chosen: object) -> Key | None:
     return found["group"], found["name"]
 
 
+def _listing(store: Store) -> tuple[list[dict], str]:
+    try:
+        keys = store.keys()
+        found = [{"value": value(g, n), "label": label(g, n)} for g, n in keys]
+    except Exception:
+        return [], _failed("listed")
+    return found, ""
+
+
 def options(store: Store) -> list[dict]:
-    """Return the dialog's list: a ``{"value", "label"}`` per visible preset."""
-    return [{"value": value(g, n), "label": label(g, n)} for g, n in store.keys()]  # noqa: SIM118 - a store, not a dict
+    """Return the dialog's list: a ``{"value", "label"}`` per visible preset; empty if the store fails."""
+    return _listing(store)[0]
 
 
-def destination(store: Store) -> str:
-    """Return the line that says where a new preset goes."""
-    group = store.save_group()
+def _save_group(store: Store) -> tuple[str | None, str]:
+    try:
+        return store.save_group(), ""
+    except Exception:
+        return None, _failed("reached")
+
+
+def _where(group: str | None) -> str:
     if group is None:
         return "You may not save presets here."
     return f"Saves to: {group}" if group else "Saves ungrouped."
 
 
+def destination(store: Store) -> str:
+    """Return the line that says where a new preset goes."""
+    group, problem = _save_group(store)
+    return problem or _where(group)
+
+
+def opened(store: Store) -> tuple[list[dict], str, bool, str]:
+    """Return what the opened dialog shows: the list, the destination line, whether saving is off, and a status (a store's error, or empty)."""
+    found, listed = _listing(store)
+    group, reached = _save_group(store)
+    status = listed or reached
+    return found, reached or _where(group), group is None, status
+
+
 def deletable(store: Store, chosen: object) -> bool:
-    """Return whether the chosen preset may be deleted."""
+    """Return whether the chosen preset may be deleted; False if the store fails."""
     key = key_of(chosen)
-    return key is not None and store.writable(*key)
+    if key is None:
+        return False
+    try:
+        return bool(store.writable(*key))
+    except Exception:
+        _failed("checked")
+        return False
 
 
 def save(
@@ -71,7 +119,9 @@ def save(
         return None, "Enter a name."
     if len(name) > MAX_TITLE:
         return None, f"A name has at most {MAX_TITLE} characters."
-    group = store.save_group()
+    group, problem = _save_group(store)
+    if problem:
+        return None, _message("saved")
     if group is None:
         return None, "You may not save presets here."
     if state is None:
@@ -80,6 +130,8 @@ def save(
         store.put(write_preset(state, backends, group=group, name=name))
     except (OSError, ValueError, PermissionError) as error:
         return None, f"Not saved: {error}"
+    except Exception:
+        return None, _failed("saved")
     return value(group, name), f"Saved: {label(group, name)}"
 
 
@@ -92,6 +144,8 @@ def load(store: Store, chosen: object) -> tuple[State | None, str, list[str]]:
         stored = store.get(*key)
     except (KeyError, OSError):
         return None, f"No preset {label(*key)}.", []
+    except Exception:
+        return None, _failed("loaded"), []
     preset, notes = read_preset(stored)
     if preset is None:
         return (
@@ -113,4 +167,6 @@ def delete(store: Store, chosen: object) -> tuple[bool, str]:
         return False, f"No preset {label(*key)}."
     except (OSError, PermissionError) as error:
         return False, f"Not deleted: {error}"
+    except Exception:
+        return False, _failed("deleted")
     return True, f"Deleted: {label(*key)}"

@@ -291,7 +291,9 @@ line in `core.saved._read_node` and its test).
 A preset is a named, pinned state (the frozen preset format, `v` 1). `build(...,
 presets=presets.plugin(store))` adds a "Presets" button to the header; its dialog
 saves the current state under a name, and lists, loads and deletes the store's presets.
-A loaded preset replaces the whole state; the drawn controls follow.
+A loaded preset replaces the whole state; the drawn controls follow. A store call that
+raises (a custom store over a lost database, a `visible` function that fails) is logged,
+and the dialog says the presets could not be listed, saved, loaded or deleted.
 
 ```python
 from dash_cockpit import presets
@@ -416,7 +418,8 @@ pixels, centred on a wider window (default 1600; None: the full width).
 A backend that is slow to make can be lazy: `dash_cockpit.Lazy("amounts", make, "Amounts")`
 (or `{"id": ..., "load": make, "title": ...}`) in place of the backend. `make()` is called
 once, on the first visit of a page that needs it (copying a pinned link loads every
-backend, and so does building without `start=`); one that raises draws a note on its page.
+backend, and so does building without `start=`); one that raises draws a note on its page
+and is tried again on a visit after 60 seconds (`shell.backends.RETRY`).
 
 A backend's tests call `dash_cockpit.check_backend(dash_cockpit.as_backend(BACKEND))`.
 
@@ -463,7 +466,9 @@ A project draws kinds of its own: `build(..., elements={kind: fn})`, `fn(element
 component`, merged over the kit's renderers (a registry passed in, no global). `id` is
 the element's id, `{"type": "ck", "node": <node>, "role": "item", "key": <element id>}`;
 put it on the outer component. A kind no renderer knows, or a renderer that raises,
-draws a note. `data` is JSON-plain; keep a `table` on every element for downloads and
+draws a note. Two elements of a tile with the same key get distinct ids: the later one's
+key has a suffix `~2`, `~3`, and so on. `kit.RENDERERS` and `kit.COMPONENTS` are
+read-only; add kinds through `build(elements=...)`. `data` is JSON-plain; keep a `table` on every element for downloads and
 reports. The checks take the kinds: `check_backend(backend, kinds=["rows", "chips"])`,
 `check_element(element, kinds=...)`. In reports, an element of a kind outside the
 four is written as its `table` (none: skipped with a note), unless

@@ -1,6 +1,7 @@
 """The presets dialog's logic without Dash: list values, save (pinned), load (read with limits), delete, and the messages."""
 
 import json
+import logging
 
 import pytest
 
@@ -205,3 +206,47 @@ def test_delete_and_deletable(tmp_path):
         "group": "",
         "name": "Shipped",
     }
+
+
+class Broken(MemoryStore):
+    """A store whose every call raises, as a custom store over a lost database might."""
+
+    def _fail(self, *args, **kwargs):
+        raise RuntimeError("database gone")
+
+    keys = get = put = remove = save_group = writable = _fail
+
+
+def test_a_store_that_raises_gives_messages(caplog):
+    store, chosen = Broken(), actions.value("", "A")
+    with caplog.at_level(logging.ERROR, logger="dash_cockpit"):
+        assert actions.options(store) == []
+        assert "could not" in actions.destination(store)
+        assert not actions.deletable(store, chosen)
+        saved, message = actions.save(store, STATE, BACKENDS, "A")
+        assert saved is None and "could not be saved" in message
+        state, message, _ = actions.load(store, chosen)
+        assert state is None and "could not be loaded" in message
+        deleted, message = actions.delete(store, chosen)
+        assert not deleted and "could not be deleted" in message
+        items, where, disabled, status = actions.opened(store)
+        assert (
+            items == [] and disabled and "could not" in status and "could not" in where
+        )
+    assert "database gone" in caplog.text and "database gone" not in message
+
+
+def test_a_file_store_whose_groups_raise_gives_messages(tmp_path, caplog):
+    def fail():
+        raise RuntimeError("no session")
+
+    store = FileStore(tmp_path, visible=fail, writable_groups=fail, save_group=fail)
+    with caplog.at_level(logging.ERROR, logger="dash_cockpit"):
+        items, where, disabled, status = actions.opened(store)
+        assert (
+            items == [] and disabled and "could not" in status and "could not" in where
+        )
+        assert not actions.deletable(store, actions.value("", "A"))
+        assert "could not" in actions.save(store, STATE, BACKENDS, "A")[1]
+        assert "could not" in actions.load(store, actions.value("", "A"))[1]
+    assert "no session" in caplog.text

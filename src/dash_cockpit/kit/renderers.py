@@ -7,6 +7,7 @@ the project's kinds included.
 import functools
 import json
 import logging
+import types
 from collections.abc import Callable, Mapping
 
 from dash import dcc, html
@@ -112,15 +113,18 @@ def _stack(element: Element, id_: dict) -> object:
 
 
 #: The component of each kind of element: ``(element, id) -> component``. The
-#: containers' entries are placeholders: ``render`` draws them.
-RENDERERS: Mapping[str, Callable[[Element, dict], object]] = {
-    "figure": _figure,
-    "table": _table,
-    "text": _text,
-    "note": _note,
-    "columns": _columns,
-    "stack": _stack,
-}
+#: containers' entries are placeholders: ``render`` draws them. Read-only: a project's
+#: kinds go through ``with_kinds``.
+RENDERERS: Mapping[str, Callable[[Element, dict], object]] = types.MappingProxyType(
+    {
+        "figure": _figure,
+        "table": _table,
+        "text": _text,
+        "note": _note,
+        "columns": _columns,
+        "stack": _stack,
+    }
+)
 #: The gap between the parts of a container.
 GAP = "12px"
 
@@ -131,6 +135,7 @@ def _container(
     renderers: Mapping[str, Callable],
     depth: int,
     theme: str | None = None,
+    taken: set | None = None,
 ) -> object:
     """Return a container's parts side by side (``columns``, in proportion to its ``widths``) or one under the other (``stack``), each drawn by ``render``."""
     data, kind = element.get("data"), element["kind"]
@@ -147,6 +152,7 @@ def _container(
                 depth=depth + 1,
                 prefix=f"{id_['key']}.{i}.",
                 theme=theme,
+                taken=taken,
             )
             for j, e in enumerate(items)
         ]
@@ -183,6 +189,16 @@ def _container(
     )
 
 
+def _unique(node: str, role: str, key: str, taken: set) -> dict:
+    """Return the id of a key in a tile, with a suffix if the tile drew it before; mark it taken."""
+    found, n = key, 1
+    while (role, found) in taken:
+        n += 1
+        found = f"{key}~{n}"
+    taken.add((role, found))
+    return cid(node, role, found)
+
+
 def with_kinds(
     elements: Mapping[str, Callable] | None,
 ) -> Mapping[str, Callable[[Element, dict], object]]:
@@ -209,6 +225,7 @@ def render(
     depth: int = 0,
     prefix: str = "",
     theme: str | None = None,
+    taken: set | None = None,
 ) -> object:
     """Return an element's component with its title and caption; a note for an unknown kind or a renderer that fails.
 
@@ -231,21 +248,28 @@ def render(
     theme
         The colour scheme: ``"dark"`` gives the kit's figures a dark template
         (``dark``); a project's renderer of ``figure`` gets the element as it is.
+    taken
+        The ``(role, key)`` pairs already drawn in the tile; a key drawn before gets a
+        suffix ``~2``, ``~3``, ..., so no two components share an id. Filled in place.
     """
-    if not isinstance(element, dict) or element.get("kind") not in renderers:
-        kind = (
-            element.get("kind") if isinstance(element, dict) else type(element).__name__
-        )
+    if taken is None:
+        taken = set()
+    kind = element.get("kind") if isinstance(element, dict) else None
+    # a kind that is no string (a list, say) cannot be looked up
+    if not isinstance(kind, str) or kind not in renderers:
+        shown = kind if isinstance(element, dict) else type(element).__name__
         return _note(
-            {"kind": "note", "data": f"Cannot show an element of kind {kind!r}."},
-            cid(node, "el", prefix + str(index)),
+            {"kind": "note", "data": f"Cannot show an element of kind {shown!r}."},
+            _unique(node, "el", prefix + str(index), taken),
         )
     # a figure's id has the role "el" (its clicks and selections are events); other elements "item"
-    role = "el" if element["kind"] == "figure" else "item"
-    id_ = cid(
-        node, role, str(element["id"]) if "id" in element else prefix + str(index)
+    role = "el" if kind == "figure" else "item"
+    id_ = _unique(
+        node,
+        role,
+        str(element["id"]) if "id" in element else prefix + str(index),
+        taken,
     )
-    kind = element["kind"]
     # a container of the kit's (not replaced by a project kind): its parts through the same renderers
     contains = kind in CONTAINERS and renderers.get(kind) is RENDERERS[kind]
     if contains and depth >= MAX_NESTING:
@@ -256,11 +280,15 @@ def render(
             },
             id_,
         )
-    if kind == "figure" and theme == "dark" and renderers.get(kind) is RENDERERS[kind]:
-        element = dark(element)
     try:
+        if (
+            kind == "figure"
+            and theme == "dark"
+            and renderers.get(kind) is RENDERERS[kind]
+        ):
+            element = dark(element)
         component = (
-            _container(element, id_, renderers, depth, theme)
+            _container(element, id_, renderers, depth, theme, taken)
             if contains
             else renderers[kind](element, id_)
         )
@@ -269,7 +297,7 @@ def render(
             "renderer failed: node=%s element=%s kind=%s",
             node,
             id_["key"],
-            element["kind"],
+            kind,
         )
         return _note({"kind": "note", "data": "This element could not be drawn."}, id_)
     parts = []
@@ -297,7 +325,9 @@ def render_elements(
     theme: str | None = None,
 ) -> list:
     """Return the components of a node's elements, in order (``theme``: the colour scheme, as ``render``'s)."""
-    return [
-        render(e, node, i, renderers=renderers, theme=theme)
+    taken: set = set()
+    drawn = [
+        render(e, node, i, renderers=renderers, theme=theme, taken=taken)
         for i, e in enumerate(elements)
     ]
+    return drawn
