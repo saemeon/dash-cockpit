@@ -2,6 +2,7 @@
 
 import logging
 from collections.abc import Callable, Mapping, Sequence
+from typing import Protocol
 
 import dash_mantine_components as dmc
 from dash import Dash, _dash_renderer, dcc, html
@@ -24,6 +25,22 @@ REACT_VERSION = "19.2.4"
 PLACE_CHOICES = [{"value": "drawer", "label": "Drawer"}, {"value": "docked", "label": "Docked"}]
 #: The header's choice of colour scheme: light, dark, or the system's.
 SCHEME_CHOICES = [{"value": "light", "label": "☀"}, {"value": "dark", "label": "☾"}, {"value": "auto", "label": "Auto"}]
+
+
+class PresetsPlugin(Protocol):
+    """What ``build(presets=...)`` takes (``dash_cockpit.presets.plugin``): components for the header and the layout's root, and their callbacks."""
+
+    def header(self) -> list:
+        """Return the header's components."""
+        ...
+
+    def dialogs(self) -> list:
+        """Return the dialogs at the layout's root."""
+        ...
+
+    def register(self, app: Dash, backends: Mapping[str, Backend]) -> None:
+        """Register the callbacks."""
+        ...
 
 
 def load(backends: object) -> tuple[Backends, dict[str, str]]:
@@ -61,8 +78,15 @@ def content_style(max_width: int | None) -> dict:
     return {"maxWidth": f"{max_width}px", "marginLeft": "auto", "marginRight": "auto", "width": "100%"}
 
 
-def layout(title: str, failures: Mapping[str, str], *, report_formats: Mapping[str, str] | None = None, max_width: int | None = None) -> dmc.MantineProvider:
-    """Return the app's layout: the stores at the root, the AppShell (header, navbar, main), the settings drawer, and the report dialog when ``report_formats`` is given.
+def layout(
+    title: str,
+    failures: Mapping[str, str],
+    *,
+    report_formats: Mapping[str, str] | None = None,
+    max_width: int | None = None,
+    presets: PresetsPlugin | None = None,
+) -> dmc.MantineProvider:
+    """Return the app's layout: the stores at the root, the AppShell (header, navbar, main), the settings drawer, the report dialog when ``report_formats`` is given, and the presets dialog when ``presets`` is.
 
     Parameters
     ----------
@@ -76,6 +100,9 @@ def layout(title: str, failures: Mapping[str, str], *, report_formats: Mapping[s
         dialog.
     max_width
         The widest the page's content is drawn, in pixels, centred; None: the full width.
+    presets
+        The presets plug-in (``presets.plugin``): its ``header()`` in the header, its
+        ``dialogs()`` at the root; None: no presets.
     """
     unavailable = "; ".join(f"Not available: {k}" for k in failures)
     header = dmc.Group(
@@ -97,6 +124,7 @@ def layout(title: str, failures: Mapping[str, str], *, report_formats: Mapping[s
                     dmc.Text(unavailable, id="ck-failures", c="red", size="sm"),
                     dmc.Text(id="ck-notes", c="dimmed", size="sm"),
                     *([reports.button()] if report_formats is not None else []),
+                    *(presets.header() if presets is not None else []),
                     dmc.Switch(id="ck-sparse", label="Follow the defaults", size="xs", checked=False),
                     dmc.SegmentedControl(id="ck-place-choice", data=PLACE_CHOICES, value="drawer", size="xs", **{"aria-label": "Settings panel"}),
                     dmc.SegmentedControl(id="ck-scheme-choice", data=SCHEME_CHOICES, value="auto", size="xs", **{"aria-label": "Colour scheme"}),
@@ -164,7 +192,8 @@ def layout(title: str, failures: Mapping[str, str], *, report_formats: Mapping[s
     if report_formats is not None:
         stores.append(dcc.Download(id="ck-report-file"))
         drawer = [drawer, reports.dialog(report_formats)]
-    return dmc.MantineProvider([*stores, shell, *(drawer if isinstance(drawer, list) else [drawer]), about], id="ck-provider", forceColorScheme="light")
+    dialogs = presets.dialogs() if presets is not None else []
+    return dmc.MantineProvider([*stores, shell, *(drawer if isinstance(drawer, list) else [drawer]), about, *dialogs], id="ck-provider", forceColorScheme="light")
 
 
 def build(
@@ -177,6 +206,7 @@ def build(
     max_width: int | None = 1600,
     pages: object = None,
     grid: Sequence[str] = (),
+    presets: PresetsPlugin | None = None,
 ) -> Dash:
     """Return a cockpit: a Dash app showing the backends' views, each tile's values from the groups it sits in.
 
@@ -215,11 +245,16 @@ def build(
         with no ``pages`` top-level group node ids. Their tiles are moved and resized
         after "Edit layout", their places kept in links (the tiles' ``pos``); without
         the plug-in, drawn as usual under a note.
+    presets
+        The optional presets plug-in, ``dash_cockpit.presets.plugin(store)``: a header
+        button opens a dialog that saves the state (pinned) under a name, and lists,
+        loads and deletes the store's presets. None: no presets.
 
     Raises ``ValueError`` on an element kind that is not a name with a function, a
     ``max_width`` that is neither None nor a number of pixels, or pages that cannot be
     read or place a node the start state lacks (or a group), or a ``grid`` that names
-    no app page.
+    no app page, or ``presets`` that is not a plug-in (``header``, ``dialogs``,
+    ``register``).
     """
     if max_width is not None and (isinstance(max_width, bool) or not isinstance(max_width, int) or max_width < 320):
         raise ValueError(f"max_width is None or pixels, at least 320, not {max_width!r}")
@@ -238,6 +273,8 @@ def build(
         raise ValueError(f"grid is a list of page ids, not {grid!r}")
     if app_pages and (unknown := set(grid) - {p.id for p in app_pages}):
         raise ValueError(f"grid: no page {sorted(unknown)}")
+    if presets is not None and not all(callable(getattr(presets, a, None)) for a in ("header", "dialogs", "register")):
+        raise ValueError(f"presets is dash_cockpit.presets.plugin(store), not {presets!r}")
     plugin = grid_hook.plugin() if grid else None
     # Mantine 9 (dash-mantine-components 3) runs on React 19
     _dash_renderer._set_react_version(REACT_VERSION)
@@ -247,8 +284,10 @@ def build(
     app.index_string = app.index_string.replace("</head>", head + "</head>")
     # the "Report" action, when dash-reportbuilder is installed (extra "report")
     report_formats = reports.available()
-    app.layout = layout(title, failures, report_formats=report_formats, max_width=max_width)
+    app.layout = layout(title, failures, report_formats=report_formats, max_width=max_width, presets=presets)
     callbacks.register(app, found, initial, renderers=renderers or {}, elements=kinds, report_dialog=report_formats is not None, pages=app_pages, grid=frozenset(grid))
     if plugin is not None:
         plugin.draw.register(app)
+    if presets is not None:
+        presets.register(app, found)
     return app

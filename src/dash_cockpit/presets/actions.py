@@ -1,0 +1,106 @@
+"""What the presets dialog does, without Dash: list, save, load and delete, each returning what the dialog shows.
+
+The dialog's callbacks (``presets.ui``) only pass their inputs here. Nothing here
+raises on a viewer's input: a refusal is a message.
+"""
+
+import json
+from collections.abc import Mapping
+
+from dash_cockpit.core.backend import Backend
+from dash_cockpit.core.saved import MAX_TITLE, read_preset, write_preset
+from dash_cockpit.core.state import State
+from dash_cockpit.presets.store import Key, Store
+
+
+def label(group: str, name: str) -> str:
+    """Return a preset's label in the list: ``"<group> / <name>"``, or the name alone when ungrouped."""
+    return f"{group} / {name}" if group else name
+
+
+def value(group: str, name: str) -> str:
+    """Return a preset's value in the list: its group and name as JSON."""
+    return json.dumps({"group": group, "name": name}, sort_keys=True)
+
+
+def key_of(chosen: object) -> Key | None:
+    """Return the ``(group, name)`` of a list value; None if it is not one."""
+    if not isinstance(chosen, str):
+        return None
+    try:
+        found = json.loads(chosen)
+    except ValueError:
+        return None
+    if not isinstance(found, dict) or not isinstance(found.get("group"), str) or not isinstance(found.get("name"), str):
+        return None
+    return found["group"], found["name"]
+
+
+def options(store: Store) -> list[dict]:
+    """Return the dialog's list: a ``{"value", "label"}`` per visible preset."""
+    return [{"value": value(g, n), "label": label(g, n)} for g, n in store.keys()]  # noqa: SIM118 - a store, not a dict
+
+
+def destination(store: Store) -> str:
+    """Return the line that says where a new preset goes."""
+    group = store.save_group()
+    if group is None:
+        return "You may not save presets here."
+    return f"Saves to: {group}" if group else "Saves ungrouped."
+
+
+def deletable(store: Store, chosen: object) -> bool:
+    """Return whether the chosen preset may be deleted."""
+    key = key_of(chosen)
+    return key is not None and store.writable(*key)
+
+
+def save(store: Store, state: State | None, backends: Mapping[str, Backend], name: object) -> tuple[str | None, str]:
+    """Save the state, pinned, under a name in the store's save group; return the new preset's list value (None if not saved) and a message.
+
+    A preset of the same group and name is replaced.
+    """
+    name = name.strip() if isinstance(name, str) else ""
+    if not name:
+        return None, "Enter a name."
+    if len(name) > MAX_TITLE:
+        return None, f"A name has at most {MAX_TITLE} characters."
+    group = store.save_group()
+    if group is None:
+        return None, "You may not save presets here."
+    if state is None:
+        return None, "Nothing to save yet."
+    try:
+        store.put(write_preset(state, backends, group=group, name=name))
+    except (OSError, ValueError, PermissionError) as error:
+        return None, f"Not saved: {error}"
+    return value(group, name), f"Saved: {label(group, name)}"
+
+
+def load(store: Store, chosen: object) -> tuple[State | None, str, list[str]]:
+    """Return the chosen preset's state, read with the limits of saved states (None if it cannot be loaded), a message, and the notes of the limits."""
+    key = key_of(chosen)
+    if key is None:
+        return None, "Choose a preset.", []
+    try:
+        stored = store.get(*key)
+    except (KeyError, OSError):
+        return None, f"No preset {label(*key)}.", []
+    preset, notes = read_preset(stored)
+    if preset is None:
+        return None, f"Preset {label(*key)} could not be read: {'; '.join(notes)}", notes
+    return preset["state"], f"Loaded: {label(*key)}", notes
+
+
+def delete(store: Store, chosen: object) -> tuple[bool, str]:
+    """Delete the chosen preset; return whether it was deleted and a message."""
+    key = key_of(chosen)
+    if key is None:
+        return False, "Choose a preset."
+    try:
+        store.remove(*key)
+    except KeyError:
+        return False, f"No preset {label(*key)}."
+    except (OSError, PermissionError) as error:
+        return False, f"Not deleted: {error}"
+    return True, f"Deleted: {label(*key)}"
