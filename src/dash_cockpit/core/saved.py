@@ -2,7 +2,8 @@
 
 Every format is read by one tolerant reader with limits (``read_state``): what cannot be
 read gives None or is dropped, with notes, and nothing raises. Writers pin the values
-(every key a node declares that no ancestor declares, and the backend version), so a
+(every key a node declares that no ancestor declares, the keys a chain reads at a
+group's default, and the backend version), so a
 saved state reproduces after defaults change; a sparse link keeps only values that
 differ from the defaults. A link token is the JSON in URL-safe base64, or, when that is
 shorter, the JSON compressed (zlib) with the prefix ``z.``.
@@ -17,7 +18,15 @@ from collections.abc import Mapping
 
 from dash_cockpit.core.backend import AREA, ID, Backend, is_span
 from dash_cockpit.core.controls import MAX_STRING, coerce_one, default, json_problem
-from dash_cockpit.core.state import Node, State, chain, is_pos, new_id, own_controls
+from dash_cockpit.core.state import (
+    Node,
+    State,
+    chain,
+    fallback_controls,
+    is_pos,
+    new_id,
+    own_controls,
+)
 
 #: The version of every saved format written here.
 VERSION = 1
@@ -31,6 +40,8 @@ COMPRESSED = "z."
 MAX_NODES = 200
 #: The longest title (and preset name) kept.
 MAX_TITLE = 200
+#: The largest integer value kept (by size): what a browser holds exactly.
+MAX_INT = 2**53
 
 
 # ---------------------------------------------------------------- writing
@@ -69,8 +80,17 @@ def _written(
                 )
         elif not sparse or value != default(control):
             values[key] = value
+    nodes, _ = chain(state, node["id"])
+    if not any(n.get("backend") == node.get("backend") for n in nodes[:-1]):
+        # the first node of its backend in the chain also pins the keys that no group
+        # of the chain declares, which it reads at a group's default (its descendants
+        # read them from here)
+        for control in fallback_controls(backend, {**above, **own}):
+            value, _ = coerce_one(control, stored.get(control.key))
+            if not sparse or value != default(control):
+                values[control.key] = value
     for key, value in stored.items():
-        if key in own:
+        if key in own or key in values:
             continue
         # a key set here that an ancestor declares ("Own"), or one this version does not know: kept
         values[key] = coerce_one(above[key], value)[0] if key in above else value
@@ -80,7 +100,11 @@ def _written(
 
 
 def pin(state: State, backends: Mapping[str, Backend]) -> State:
-    """Return the state with every node's values pinned: each key the node declares that no ancestor declares, with its value, and the backend version."""
+    """Return the state with every node's values pinned: each key the node declares that no ancestor declares, with its value, and the backend version.
+
+    The first node of its backend in a chain also pins the keys that no group of its
+    chain declares, at the value it reads (a group's default).
+    """
     return {
         **state,
         "nodes": [_written(state, n, backends, sparse=False) for n in state["nodes"]],
@@ -291,8 +315,9 @@ def read_state(obj: object) -> tuple[State | None, list[str]]:
       tile's ``area`` when they are names (``AREA``), a tile's ``pos`` when it is a grid
       position (``is_pos``), else dropped;
     - titles at most ``MAX_TITLE`` characters; values JSON scalars or lists of them,
-      strings at most ``MAX_STRING`` characters, or objects and lists within the limits
-      of a ``json`` control (others dropped); unknown keys kept;
+      strings at most ``MAX_STRING`` characters, integers at most ``MAX_INT`` by size,
+      or objects and lists within the limits of a ``json`` control (others dropped);
+      unknown keys kept;
     - ``backend``, ``view`` and ``group`` are kept as strings: they are looked up in the
       app's backends when used, never imported.
     """
@@ -394,7 +419,9 @@ def _read_values(raw: object, node_id: str) -> tuple[dict, list[str]]:
 def _plain_scalar(value: object) -> bool:
     if isinstance(value, str):
         return len(value) <= MAX_STRING
-    return value is None or isinstance(value, bool | int | float)
+    if isinstance(value, int) and not isinstance(value, bool):
+        return abs(value) <= MAX_INT
+    return value is None or isinstance(value, bool | float)
 
 
 def _plain_value(value: object) -> bool:

@@ -77,7 +77,12 @@
     "id": "walk-5",
     "title": "On its own (defaults)",
     "v": 1,
-    "values": {},
+    "values": {
+     "months": 60,
+     "noise": 1.0,
+     "seed": 1,
+     "trend": 0.2
+    },
     "view": "summary"
    }
   ],

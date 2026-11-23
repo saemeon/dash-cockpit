@@ -38,12 +38,15 @@ def test_golden_link_v1(state, backends):
         page,
         [],
     )
-    # the writer writes the shorter: here the compressed
+    # the writer writes the shorter: here the compressed; the loose tile walk-5 also
+    # pins the group keys it reads at their defaults (D8)
     query = saved.encode_link(state, backends, page="walk-1")
+    pinned = json.loads(json.dumps(found))
+    pinned["nodes"][4]["values"] = {"months": 60, "noise": 1.0, "seed": 1, "trend": 0.2}
     assert (
         query.startswith("?s=z.")
         and len(query) < len(token)
-        and saved.decode_link(query) == (found, page, [])
+        and saved.decode_link(query) == (pinned, page, [])
     )
 
 

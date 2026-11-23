@@ -175,7 +175,8 @@ class Group:
         the group node's id) and given to every tile under it as ``context["shared"]``.
         A tile gets the result of the nearest group of its chain with a ``prepare``;
         a nested group's ``prepare`` sees its own values, not another group's result.
-        One that raises gives the tiles a note (logged once). None: no shared step.
+        One that raises gives the tiles waiting for it a note (logged once); the failure
+        is not kept. None: no shared step.
     reads
         The keys ``prepare`` depends on: it gets only these (those in force), and only
         a change of one of them prepares again. None: every key in force.
@@ -540,10 +541,16 @@ def as_backend(obj: "Backend | Mapping") -> Backend:
 
 def group_defaults(backend: Backend) -> Values:
     """Return the defaults of every group's controls (the first group declaring a key wins): what a view sees for a key no group in its chain declares."""
-    found: Values = {}
+    return defaults(list(group_controls(backend).values()))
+
+
+def group_controls(backend: Backend) -> dict[str, Control]:
+    """Return every group's controls by key, actions left out (the first group declaring a key wins)."""
+    found: dict[str, Control] = {}
     for group in backend.groups.values():
-        for key, value in defaults(group.controls).items():
-            found.setdefault(key, value)
+        for control in group.controls:
+            if control.kind != "action":
+                found.setdefault(control.key, control)
     return found
 
 

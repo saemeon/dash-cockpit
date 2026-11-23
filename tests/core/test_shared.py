@@ -154,15 +154,26 @@ def test_the_nearest_group_with_a_prepare_and_none_without():
 def test_a_failing_prepare_gives_each_tile_a_note_and_is_logged_once(caplog):
     def broken(values, context):
         CALLS.append(values)
+        time.sleep(0.05)  # long enough for the parallel tiles to meet
         raise RuntimeError("secret detail")
 
     backends, state, memo = {"b": _make(broken)}, _state(), Memo()
-    with caplog.at_level(logging.ERROR, logger="dash_cockpit"):
-        found = [run_node(state, f"b-{i}", backends, memo=memo) for i in range(2, 6)]
+    with (
+        caplog.at_level(logging.ERROR, logger="dash_cockpit"),
+        ThreadPoolExecutor(4) as pool,
+    ):
+        found = list(
+            pool.map(
+                lambda i: run_node(state, f"b-{i}", backends, memo=memo), range(2, 6)
+            )
+        )
     assert (
         len(CALLS) == 1
         and len([r for r in caplog.records if "prepare failed" in r.message]) == 1
     )
+    # the failure is not kept: a later run prepares again
+    run_node(state, "b-2", backends, memo=memo)
+    assert len(CALLS) == 2
     assert all(
         f == [{"kind": "note", "data": "G: the shared step failed (see the log)."}]
         for f in found
