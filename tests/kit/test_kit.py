@@ -201,3 +201,54 @@ def test_a_slider_sends_on_release_or_while_it_moves():
         controls_of(
             [{"key": "a", "label": "A", "kind": "slider", "updatemode": "hover"}]
         )
+
+
+def test_a_bad_kind_or_a_dark_figure_that_fails_draws_a_note():
+    # an unhashable kind cannot be looked up
+    unhashable = render({"kind": ["figure"], "data": 1}, "n", 0)
+    assert unhashable.className == "ck-note" and "figure" in unhashable.children
+    # with the dark scheme, a figure whose data is no dict fails in dark(), not in its renderer
+    broken = render({"kind": "figure", "data": [1, 2]}, "n", 0, theme="dark")
+    assert broken.className == "ck-note"
+    assert (
+        len(render_elements([{"kind": "figure", "data": "x"}], "n", theme="dark")) == 1
+    )
+
+
+def _ids(components: list) -> list:
+    every = [c for top in components for c in [top, *top._traverse()]]
+    found = [json.dumps(c.id, sort_keys=True) for c in every if getattr(c, "id", None)]
+    return found
+
+
+def test_element_ids_are_unique_in_a_tile():
+    text = {"kind": "text", "data": "t"}
+    same = render_elements([{**text, "id": "a"}, {**text, "id": "a"}], "n")
+    ids = _ids(same)
+    assert len(ids) == 2 and len(set(ids)) == 2
+    assert json.loads(ids[0]) == cid("n", "item", "a")
+    # an explicit "0" next to an element without an id at index 0
+    clash = render_elements([text, {**text, "id": "0"}], "n")
+    ids = _ids(clash)
+    assert len(set(ids)) == 2 and json.loads(ids[0]) == cid("n", "item", "0")
+    # an id inside a container that repeats one outside it
+    nested = render_elements(
+        [{**text, "id": "a"}, {"kind": "stack", "data": [[{**text, "id": "a"}]]}], "n"
+    )
+    ids = _ids(nested)
+    assert len(ids) == len(set(ids))
+    # a figure and a table may share a key: their roles differ
+    pair = render_elements(
+        [{"kind": "figure", "data": {}, "id": "a"}, {**text, "id": "a"}], "n"
+    )
+    assert [json.loads(i)["key"] for i in _ids(pair)] == ["a", "a"]
+
+
+def test_the_kit_registries_are_read_only():
+    with pytest.raises(TypeError):
+        RENDERERS["chips"] = _chips  # type: ignore[index]
+    with pytest.raises(TypeError):
+        COMPONENTS["chips"] = lambda c, i, v: None  # type: ignore[index]
+    assert "chips" not in RENDERERS and "chips" not in COMPONENTS
+    merged = with_kinds({"chips": _chips})
+    assert merged["chips"] is _chips and merged["text"] is RENDERERS["text"]

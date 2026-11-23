@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "shell"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from shell_helpers import dispatch, item, key_of, load_example, to_json
 
 import dash_cockpit
@@ -208,5 +209,23 @@ def test_refusals_leave_the_state_alone():
     }
     assert _choose(app, None) == {
         ui.LOAD: {"disabled": True},
+        ui.DELETE: {"disabled": True},
+    }
+
+
+def test_a_store_that_raises_shows_a_message():
+    from test_actions import Broken
+
+    app = _app(Broken())
+    state = _hydrate(app)
+    opened = _open(app)
+    assert opened[ui.MODAL]["opened"] and opened[ui.LIST]["data"] == []
+    assert opened[ui.SAVE]["disabled"] and "could not" in opened[ui.STATUS]["children"]
+    chosen = actions.value("", "A")
+    assert "could not" in _save(app, "A", state)[ui.STATUS]["children"]
+    assert "could not" in _load(app, chosen)[ui.STATUS]["children"]
+    assert "could not" in _delete(app, chosen)[ui.STATUS]["children"]
+    assert _choose(app, chosen) == {
+        ui.LOAD: {"disabled": False},
         ui.DELETE: {"disabled": True},
     }

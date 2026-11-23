@@ -65,7 +65,13 @@ def files(
             else element.get("table")
         )
         if isinstance(data, dict) and "columns" in data and "rows" in data:
-            found[name + ".csv"] = _csv(data)
+            try:
+                found[name + ".csv"] = _csv(data)
+            except Exception:
+                logger.exception(
+                    "table not written as CSV: node=%s element=%s", node_id, name
+                )
+                continue
             renderer = renderers.get(element.get("export_kind", ""))
             if renderer is not None:
                 extension, draw = renderer

@@ -1,39 +1,70 @@
-"""The app's backends by id: those read at build, and the lazy ones, made on first use (once, under a lock)."""
+"""The app's backends by id: those read at build, and the lazy ones, made on first use (under a lock; a failed one again after a cool-down)."""
 
 import logging
 import threading
-from collections.abc import Iterator, Mapping
+import time
+from collections.abc import Callable, Iterator, Mapping
 
 from dash_cockpit.core.backend import Backend, Lazy, as_backend
 
 logger = logging.getLogger("dash_cockpit")
 
+#: The seconds before a lookup tries a failed lazy backend again.
+RETRY = 60.0
+
 
 class Backends(Mapping):
     """A mapping of backends by id whose lazy entries are loaded on first lookup.
 
-    A lookup of a lazy backend calls its ``load`` once, the first time (other threads
-    wait); one that raises, or returns no backend of that id, is logged and missing
-    from then on (``get`` gives None, ``failure`` says why). ``in``, iteration and
-    ``pending`` load nothing.
+    A lookup of a lazy backend calls its ``load`` the first time (other threads
+    wait). One that raises, or returns no backend of that id, is logged and missing
+    (``get`` gives None, ``failure`` says why) until ``retry`` seconds have passed;
+    the next lookup after that tries again. ``in``, iteration and ``pending`` load
+    nothing.
+
+    Parameters
+    ----------
+    ready
+        The backends read at build, by id.
+    lazy
+        The lazy backends, by id.
+    retry
+        The seconds before a failed load is tried again.
+    clock
+        The time in seconds, for the cool-down.
     """
 
-    def __init__(self, ready: Mapping[str, Backend], lazy: Mapping[str, Lazy]) -> None:
+    def __init__(
+        self,
+        ready: Mapping[str, Backend],
+        lazy: Mapping[str, Lazy],
+        *,
+        retry: float = RETRY,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
         self._ready = dict(ready)
         self._lazy = dict(lazy)
         self._failures: dict[str, str] = {}
+        self._failed_at: dict[str, float] = {}
+        self._retry = retry
+        self._clock = clock
         self._locks = {key: threading.Lock() for key in self._lazy}
+
+    def _waiting(self, key: str) -> bool:
+        """Return whether a failed load is still in its cool-down."""
+        failed = self._failed_at.get(key)
+        return failed is not None and self._clock() - failed < self._retry
 
     def __getitem__(self, key: str) -> Backend:
         """Return the backend of ``key``, loaded on first use; KeyError if it is unknown or cannot be loaded."""
         if key in self._ready:
             return self._ready[key]
-        if key not in self._lazy or key in self._failures:
+        if key not in self._lazy or self._waiting(key):
             raise KeyError(key)
         with self._locks[key]:
-            if key not in self._ready and key not in self._failures:
+            if key not in self._ready and not self._waiting(key):
                 self._load(key)
-        if key in self._failures:
+        if key not in self._ready:
             raise KeyError(key)
         return self._ready[key]
 
@@ -48,8 +79,11 @@ class Backends(Mapping):
         except Exception as error:
             logger.exception("backend %s could not be loaded", key)
             self._failures[key] = f"{type(error).__name__}: {error}"
+            self._failed_at[key] = self._clock()
             return
         self._ready[key] = backend
+        self._failures.pop(key, None)
+        self._failed_at.pop(key, None)
 
     def __contains__(self, key: object) -> bool:
         """Return whether ``key`` names a backend, loaded or not."""

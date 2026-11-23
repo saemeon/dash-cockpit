@@ -6,6 +6,7 @@ action's: ``n_clicks``) holds the control's value as ``to_component`` writes it;
 """
 
 import json
+import types
 from collections.abc import Callable, Mapping
 
 from dash import dcc, html
@@ -99,20 +100,24 @@ def _ref(control: Control, id_: dict, value: object) -> object:
     )
 
 
-#: The component of each kind: ``(control, id, value) -> component``.
-COMPONENTS: Mapping[str, Callable[[Control, dict, object], object]] = {
-    "select": _select,
-    "multiselect": _multiselect,
-    "radio": _radio,
-    "checklist": _checklist,
-    "switch": _switch,
-    "slider": _slider,
-    "range": _range,
-    "number": _number,
-    "action": _action,
-    "json": _json,
-    "ref": _ref,
-}
+#: The component of each kind: ``(control, id, value) -> component``. Read-only.
+COMPONENTS: Mapping[str, Callable[[Control, dict, object], object]] = (
+    types.MappingProxyType(
+        {
+            "select": _select,
+            "multiselect": _multiselect,
+            "radio": _radio,
+            "checklist": _checklist,
+            "switch": _switch,
+            "slider": _slider,
+            "range": _range,
+            "number": _number,
+            "action": _action,
+            "json": _json,
+            "ref": _ref,
+        }
+    )
+)
 
 
 def to_component(control: Control, value: Value) -> object:

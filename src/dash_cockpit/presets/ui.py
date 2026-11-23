@@ -88,14 +88,8 @@ def register(app: Dash, store: Store, backends: Mapping[str, Backend]) -> None:
     def open_presets(n: int | None) -> tuple:
         if not n:
             return (no_update,) * 6
-        return (
-            True,
-            actions.options(store),
-            None,
-            actions.destination(store),
-            store.save_group() is None,
-            "",
-        )
+        found, where, disabled, status = actions.opened(store)
+        return True, found, None, where, disabled, status
 
     @app.callback(
         Output(LOAD, "disabled"),
