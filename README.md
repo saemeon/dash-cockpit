@@ -246,6 +246,41 @@ and `app_page` (each a few lines calling `grid_hook`), the grid import tests in
 stay (read and kept, used by nothing else) or go (`core.state.is_pos`, `MAX_POS`, its
 line in `core.saved._read_node` and its test).
 
+## Presets (optional)
+
+A preset is a named, pinned state (the frozen preset format, `v` 1). `build(...,
+presets=presets.plugin(store))` adds a "Presets" button to the header; its dialog
+saves the current state under a name, and lists, loads and deletes the store's presets.
+A loaded preset replaces the whole state; the drawn controls follow.
+
+```python
+from dash_cockpit import presets
+
+store = presets.FileStore("presets", seed=[SHIPPED])
+dash_cockpit.build(BACKEND, title="Scenario", presets=presets.plugin(store))
+```
+
+- `FileStore(root)`: one JSON file per preset, `<root>/<group>/<name>.json`. Group and
+  name are made safe (letters, digits, `-`, `_`) and get the first 8 hex characters of
+  their SHA-256, so `a/b` and `a_b` are two files. A path outside the root (a linked
+  folder) is refused. A file that cannot be read is skipped and logged.
+- Groups are opaque names (`"global"`, `"team:x"`, `"user:alice"`). `visible`,
+  `writable_groups` and `save_group` are functions asked on each call, so they can read
+  the request. Without them: with `COCKPIT_USER=alice` the viewer sees `global` and
+  `user:alice` and writes `user:alice`; without a user the viewer sees `global` and the
+  ungrouped presets and writes the ungrouped ones (one local user).
+- `seed`: presets shipped with the app, shown first, read-only. Make one from a state
+  with `core.saved.write_preset(state, backends, group=..., name=...)`; a project's own
+  preset format becomes a state first, then a preset (no second format).
+- `MemoryStore()`: every preset visible and writable, kept in the process.
+- A preset is read with the limits of saved states on every load; what the limits
+  change is named in the header.
+
+Example: `examples/random_walk/app.py` (files in `presets/` there, or the folder
+`PRESETS` names). Removing the plug-in: delete `src/dash_cockpit/presets/`,
+`tests/presets/`, the preset import tests in `tests/test_imports.py`, and the
+`presets=` option of `shell.app.build` and `layout` (with `PresetsPlugin`).
+
 ## References
 
 A group may declare one control of kind `ref` (at most one per backend, in a group;
@@ -423,6 +458,8 @@ saved formats; `build_report` always reads its recipe that way. In the app, the 
 - `dash_cockpit.shell`: the Mantine app (`build`).
 - `dash_cockpit.report`: reports from recipes, no Dash (extra `report`).
 - `dash_cockpit.grid`: the layout grid, a plug-in of the shell (extra `grid`).
+- `dash_cockpit.presets`: named presets and their dialog, a plug-in of the shell; its
+  stores and actions import no Dash.
 
 Design: the compute cockpit blueprint (v2) and the migration plan in `devdocs/design/`;
 notes on dash-snap-grid from the earlier card-based design in `devdocs/archive/`.

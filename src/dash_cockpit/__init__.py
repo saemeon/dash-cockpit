@@ -7,7 +7,8 @@ The root is lazy (PEP 562): a name is imported on first use, so
   (standard library only);
 - ``dash_cockpit.kit``: Dash components without Mantine;
 - ``dash_cockpit.shell``: the Mantine app, ``build``;
-- ``dash_cockpit.report``: reports from recipes, headless (extra ``report``).
+- ``dash_cockpit.report``: reports from recipes, headless (extra ``report``);
+- ``dash_cockpit.presets``: named presets and their dialog, a plug-in of the shell.
 """
 
 import importlib as _importlib

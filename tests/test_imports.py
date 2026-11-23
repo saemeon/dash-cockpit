@@ -104,7 +104,25 @@ def test_the_shell_and_core_run_without_the_grid_package():
 def test_only_the_grid_and_its_hook_import_the_grid():
     hook = {SRC / "shell" / "grid_hook.py"}
     for path in SRC.rglob("*.py"):
-        if "grid" in path.relative_to(SRC).parts[:1] or path in hook or "_legacy" in path.parts:
+        if "grid" in path.relative_to(SRC).parts[:1] or path in hook:
             continue
         found = {m for m in _imports(path) if m.startswith(("dash_cockpit.grid", "dash_snap_grid"))}
         assert found == set(), path
+
+
+def test_the_preset_store_and_actions_are_dash_free():
+    assert _loaded_after("import dash_cockpit.presets, dash_cockpit.presets.store, dash_cockpit.presets.actions") == []
+    assert "dash_mantine_components" in _loaded_after("import dash_cockpit.presets; dash_cockpit.presets.plugin")
+
+
+@pytest.mark.parametrize("name", ["store.py", "actions.py"])
+def test_the_preset_store_and_actions_import_the_core_only(name):
+    outside = {m for m in _imports(SRC / "presets" / name) if m.split(".")[0] not in sys.stdlib_module_names and not m.startswith(("dash_cockpit.core", "dash_cockpit.presets"))}
+    assert outside == set()
+
+
+def test_nothing_outside_the_presets_imports_them():
+    for path in SRC.rglob("*.py"):
+        if "presets" in path.relative_to(SRC).parts[:1]:
+            continue
+        assert not {m for m in _imports(path) if m.startswith("dash_cockpit.presets")}, path
