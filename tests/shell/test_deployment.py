@@ -21,15 +21,15 @@ BACKEND = {"id": "d", "title": "D", "views": {"v": {"label": "V", "run": _contex
 
 
 def _tile(app, state, headers) -> str:
-    key = next(k for k in app.callback_map if '"role":"body"' in k and "@" not in k)
+    key = next(k for k in app.callback_map if '"role":"result"' in k and "@" not in k)
     body = {
-        "output": key, "outputs": item(cid("d-1", "body"), "children", out=True), "inputs": [item(cid("d-1", "resolved"), "data", {"values": {}})],
+        "output": key, "outputs": item(cid("d-1", "result"), "data", out=True), "inputs": [item(cid("d-1", "resolved"), "data", {"values": {}})],
         "state": [item("ck-state", "data", state)], "changedPropIds": [pid(cid("d-1", "resolved")) + ".data"],
     }  # fmt: skip
     response = app.server.test_client().post(
         "/_dash-update-component", json=body, headers=headers
     )
-    found = response.get_json()["response"][pid(cid("d-1", "body"))]["children"]
+    found = response.get_json()["response"][pid(cid("d-1", "result"))]["data"]["body"]
     return found[0]["props"]["children"][0]["props"]["children"]
 
 

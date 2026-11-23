@@ -81,6 +81,14 @@ def register_routing(app: Dash, cockpit: Cockpit) -> None:
             signature,
         )
 
+    # a page change frees a held slider: its tile runs again
+    app.clientside_callback(
+        clientside.FREE,
+        Output("ck-live", "data", allow_duplicate=True),
+        Input("ck-url", "pathname"),
+        prevent_initial_call=True,
+    )
+
     # the colour scheme: the browser's choice, else the system's, into Mantine and ck-theme
     app.clientside_callback(
         clientside.SCHEME,

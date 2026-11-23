@@ -217,8 +217,13 @@ def tile(
                 ),
             ]
         )
+    # the tile callbacks answer into ``result``; the browser shows it in the body while
+    # its hash is current (``clientside.SHOW``); inside the Loading, which spins meanwhile
     body = dcc.Loading(
-        html.Div(id=cid(node["id"], "body"), style={"height": "100%"}),
+        [
+            html.Div(id=cid(node["id"], "body"), style={"height": "100%"}),
+            dcc.Store(id=cid(node["id"], "result")),
+        ],
         type="dot",
         delay_show=300,
     )

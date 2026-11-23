@@ -182,15 +182,18 @@ class Browser:
         return {json.loads(k)["node"]: v["data"] for k, v in response.items()}
 
     def tile(self, state: dict, node: str, resolved: dict | None = None) -> list:
-        # the tile callback's own output (a refresh writes the body too, allow_duplicate: "@<hash>")
+        """Return a tile's body: the tile callback's answer (its ``result``, which the browser shows in the body for the current hash)."""
+        # the tile callback's own output (a refresh writes the result too, allow_duplicate: "@<hash>")
         key = next(
-            k for k in self.app.callback_map if '"role":"body"' in k and "@" not in k
+            k for k in self.app.callback_map if '"role":"result"' in k and "@" not in k
         )
         response = dispatch(
             self.app, key, [item(cid(node, "resolved"), "data", resolved)], [item("ck-state", "data", state)],
-            item(cid(node, "body"), "children", out=True), [pid(cid(node, "resolved")) + ".data"],
+            item(cid(node, "result"), "data", out=True), [pid(cid(node, "resolved")) + ".data"],
         )  # fmt: skip
-        return response[pid(cid(node, "body"))]["children"]
+        found = response[pid(cid(node, "result"))]["data"]
+        assert found["hash"] == (resolved or {}).get("hash")
+        return found["body"]
 
     def sync(
         self, state: dict, present: list[tuple[dict, object]], changed: dict

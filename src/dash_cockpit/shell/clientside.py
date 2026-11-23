@@ -151,3 +151,26 @@ function (mobile, desktop, stored) {
     .replace("__RAIL__", str(NAVBAR_RAIL))
     .replace("__BREAKPOINT__", NAVBAR_BREAKPOINT)
 )
+
+
+#: In the browser: a tile's answer (``result``: ``{hash, body}``) into its body, only while
+#: its hash is the tile's current ``resolved`` hash; an answer for older values (a slow
+#: run, a refresh begun before a change) is dropped (BP §6.4).
+SHOW = """
+function (result, resolved) {
+    const nu = window.dash_clientside.no_update;
+    if (!result) { return nu; }
+    const now = resolved ? resolved.hash : null;
+    const ran = result.hash === undefined ? null : result.hash;
+    return ran === (now === undefined ? null : now) ? result.body : nu;
+}
+"""
+
+
+#: In the browser: a page change frees a held slider (``ck-live``), so the router runs
+#: its tile again.
+FREE = """
+function (pathname) {
+    return null;
+}
+"""
