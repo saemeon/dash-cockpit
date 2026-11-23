@@ -24,8 +24,10 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
+      # Without dash-reportbuilder (a path source, H4): the report tests skip
+      # with their reason. The grid extra is installed, so the grid tests run.
       - name: Install dependencies
-        run: uv sync --group test
+        run: uv sync --frozen --no-default-groups --group test --extra grid
 
       - name: Tests
-        run: uv run pytest
+        run: uv run --no-sync pytest

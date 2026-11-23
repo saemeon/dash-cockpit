@@ -1,0 +1,62 @@
+{
+ "layout": {
+  "walk-2": [0, 0, 6, 4]
+ },
+ "nodes": [
+  {
+   "backend": "walk",
+   "group": "series",
+   "id": "walk-1",
+   "layout": "two_columns",
+   "title": "Seed 1",
+   "v": 1,
+   "values": {
+    "compare": "walk-3",
+    "filters": {"region": ["north", "south"], "window": {"from": 1, "to": 12}},
+    "months": 60,
+    "noise": 1.0,
+    "seed": 1,
+    "trend": 0.2
+   }
+  },
+  {
+   "area": "main",
+   "backend": "walk",
+   "id": "walk-2",
+   "parent": "walk-1",
+   "pos": [0, 0, 6, 4],
+   "span": "full",
+   "v": 1,
+   "values": {
+    "log": false
+   },
+   "view": "line"
+  },
+  {
+   "backend": "walk",
+   "group": "series",
+   "id": "walk-3",
+   "title": "Seed 2",
+   "v": 1,
+   "values": {
+    "compare": null,
+    "seed": 2
+   }
+  },
+  {
+   "area": "side",
+   "backend": "walk",
+   "id": "walk-4",
+   "parent": "walk-3",
+   "span": 2,
+   "v": 1,
+   "values": {
+    "bins": 30,
+    "weights": [0.5, 0.25, 0.25]
+   },
+   "view": "growth"
+  }
+ ],
+ "page": "walk-1",
+ "v": 1
+}

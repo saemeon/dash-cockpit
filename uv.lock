@@ -663,6 +663,11 @@ doc = [
     { name = "mkdocstrings", version = "1.0.6", source = { registry = "https://pypi.org/simple" }, extra = ["python"], marker = "python_full_version < '3.11'" },
     { name = "mkdocstrings", version = "1.0.8", source = { registry = "https://pypi.org/simple" }, extra = ["python"], marker = "python_full_version >= '3.11'" },
 ]
+lint = [
+    { name = "prek" },
+    { name = "ruff" },
+    { name = "ty" },
+]
 test = [
     { name = "pytest" },
     { name = "pytest-cov" },
@@ -702,6 +707,11 @@ doc = [
     { name = "mkdocs" },
     { name = "mkdocs-material" },
     { name = "mkdocstrings", extras = ["python"] },
+]
+lint = [
+    { name = "prek" },
+    { name = "ruff" },
+    { name = "ty" },
 ]
 test = [
     { name = "pytest" },

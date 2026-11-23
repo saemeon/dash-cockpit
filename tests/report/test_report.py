@@ -9,7 +9,9 @@ from pathlib import Path
 
 import pytest
 
-pytest.importorskip("dash_reportbuilder")
+pytest.importorskip(
+    "dash_reportbuilder", reason="dash-reportbuilder not installed (extra report)"
+)
 
 from dash_cockpit import report
 from dash_cockpit.core.backend import as_backend
@@ -226,7 +228,7 @@ def test_a_renderer_draws_the_figure_in_house_style(no_kaleido):
 # ---------------------------------------------------------------- files
 
 
-def test_a_word_report_of_the_example(backends, default_recipe):
+def test_a_word_report_of_the_example(backends, default_recipe, kaleido_retry):
     pytest.importorskip("kaleido")
     items, _ = report.elements(default_recipe, backends)
     figures = sum(type(i).__name__ == "FigureElement" for i in items)
@@ -246,7 +248,7 @@ def test_a_word_report_of_the_example(backends, default_recipe):
     ]
 
 
-def test_a_powerpoint_report_of_the_example(backends, default_recipe):
+def test_a_powerpoint_report_of_the_example(backends, default_recipe, kaleido_retry):
     pytest.importorskip("pptx")
     pytest.importorskip("kaleido")
     from pptx import Presentation

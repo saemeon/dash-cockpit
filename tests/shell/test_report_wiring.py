@@ -6,7 +6,9 @@ import io
 import pytest
 from shell_helpers import dispatch, ids_in, item, key_of, load_example, to_json
 
-pytest.importorskip("dash_reportbuilder")
+pytest.importorskip(
+    "dash_reportbuilder", reason="dash-reportbuilder not installed (extra report)"
+)
 pytest.importorskip("docx")
 
 
@@ -105,7 +107,7 @@ def test_the_dialog_checks_the_page_tiles(two):
     assert labels[0] == "Seed 1 › Level"  # noqa: RUF001 - the separator users see
 
 
-def test_a_word_report_downloads(two):
+def test_a_word_report_downloads(two, kaleido_retry):
     pytest.importorskip("kaleido")
     import docx
 

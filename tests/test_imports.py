@@ -26,7 +26,9 @@ def test_the_core_is_dash_free():
 
 
 def test_the_report_is_dash_free():
-    pytest.importorskip("dash_reportbuilder")
+    pytest.importorskip(
+        "dash_reportbuilder", reason="dash-reportbuilder not installed (extra report)"
+    )
     assert _loaded_after("import dash_cockpit.report; dash_cockpit.build_report") == []
 
 
@@ -181,3 +183,26 @@ def test_nothing_outside_the_presets_imports_them():
         assert not {
             m for m in _imports(path) if m.startswith("dash_cockpit.presets")
         }, path
+
+
+BLOCKED = ("dash", "dash_mantine_components", "plotly", "flask")
+
+
+def test_the_core_works_with_dash_blocked():
+    # H6: the core stays installable without Dash; as if not installed, its import fails
+    code = (
+        f"import sys\nfor m in {BLOCKED!r}: sys.modules[m] = None\n"
+        "import pkgutil, importlib, dash_cockpit.core as core\n"
+        "for m in pkgutil.iter_modules(core.__path__): importlib.import_module('dash_cockpit.core.' + m.name)\n"
+        "from dash_cockpit.core import saved, state\n"
+        "backend = {'id': 'b', 'title': 'B', 'groups': {'g': {'label': 'G', 'controls': [{'key': 'n', 'label': 'N', 'kind': 'number', 'default': 3}]}},"
+        " 'views': {'v': {'label': 'V', 'run': lambda v, c: [{'kind': 'text', 'data': str(v['n'])}]}}}\n"
+        "backends = {'b': core.as_backend(backend)}\n"
+        "start = state.start_state(backends)\n"
+        "assert state.run_node(start, 'b-2', backends) == [{'kind': 'text', 'data': '3'}]\n"
+        "found, _, notes = saved.decode_link(saved.encode_link(start, backends))\n"
+        "assert notes == [] and found['nodes'][0]['values'] == {'n': 3}\n"
+        "print('ok')\n"
+    )
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert out.returncode == 0 and out.stdout.strip().endswith("ok"), out.stderr[-2000:]
