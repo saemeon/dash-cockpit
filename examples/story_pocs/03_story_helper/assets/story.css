@@ -1,0 +1,14 @@
+body { margin: 0; font-family: system-ui, sans-serif; color: #2c2c2a; background: #faf9f5; }
+.page { padding: 0 2rem; }
+.page > header, .page > footer, .between { max-width: 42rem; margin: 0 auto; padding: 3rem 0; font-size: 1.1rem; line-height: 1.6; }
+.story { display: flex; gap: 2rem; padding: 30vh 0; }
+.story-left { flex-direction: row-reverse; }
+.story-text { flex: 0 0 34%; }
+.story-step { min-height: 70vh; display: flex; flex-direction: column; justify-content: center; opacity: 0.3; transition: opacity 0.4s; }
+.story-step.active { opacity: 1; }
+.story-step h2 { font-weight: 500; margin: 0 0 0.5rem; }
+.story-step p { font-size: 1.1rem; line-height: 1.6; margin: 0; }
+.story-sticky { flex: 1; min-width: 0; position: sticky; top: 10vh; height: 80vh; }
+.story-sticky .dash-graph { height: 100%; }
+.story-sticky .js-plotly-plot { animation: fade 0.35s ease-out; }
+@keyframes fade { from { opacity: 0.4; } to { opacity: 1; } }

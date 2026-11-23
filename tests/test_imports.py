@@ -54,6 +54,12 @@ def test_the_root_is_lazy():
     )
 
 
+def test_the_story_core_and_html_file_are_dash_free():
+    assert (
+        _loaded_after("import dash_cockpit.story.core, dash_cockpit.story.html") == []
+    )
+
+
 def test_the_kit_imports_no_mantine():
     loaded = _loaded_after(
         "import dash_cockpit.kit, dash_cockpit.kit.components, dash_cockpit.kit.renderers"

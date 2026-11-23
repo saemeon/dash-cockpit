@@ -1,0 +1,17 @@
+body { margin: 0; font-family: system-ui, sans-serif; color: #2c2c2a; background: #faf9f5; }
+.scrolly { display: flex; gap: 2rem; padding: 0 2rem; }
+.text { flex: 0 0 34%; }
+.spacer { height: 45vh; }
+.step { min-height: 70vh; display: flex; flex-direction: column; justify-content: center; opacity: 0.3; transition: opacity 0.4s; }
+.step.active { opacity: 1; }
+.step h2 { font-weight: 500; margin: 0 0 0.5rem; }
+.step p { font-size: 1.1rem; line-height: 1.6; margin: 0; }
+.links { display: flex; gap: 1.2rem; margin-top: 0.8rem; font-size: 0.9rem; }
+.links a { color: #D85A30; }
+.sticky { flex: 1; min-width: 0; position: sticky; top: 10vh; height: 80vh; }
+.sticky .dash-graph { height: calc(80vh - 2rem); }
+.readout { color: #888780; font-size: 0.8rem; }
+.cockpit { display: flex; gap: 2rem; padding: 2rem; }
+.controls { flex: 0 0 18rem; display: flex; flex-direction: column; gap: 0.4rem; }
+.controls label { font-weight: 600; margin-top: 1.6rem; }
+.c-chart { flex: 1; min-width: 0; height: 80vh; }

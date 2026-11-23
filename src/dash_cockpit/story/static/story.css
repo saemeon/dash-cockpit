@@ -1,0 +1,75 @@
+/* dash-cockpit stories: shared by the HTML file and the Dash page. */
+.ck-story {
+  --ck-story-ink: #2c2c2a;
+  --ck-story-muted: #888780;
+  --ck-story-accent: #d85a30;
+  --ck-story-paper: #faf9f5;
+  color: var(--ck-story-ink);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+body.ck-story-page { margin: 0; background: var(--ck-story-paper); }
+.ck-story-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  max-width: 72rem; margin: 0 auto; padding: 1.5rem 2rem 0;
+}
+.ck-story-bar h1 { font-weight: 500; margin: 0; font-size: 1.6rem; }
+.ck-story-bar label { color: var(--ck-story-muted); font-size: 0.9rem; }
+.ck-story-mode { font: inherit; margin-left: 0.4rem; }
+.ck-story-body { display: flex; gap: 2rem; padding: 0 2rem; }
+.ck-story-text { flex: 0 0 34%; padding: 40vh 0; }
+.ck-story-step {
+  min-height: 70vh; display: flex; flex-direction: column; justify-content: center;
+  opacity: 0.3; transition: opacity 0.4s;
+}
+.ck-story-step.active { opacity: 1; }
+.ck-story-step h2 { font-weight: 500; margin: 0 0 0.5rem; }
+.ck-story-step p { font-size: 1.1rem; line-height: 1.6; margin: 0 0 0.6rem; }
+.ck-story-step a { color: var(--ck-story-accent); font-size: 0.9rem; }
+.ck-story-stage { flex: 1; min-width: 0; position: sticky; top: 10vh; height: 80vh; }
+
+/* Panels lie on top of each other; only the active one is seen and takes the pointer.
+   visibility (not display) keeps their size, so charts are drawn at the right size. */
+.ck-story-panel {
+  position: absolute; inset: 0; display: flex; flex-direction: column; gap: 0.5rem;
+  overflow: auto; opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity 0.35s, visibility 0s 0.35s;
+}
+.ck-story-panel.active {
+  opacity: 1; visibility: visible; pointer-events: auto;
+  transition: opacity 0.35s, visibility 0s;
+}
+.ck-story-panel > * { flex: 1 1 auto; min-height: 0; }
+.ck-story-panel .dash-graph, .ck-story-figure { flex: 1 1 auto; min-height: 12rem; height: 100%; }
+.ck-story-panel table { border-collapse: collapse; font-size: 0.9rem; }
+.ck-story-panel th, .ck-story-panel td { padding: 0.2rem 0.6rem; border-bottom: 1px solid #ddd; text-align: left; }
+.ck-story-note { color: var(--ck-story-muted); }
+.ck-story-morph { position: absolute; inset: 0; visibility: hidden; }
+
+/* morph: one chart, no panels */
+.ck-story[data-mode="morph"] .ck-story-panel { visibility: hidden; opacity: 0; pointer-events: none; }
+.ck-story[data-mode="morph"] .ck-story-morph { visibility: visible; }
+
+/* snap: the page stops at each step */
+html.ck-story-snapping { scroll-snap-type: y mandatory; }
+.ck-story[data-mode="snap"] .ck-story-step { scroll-snap-align: center; scroll-snap-stop: always; min-height: 100vh; }
+
+/* stepper: one step at a time, no scrolling through steps */
+.ck-story-nav { display: none; }
+.ck-story[data-mode="stepper"] .ck-story-nav {
+  display: flex; align-items: center; justify-content: center; gap: 0.6rem; padding: 1rem 2rem 0;
+}
+.ck-story[data-mode="stepper"] .ck-story-text { padding: 0; }
+.ck-story[data-mode="stepper"] .ck-story-step { display: none; min-height: 0; }
+.ck-story[data-mode="stepper"] .ck-story-step.active { display: flex; min-height: 70vh; }
+.ck-story[data-mode="stepper"] .ck-story-stage { position: relative; top: 0; height: 75vh; margin-top: 2rem; }
+.ck-story-nav button { font: inherit; padding: 0.35rem 0.9rem; border: 1px solid #ccc; border-radius: 4px; background: white; cursor: pointer; }
+.ck-story-nav button:disabled { opacity: 0.4; cursor: default; }
+.ck-story-dot { min-width: 2rem; }
+.ck-story-dot.active { background: var(--ck-story-accent); border-color: var(--ck-story-accent); color: white; }
+
+@media (max-width: 800px) {
+  .ck-story-body { flex-direction: column-reverse; }
+  .ck-story-stage { top: 0; height: 45vh; z-index: 1; background: var(--ck-story-paper); }
+  .ck-story-text { padding: 10vh 0 40vh; }
+  .ck-story-dot { display: none; }
+}

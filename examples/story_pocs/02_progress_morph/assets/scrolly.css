@@ -1,0 +1,11 @@
+body { margin: 0; font-family: system-ui, sans-serif; color: #2c2c2a; background: #faf9f5; }
+.scrolly { display: flex; gap: 2rem; padding: 0 2rem; }
+.text { flex: 0 0 34%; }
+.spacer { height: 45vh; }
+.step { min-height: 80vh; display: flex; flex-direction: column; justify-content: center; opacity: 0.3; transition: opacity 0.4s; }
+.step.active { opacity: 1; }
+.step h2 { font-weight: 500; margin: 0 0 0.5rem; }
+.step p { font-size: 1.1rem; line-height: 1.6; margin: 0; }
+.sticky { flex: 1; position: sticky; top: 10vh; height: 80vh; }
+.sticky .dash-graph { height: calc(100% - 1.5rem); }
+.readout { color: #888780; font-size: 0.8rem; }

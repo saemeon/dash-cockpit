@@ -1,0 +1,16 @@
+body { margin: 0; font-family: system-ui, sans-serif; color: #2c2c2a; background: #faf9f5; }
+.story-header { max-width: 60rem; margin: 0 auto; padding: 3rem 2rem 0; }
+.story-header h1 { font-weight: 500; }
+.story { display: flex; gap: 2rem; padding: 0 2rem; }
+.story-text { flex: 0 0 34%; padding: 40vh 0; }
+.story-step { min-height: 70vh; display: flex; flex-direction: column; justify-content: center; opacity: 0.3; transition: opacity 0.4s; }
+.story-step.active { opacity: 1; }
+.story-step h2 { font-weight: 500; margin: 0 0 0.5rem; }
+.story-step p { font-size: 1.1rem; line-height: 1.6; margin: 0 0 0.6rem; }
+.story-sticky { flex: 1; min-width: 0; position: sticky; top: 10vh; height: 80vh; }
+.story-chart, .story-sticky .dash-graph { height: 100%; }
+@media (max-width: 800px) {
+  .story { flex-direction: column-reverse; }
+  .story-sticky { top: 0; height: 45vh; z-index: 1; background: #faf9f5; }
+  .story-text { padding: 10vh 0 40vh; }
+}

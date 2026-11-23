@@ -11,6 +11,7 @@ PACKAGES = [
     "dash_cockpit.shell",
     "dash_cockpit.grid",
     "dash_cockpit.presets",
+    "dash_cockpit.story",
 ]
 # a name that needs an extra: skipped, with the reason, when the extra is missing
 EXTRAS = {"build_report": "dash_reportbuilder"}

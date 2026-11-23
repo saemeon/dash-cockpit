@@ -71,7 +71,7 @@ version = { attr = "dash_cockpit._version.__version__" }
 where = ["src"]
 
 [tool.setuptools.package-data]
-dash_cockpit = ["py.typed"]
+dash_cockpit = ["py.typed", "story/static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

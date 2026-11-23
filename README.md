@@ -528,6 +528,40 @@ page raises `ValueError`.
 saved formats; `build_report` always reads its recipe that way. In the app, the header's
 "Report" picks tiles (the page's, in order) and a format and downloads the file.
 
+## Stories
+
+A story is a list of steps: a heading, a text, and a figure or a cockpit tile. As the
+reader scrolls (or steps), the panel beside the text changes. The same steps give a Dash
+page and one self-contained HTML file.
+
+```python
+from dash_cockpit.story import Step, Tile, app, to_html
+
+steps = [
+    Step("Where does the oil come from?", "Follow the crude oil upstream.", figure=fig),
+    Step(
+        "Two suppliers dominate",
+        "About half.",
+        tile=Tile("oil", "origins", {"highlight": ["Norway", "USA"]}),
+    ),
+]
+app(steps, backends=BACKEND, title="Oil", cockpit="http://localhost:8050/").run()
+to_html(steps, "story.html", backends=BACKEND, title="Oil")  # plotly="inline": offline
+```
+
+- A `Tile` is a backend's view with values; its `run` draws the step, so tables and
+  text work too. With `cockpit=`, such a step links to the cockpit at that state.
+- Modes (`mode=`, and a switch on the page unless `switch=False`): `swap` (a panel per
+  step, faded in), `morph` (one chart, blended between the steps' figures by the scroll
+  position; figures of the same structure morph, others are drawn on), `snap` (as
+  swap, the page stops at each step) and `stepper` (Back, Next, the arrow keys).
+- The address follows the step (`#step-3`, or a step's `anchor`); such a link opens
+  the story there.
+- Every step is drawn once, when the page or the file is made. The page has no
+  callback; one script (`story/static/story.js`) serves the page and the file.
+- `dash_cockpit.story.core` and `to_html` import no Dash. Examples:
+  `examples/story_pocs/` (07 shows every mode).
+
 ## Packages
 
 - `dash_cockpit.core`: controls, backends, elements, state, saved formats; standard
@@ -538,6 +572,8 @@ saved formats; `build_report` always reads its recipe that way. In the app, the 
 - `dash_cockpit.grid`: the layout grid, a plug-in of the shell (extra `grid`).
 - `dash_cockpit.presets`: named presets and their dialog, a plug-in of the shell; its
   stores and actions import no Dash.
+- `dash_cockpit.story`: stories as a Dash page or one HTML file; its core and the HTML
+  file import no Dash.
 
 Design: the compute cockpit blueprint (v2) and the migration plan in `devdocs/design/`;
 notes on dash-snap-grid from the earlier card-based design in `devdocs/archive/`.
