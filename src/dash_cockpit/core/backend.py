@@ -559,4 +559,3 @@ def _owners(backend: Backend, group_keys: Mapping[str, str]) -> list[tuple[str, 
     owners = [(f"group {k!r}", g.controls, {c.key for c in g.controls}) for k, g in backend.groups.items()]
     owners += [(f"view {k!r}", v.controls, {c.key for c in v.controls} | set(group_keys)) for k, v in backend.views.items()]
     return owners
-
