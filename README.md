@@ -252,12 +252,16 @@ Example: `examples/random_walk/pages.py`.
 
 ## Layout grid (optional)
 
-`pip install dash-cockpit[grid]` (dash-snap-grid). `build(..., grid=["board"])` names the
-pages whose tiles the viewer moves and resizes: app page ids, or without `pages=` the
-top-level group node ids (`build` raises on an id that is no app page).
+`pip install dash-cockpit[grid]` (dash-snap-grid). `build(..., grid=grid.plugin(["board"]))`
+names the pages whose tiles the viewer moves and resizes: app page ids, or without
+`pages=` the top-level group node ids (`build` raises on an id that is no app page).
 
 ```python
-dash_cockpit.build(BACKEND, title="Scenario", start=START, pages=PAGES, grid=["board"])
+from dash_cockpit import grid
+
+dash_cockpit.build(
+    BACKEND, title="Scenario", start=START, pages=PAGES, grid=grid.plugin(["board"])
+)
 ```
 
 - The tiles sit in a grid of 12 columns and rows of 24 px (gaps of 16 px), locked; the
@@ -273,16 +277,15 @@ dash_cockpit.build(BACKEND, title="Scenario", start=START, pages=PAGES, grid=["b
   reading order (span 1: 4 columns, 2: 8, `"full"`: 12) and heights (`auto` 11 rows,
   `tall` 15, pixels as many rows as they need); tiles without `pos` go below those with.
 - Without the extra, such a page is drawn as without `grid=` (its template, or the grid
-  of spans) under a note; nothing else changes.
+  of spans) under a note (`grid.MISSING`); nothing else changes.
 
 Example: the board of `examples/random_walk/pages.py`.
 
-Removing the plug-in: delete `src/dash_cockpit/grid/`, `src/dash_cockpit/shell/grid_hook.py`,
-`tests/grid/` and the extra `grid` (and dash-snap-grid in the `dev` group) in
-`pyproject.toml`; drop the `grid=` option from `shell.app.build` and
-`shell.callbacks.register` and the `grid` keyword of `shell.frame.main`, `group_body`
-and `app_page` (each a few lines calling `grid_hook`), the grid import tests in
-`tests/test_imports.py`, and `grid=["board"]` in the example. The node field `pos` may
+The grid is a plug-in of the shell (`shell.plugins.GridPlugin`): the shell imports
+nothing of it. Removing it: delete `src/dash_cockpit/grid/`, `tests/grid/` and the extra
+`grid` (and dash-snap-grid in the `dev` group) in `pyproject.toml`, the grid import
+tests in `tests/test_imports.py`, and `grid=` in the example; the shell's `grid=` option
+may stay. The node field `pos` may
 stay (read and kept, used by nothing else) or go (`core.state.is_pos`, `MAX_POS`, its
 line in `core.saved._read_node` and its test).
 
@@ -525,8 +528,10 @@ pages=PAGES)` holds the page's tiles in the order of its template's areas. An un
 page raises `ValueError`.
 
 `report.read` reads a recipe from a file's JSON or a link token, with the limits of the
-saved formats; `build_report` always reads its recipe that way. In the app, the header's
-"Report" picks tiles (the page's, in order) and a format and downloads the file.
+saved formats; `build_report` always reads its recipe that way. In the app,
+`build(..., report=report.plugin())` adds the header's "Report": it picks tiles (the
+page's, in order) and a format and downloads the file. Without `report=`, there is no
+button.
 
 ## Stories
 

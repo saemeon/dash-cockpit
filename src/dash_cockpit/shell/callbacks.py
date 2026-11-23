@@ -31,20 +31,19 @@
    app's one dialog;
 9. link: the pinned (or sparse) link into the clipboard; one too long is refused with a
    note;
-10. report (with dash-reportbuilder): the dialog opened with every tile, the page's
-    checked; its "Download" builds the report server-side.
+The plug-ins (grid, report, presets) register their own callbacks.
 """
 
 import json
 import logging
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 
 import dash_mantine_components as dmc
 from dash import MATCH, Dash, Input, Output, State, ctx, no_update
 
 from dash_cockpit.core.backend import Backend
 from dash_cockpit.core.controls import coerce_one, visible
-from dash_cockpit.core.pages import Page, in_region, placed
+from dash_cockpit.core.pages import in_region
 from dash_cockpit.core.pages import page_of as app_page_of
 from dash_cockpit.core.saved import decode_link, encode_link, too_long
 from dash_cockpit.core.shared import Memo, digest
@@ -64,9 +63,9 @@ from dash_cockpit.core.state import pages as state_pages
 from dash_cockpit.kit.components import box_style, from_component, to_component
 from dash_cockpit.kit.ids import part_pattern, pattern, redrawn
 from dash_cockpit.kit.renderers import render_elements
-from dash_cockpit.shell import export, frame, reports, settings
+from dash_cockpit.shell import export, frame, settings
+from dash_cockpit.shell.context import Cockpit
 from dash_cockpit.shell.deployment import deployment
-from dash_cockpit.shell.options import Options
 
 #: The sidebar's width in pixels and the window width below which it overlays the page
 #: (Mantine's breakpoint; ``shell.app.navbar``).
@@ -325,114 +324,26 @@ def _log(notes: list[str]) -> None:
         logger.warning("write-back: %s", note)
 
 
-def _register_reports(
-    app: Dash,
-    backends: Mapping[str, Backend],
-    renderers: export.Renderers,
-    current: Callable,
-    page_tiles: Callable,
-    pages: tuple[Page, ...],
-) -> None:
-    @app.callback(
-        Output("ck-report-modal", "opened"),
-        Output("ck-report-tiles", "children"),
-        Output("ck-report-tiles", "value"),
-        Output("ck-report-title", "value"),
-        Input("ck-report", "n_clicks"),
-        State("ck-state", "data"),
-        State("ck-url", "pathname"),
-        prevent_initial_call=True,
-    )
-    def open_report(n: int | None, state: dict | None, pathname: str | None) -> tuple:
-        if not n or state is None:
-            return no_update, no_update, no_update, no_update
-        page = current(state, pathname)
-        chosen = page_tiles(state, page)
-        if chosen is not None:  # an app page: its tiles, its label
-            return (
-                True,
-                reports.checkboxes(state, backends),
-                chosen,
-                next(p.label for p in pages if p.id == page),
-            )
-        node = index(state).get(page) if page else None
-        title = frame.title(node, backends) if node else "Report"
-        return (
-            True,
-            reports.checkboxes(state, backends),
-            reports.page_tiles(state, page),
-            title,
-        )
-
-    @app.callback(
-        Output("ck-report-file", "data"),
-        Output("ck-notes", "children", allow_duplicate=True),
-        Output("ck-report-modal", "opened", allow_duplicate=True),
-        Input("ck-report-go", "n_clicks"),
-        State("ck-state", "data"),
-        State("ck-report-tiles", "value"),
-        State("ck-report-fmt", "value"),
-        State("ck-report-title", "value"),
-        prevent_initial_call=True,
-    )
-    def build_report(
-        n: int | None,
-        state: dict | None,
-        chosen: list | None,
-        fmt: str | None,
-        title: str | None,
-    ) -> tuple:
-        if not n or state is None or not fmt:
-            return no_update, no_update, no_update
-        found, note_ = reports.download(
-            state, chosen or [], fmt, (title or "")[:200], backends, renderers
-        )
-        return (found if found is not None else no_update), note_, found is None
-
-
-def register(
-    app: Dash,
-    backends: Mapping[str, Backend],
-    start: CockpitState,
-    options: Options,
-    *,
-    memo: Memo | None = None,
-) -> None:
-    """Register the shell's callbacks on an app whose layout is ``shell.app.layout`` of the same options.
+def register(app: Dash, cockpit: Cockpit) -> None:
+    """Register the shell's callbacks on an app whose layout is ``shell.app.layout`` of the cockpit's options.
 
     Parameters
     ----------
     app
         The Dash app.
-    backends
-        The backends, by id.
-    start
-        The state the app starts with when the link holds none.
-    options
-        The app's options (``shell.options.options``): pages, regions, grid pages,
-        renderers, element kinds, the report dialog.
-    memo
-        Where the groups' shared steps are kept, for the tiles and downloads. None: a
-        new one.
+    cockpit
+        The app's context: backends, start state, options (pages, regions, grid,
+        renderers, element kinds) and the memo of the groups' shared steps, for the
+        tiles and downloads.
     """
-    pages, grid, renderers = options.pages, options.grid, options.renderers
-    elements = options.elements
+    backends, start, options = cockpit.backends, cockpit.start, cockpit.options
+    pages, renderers, elements = options.pages, options.renderers, options.elements
+    memo = cockpit.memo
     in_sidebar = options.page_links == "sidebar"
     left = tuple(in_region(options.regions, "left"))
-    memo = Memo() if memo is None else memo
     # a tile's elements by node, run inputs and request: a tile on two pages runs once
     results = Memo(64)
-
-    def current(state: dict, pathname: str | None) -> str | None:
-        """Return the page a path shows: an app page's id, else a top-level group's."""
-        if pages:
-            return app_page_of(pages, pathname).id
-        return frame.page_of(state, pathname)
-
-    def page_tiles(state: dict, page: str | None) -> list[str] | None:
-        """Return an app page's tiles in reading order; None without app pages."""
-        found = next((p for p in pages if p.id == page), None)
-        return [n for n, _ in placed(found, state)] if found is not None else None
+    current = cockpit.page
 
     @app.callback(
         Output("ck-state", "data"),
@@ -470,12 +381,14 @@ def register(
         fixed, fixed_ids = frame.sidebar_groups(state, left, backends)
         if pages:
             shown = app_page_of(pages, pathname)
+            if shown is None:  # pages is not empty
+                return (no_update,) * 5
             main, navbar, drawn_ids = frame.app_page(
                 state,
                 shown,
                 list(pages),
                 backends,
-                grid=shown.id in grid,
+                grid=options.in_grid(shown.id),
                 apart=fixed_ids,
             )
             signature = [
@@ -514,7 +427,7 @@ def register(
             else []
         )
         return (
-            frame.main(state, current, backends, grid=current in grid),
+            frame.main(state, current, backends, grid=options.in_grid(current)),
             frame.stacked(fixed, navbar),
             frame.nav(state, current, backends, sidebar=in_sidebar),
             frame.rail(frame.page_items(state, backends), current),
@@ -1031,7 +944,11 @@ def register(
         prevent_initial_call=True,
     )
     def link(
-        _: int, state: dict | None, pathname: str | None, href: str | None, follow: bool
+        _: int,
+        state: CockpitState | None,
+        pathname: str | None,
+        href: str | None,
+        follow: bool,
     ) -> tuple:
         if state is None:
             return no_update, no_update, no_update
@@ -1042,6 +959,3 @@ def register(
             return "", "", f"No link: {problem}. Save a preset instead."
         base = (href or "").split("?")[0].split("#")[0]
         return base + query, base + query, ""
-
-    if options.report_formats is not None:
-        _register_reports(app, backends, renderers, current, page_tiles, pages)

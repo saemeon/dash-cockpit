@@ -9,6 +9,7 @@ saved states changed.
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import dash_mantine_components as dmc
 from dash import Dash, Input, Output, State, no_update
@@ -17,6 +18,9 @@ from dash_cockpit.core.backend import Backend
 from dash_cockpit.core.state import State as CockpitState
 from dash_cockpit.presets import actions
 from dash_cockpit.presets.store import Store
+
+if TYPE_CHECKING:
+    from dash_cockpit.shell.context import Cockpit
 
 BUTTON = "ck-presets"
 MODAL = "ck-presets-modal"
@@ -162,9 +166,13 @@ def register(app: Dash, store: Store, backends: Mapping[str, Backend]) -> None:
 
 @dataclass(frozen=True)
 class Plugin:
-    """The presets dialog over a store, for ``build(presets=...)``: ``header`` and ``dialogs`` go into the layout, ``register`` wires them."""
+    """The presets dialog over a store, for ``build(presets=...)`` (the shell's ``Plugin``): ``header`` and ``dialogs`` go into the layout, ``register`` wires them."""
 
     store: Store
+
+    def head(self) -> str:
+        """Return the HTML for the index page's head: none."""
+        return ""
 
     def header(self) -> list:
         """Return the header's components."""
@@ -174,9 +182,9 @@ class Plugin:
         """Return the dialogs at the layout's root."""
         return [dialog()]
 
-    def register(self, app: Dash, backends: Mapping[str, Backend]) -> None:
-        """Register the callbacks."""
-        register(app, self.store, backends)
+    def register(self, app: Dash, cockpit: "Cockpit") -> None:
+        """Register the callbacks, a saved state pinned against the cockpit's backends."""
+        register(app, self.store, cockpit.backends)
 
 
 def plugin(store: Store) -> Plugin:

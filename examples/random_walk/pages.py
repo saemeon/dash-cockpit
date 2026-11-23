@@ -19,6 +19,7 @@ import os
 from backend import BACKEND, SERIES
 
 import dash_cockpit
+from dash_cockpit import grid
 
 # the series group with a reference: another series group to compare with (its id, or
 # "" for none; the choices come from the state)
@@ -112,7 +113,7 @@ app = dash_cockpit.build(
     title="Random walk: pages",
     start=START,
     pages=PAGES,
-    grid=["board"],
+    grid=grid.plugin(["board"]),
     page_links="sidebar",
     regions={"walk-1": "left"},
 )

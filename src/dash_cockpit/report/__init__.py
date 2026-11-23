@@ -8,7 +8,9 @@ Headless: imports no Dash, so a report can be built from a script. Needs the ext
 - ``read``: a recipe from a file's text, a dict or a link token, with the limits of
   saved formats;
 - ``elements``: the report's elements of a recipe, and notes;
-- ``build_report``: the report's bytes in a format (``formats()``: those available here).
+- ``build_report``: the report's bytes in a format (``formats()``: those available here);
+- ``plugin``: the shell's "Report" dialog, ``build(report=report.plugin())`` (``ui``,
+  which imports Dash on first use).
 """
 
 import datetime
@@ -18,6 +20,7 @@ import logging
 import math
 import shutil
 from collections.abc import Callable, Mapping, Sequence
+from typing import TYPE_CHECKING
 
 from dash_reportbuilder import (
     CaptionElement,
@@ -48,6 +51,9 @@ from dash_cockpit.core.state import (
     run_node,
 )
 from dash_cockpit.core.state import pages as state_pages
+
+if TYPE_CHECKING:
+    from dash_cockpit.report import ui
 
 logger = logging.getLogger("dash_cockpit")
 
@@ -420,3 +426,10 @@ def build_report(
     with figures.rendering():
         data = report.export(_backend(fmt, title, template))
     return data
+
+
+def plugin() -> "ui.Plugin":
+    """Return the "Report" dialog over the formats available here, for ``build(report=...)``."""
+    from dash_cockpit.report import ui
+
+    return ui.plugin()

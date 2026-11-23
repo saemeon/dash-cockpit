@@ -36,8 +36,9 @@ def test_the_report_imports_the_core_and_reportbuilder_only():
     allowed = set(sys.stdlib_module_names) | {"dash_reportbuilder"}
     outside = {
         m
-        for m in _imports(SRC / "report.py")
-        if m.split(".")[0] not in allowed and not m.startswith("dash_cockpit.core")
+        for m in _imports(SRC / "report" / "__init__.py")
+        if m.split(".")[0] not in allowed
+        and not m.startswith(("dash_cockpit.core", "dash_cockpit.report"))
     }
     assert outside == set()
 
@@ -132,24 +133,24 @@ def test_the_shell_and_core_run_without_the_grid_package():
         "import sys; sys.modules['dash_snap_grid'] = None\n"  # as if not installed: its import fails
         "import json, dash_cockpit\n"
         "from dash_cockpit.core.saved import decode_link, encode_link\n"
-        "from dash_cockpit.shell import frame, grid_hook\n"
-        f"app = dash_cockpit.build({_BACKEND}, title='T', grid=['b-1'])\n"
+        "from dash_cockpit import grid\n"
+        "from dash_cockpit.shell import frame\n"
+        f"app = dash_cockpit.build({_BACKEND}, title='T', grid=grid.plugin(['b-1']))\n"
         "state = {'v': 1, 'nodes': [{'id': 'b-1', 'backend': 'b', 'group': 'g', 'values': {}}, {'id': 'b-2', 'backend': 'b', 'view': 'v', 'parent': 'b-1', 'values': {}, 'pos': [0, 0, 6, 4]}]}\n"
         "backends = {'b': dash_cockpit.as_backend(" + _BACKEND + ")}\n"
         "found, _, notes = decode_link(encode_link(state, backends))\n"
         "assert found['nodes'][1]['pos'] == [0, 0, 6, 4] and notes == []\n"
-        "main = json.dumps(frame.main(state, 'b-1', backends, grid=True), default=lambda o: o.to_plotly_json())\n"
-        "assert grid_hook.MISSING in main and 'ck-tile' in main\n"
+        "main = json.dumps(frame.main(state, 'b-1', backends, grid=grid.plugin(['b-1'])), default=lambda o: o.to_plotly_json())\n"
+        "assert grid.MISSING in main and 'ck-tile' in main and not grid.available()\n"
         "print('ok')\n"
     )
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
     assert out.returncode == 0 and out.stdout.strip().endswith("ok"), out.stderr[-2000:]
 
 
-def test_only_the_grid_and_its_hook_import_the_grid():
-    hook = {SRC / "shell" / "grid_hook.py"}
+def test_only_the_grid_imports_the_grid():
     for path in SRC.rglob("*.py"):
-        if "grid" in path.relative_to(SRC).parts[:1] or path in hook:
+        if "grid" in path.relative_to(SRC).parts[:1]:
             continue
         found = {
             m
@@ -157,6 +158,32 @@ def test_only_the_grid_and_its_hook_import_the_grid():
             if m.startswith(("dash_cockpit.grid", "dash_snap_grid"))
         }
         assert found == set(), path
+
+
+#: The modules loaded on demand: they register through ``build`` arguments (BP §4.3).
+ON_DEMAND = ("grid", "presets", "report", "story")
+
+
+@pytest.mark.parametrize(
+    "path", sorted((SRC / "shell").glob("*.py")), ids=lambda p: p.name
+)
+def test_the_shell_imports_no_on_demand_module(path):
+    # every import, also inside a function, under TYPE_CHECKING, of a name from the
+    # root (``from dash_cockpit import grid``) or by a string (``import_module``)
+    names = set()
+    for node in ast.walk(ast.parse(path.read_text())):
+        if isinstance(node, ast.Import):
+            names |= {a.name for a in node.names}
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            names |= {node.module, *(f"{node.module}.{a.name}" for a in node.names)}
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+            names.add(node.value)
+    found = {
+        m
+        for m in names
+        if m.split(".")[:2] in (["dash_cockpit", name] for name in ON_DEMAND)
+    }
+    assert found == set()
 
 
 def test_the_preset_store_and_actions_are_dash_free():

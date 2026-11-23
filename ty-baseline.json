@@ -741,7 +741,7 @@
         "lineCount": 1
       }
     ],
-    "src/dash_cockpit/report.py": [
+    "src/dash_cockpit/report/__init__.py": [
       {
         "rule": "invalid-argument-type",
         "startColumn": 29,
@@ -1352,14 +1352,6 @@
         "rule": "invalid-argument-type",
         "startColumn": 16,
         "endColumn": 77,
-        "lineCount": 1
-      }
-    ],
-    "src/dash_cockpit/shell/grid_hook.py": [
-      {
-        "rule": "missing-attribute",
-        "startColumn": 11,
-        "endColumn": 21,
         "lineCount": 1
       }
     ],
