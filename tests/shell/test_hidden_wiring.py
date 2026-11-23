@@ -11,7 +11,7 @@ from dash_cockpit.core.backend import as_backend
 from dash_cockpit.core.saved import decode_link
 from dash_cockpit.core.state import resolve
 from dash_cockpit.kit.ids import cid
-from dash_cockpit.shell import settings
+from dash_cockpit.shell import panels
 
 FOCUS = {
     "key": "focus",
@@ -53,7 +53,7 @@ def test_hidden_controls_are_not_drawn(example):
     # a section of hidden controls only is not drawn
     assert ids_in(navbar, "section") == []
     tile = next(n["id"] for n in state["nodes"] if n.get("view") == "line")
-    drawer = settings.body(state, tile, {"walk": as_backend(backend)})
+    drawer = panels.body(state, tile, {"walk": as_backend(backend)})
     assert [i["key"] for i in ids_in(drawer, "box")] == ["log"]
     assert [i["key"] for i in ids_in(drawer, "own")] == [
         "seed",

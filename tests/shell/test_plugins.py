@@ -33,7 +33,9 @@ class Probe:
     def register(self, app, cockpit) -> None:
         self.cockpits.append(cockpit)
 
-        @app.callback(Output("probe-dialog", "children"), Input("probe-button", "n_clicks"))
+        @app.callback(
+            Output("probe-dialog", "children"), Input("probe-button", "n_clicks")
+        )
         def probe(n):
             return str(n)
 

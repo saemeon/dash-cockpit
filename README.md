@@ -29,7 +29,7 @@ keeps the state in one store and writes it into a link that reproduces the view.
 Nothing is shared unless a tile sits in a group. A tile may set an inherited key itself ("Own").
 
 A view's `context["width_px"]` is its tile's inner width in pixels as the browser last
-measured it, rounded to 50 px (`shell.frame.WIDTH_STEP`); None before the first measure
+measured it, rounded to 50 px (`shell.tile.WIDTH_STEP`); None before the first measure
 and in downloads, reports and headless runs. A tile re-runs when its width crosses a step
 (a resize settles for 150 ms first), never on every pixel; every tile is measured
 again once a page is drawn, so the first values arrive without a resize. The widths are UI state
@@ -159,7 +159,7 @@ Mantine's CSS variables, which switch with it:
 
 The example's `elements.py` uses them. The kit's Dash core components (sliders,
 dropdowns) follow through their `--Dash-*` variables, set for the dark scheme in
-`shell.frame.STYLE`.
+`shell.style.STYLE`.
 
 ## Shared step per group
 
@@ -200,7 +200,7 @@ tiles of no area of the template) follow in the grid of spans. A group node uses
 `layout` if its group declares that name, else the first template; a group with
 several offers a choice (a page: at the top of the sidebar; a nested group: in its
 settings), and the page redraws; the choice is kept in links. Without
-templates, the grid of spans as before. Below 62em (`shell.frame.TEMPLATE_BREAKPOINT`)
+templates, the grid of spans as before. Below 62em (`shell.page.TEMPLATE_BREAKPOINT`)
 a template stands in one column, in the order its areas first appear. Nested groups
 (bands) take templates too.
 
@@ -453,7 +453,7 @@ parts always reach `on_event`.
 
 `{"kind": "columns", "data": [[elements], [elements]], "widths": [1, 2]}` draws its
 columns side by side (`widths`: optional, a positive number per column, their
-proportions; in a tile narrower than 480 px, `shell.frame.COLUMNS_MIN`, one column);
+proportions; in a tile narrower than 480 px, `shell.style.COLUMNS_MIN`, one column);
 `{"kind": "stack", "data": [[elements], [elements]]}` one under the other. The parts are
 drawn through the same renderers, a project's kinds included, and their events reach
 `on_event` as anywhere (an element without an `id` gets the key

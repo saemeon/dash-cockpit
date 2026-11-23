@@ -5,7 +5,7 @@ import json
 from shell_helpers import to_json
 
 import dash_cockpit
-from dash_cockpit.shell import app as shell_app
+from dash_cockpit.shell import nav
 
 BACKEND = {
     "id": "s",
@@ -19,13 +19,13 @@ def test_the_burgers_collapse_the_navbar_clientside_and_the_state_stays_in_the_b
     layout = json.dumps(to_json(app.layout))
     for name in ("ck-burger-mobile", "ck-burger-desktop", "ck-appshell", "ck-sidebar"):
         assert f'"{name}"' in layout
-    assert shell_app.navbar() == {
+    assert nav.navbar() == {
         "width": 280,
         "breakpoint": "sm",
         "collapsed": {"mobile": True, "desktop": False},
     }
     # closed on a large window: a rail of page icons, never hidden
-    assert shell_app.navbar(mobile=True, desktop=False)["collapsed"] == {
+    assert nav.navbar(mobile=True, desktop=False)["collapsed"] == {
         "mobile": False,
         "desktop": False,
     }

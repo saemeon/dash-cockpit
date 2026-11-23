@@ -6,7 +6,7 @@ from shell_helpers import Browser, ids_in, load_example
 
 import dash_cockpit
 from dash_cockpit.core.theme import PALETTES
-from dash_cockpit.shell import frame
+from dash_cockpit.shell import clientside, tile
 
 
 def _context(values, context):
@@ -40,7 +40,10 @@ def _start(browser: Browser) -> tuple[dict, dict[str, dict]]:
 
 def test_the_page_measures_its_tiles():
     app = dash_cockpit.build(BACKEND, title="T")
-    assert frame.WIDTH_SCRIPT in app.index_string and '"ck-width"' in frame.WIDTH_SCRIPT
+    assert (
+        clientside.WIDTH_SCRIPT in app.index_string
+        and '"ck-width"' in clientside.WIDTH_SCRIPT
+    )
     browser = Browser(app)
     state = browser.hydrate("")["ck-state"]["data"]
     main = browser.page(state)["ck-main"]["children"]
@@ -111,7 +114,7 @@ def test_the_run_context_carries_the_span_and_width():
 
 def test_width_step():
     assert [
-        frame.width_step(v)
+        tile.width_step(v)
         for v in (612, 624.9, 625, 0, 10, -1, None, True, float("nan"), "600")
     ] == [600, 600, 650, None, None, None, None, None, None, None]
 
@@ -131,4 +134,4 @@ def test_every_tile_is_measured_once_a_page_is_drawn():
         and "window.dashCockpitWidths = function" in app.index_string
     )
     # a tile not laid out yet (width 0) is not taken as measured
-    assert "if (!(px > 0)) { return false; }" in frame.WIDTH_SCRIPT
+    assert "if (!(px > 0)) { return false; }" in clientside.WIDTH_SCRIPT

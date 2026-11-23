@@ -1,0 +1,56 @@
+"""The shell's CSS, put into the index page's head at build."""
+
+from dash_cockpit.shell.page import TEMPLATE_BREAKPOINT
+
+#: The tile width below which a ``columns`` element stands in one column.
+COLUMNS_MIN = "480px"
+
+#: The CSS of tile widths: a tile of span 2 takes two columns where the grid has two or
+#: more (one column: the whole row), a tile of span "full" the whole row. A layout
+#: template: its areas (``--ck-areas``) and columns (``--ck-columns``) from the
+#: breakpoint on, each tile in its area (``--ck-area``); below, one column. A frameless
+#: tile's menu; a ``columns`` element in one column in a tile narrower than
+#: ``COLUMNS_MIN``; nested bands and the kit's Dash core components (their ``--Dash-*``
+#: variables) in the dark scheme.
+STYLE = """<style>
+.ck-span-full { grid-column: 1 / -1; }
+@media (min-width: 62em) { .ck-span-2 { grid-column: span 2; } }
+.ck-template { display: grid; gap: var(--mantine-spacing-md); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: BREAKPOINT) {
+  .ck-template { grid-template-areas: var(--ck-areas); grid-template-columns: var(--ck-columns); }
+  .ck-template > .ck-area { grid-area: var(--ck-area); }
+}
+.ck-template + .ck-grid { margin-top: var(--mantine-spacing-md); }
+.ck-bare { position: relative; }
+.ck-bare > .ck-menu { position: absolute; top: 0; right: 0; z-index: 2; opacity: 0; transition: opacity 0.15s; }
+.ck-bare:hover > .ck-menu, .ck-bare:focus-within > .ck-menu { opacity: 1; }
+@media (hover: none) { .ck-bare > .ck-menu { opacity: 0.6; } }
+.ck-tile { container-type: inline-size; }
+.ck-navbar-shell { container-type: inline-size; }
+.ck-narrow { display: none; }
+@container (max-width: 120px) {
+  .ck-wide { display: none; }
+  .ck-narrow { display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 10px; }
+}
+.ck-band { background: var(--mantine-color-gray-0); }
+[data-mantine-color-scheme="dark"] .ck-band { background: var(--mantine-color-dark-6); }
+[data-mantine-color-scheme="dark"] .ck-control > button { background: var(--mantine-color-default); color: var(--mantine-color-text); border: 1px solid var(--mantine-color-default-border); border-radius: 4px; }
+:root[data-mantine-color-scheme="dark"] {
+  --Dash-Fill-Inverse-Strong: var(--mantine-color-body);
+  --Dash-Text-Primary: var(--mantine-color-text);
+  --Dash-Text-Strong: var(--mantine-color-text);
+  --Dash-Text-Weak: var(--mantine-color-dimmed);
+  --Dash-Text-Disabled: var(--mantine-color-dark-3);
+  --Dash-Stroke-Strong: var(--mantine-color-dark-3);
+  --Dash-Stroke-Weak: var(--mantine-color-dark-4);
+  --Dash-Fill-Interactive-Weak: rgba(255, 255, 255, 0.05);
+  --Dash-Fill-Primary-Hover: rgba(255, 255, 255, 0.06);
+  --Dash-Fill-Primary-Active: rgba(255, 255, 255, 0.1);
+  --Dash-Fill-Disabled: rgba(255, 255, 255, 0.08);
+  --Dash-Shading-Strong: rgba(0, 0, 0, 0.6);
+  --Dash-Shading-Weak: rgba(0, 0, 0, 0.4);
+}
+@container (max-width: COLUMNS_MIN) { .ck-columns { grid-template-columns: minmax(0, 1fr) !important; } }
+</style>""".replace("BREAKPOINT", TEMPLATE_BREAKPOINT).replace(
+    "COLUMNS_MIN", COLUMNS_MIN
+)

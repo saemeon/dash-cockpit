@@ -7,7 +7,7 @@ from shell_helpers import Browser, dispatch, ids_in, item, key_of
 
 import dash_cockpit
 from dash_cockpit.kit.ids import cid
-from dash_cockpit.shell import frame
+from dash_cockpit.shell import page
 
 
 def _run(values, context):
@@ -65,7 +65,7 @@ def test_the_page_places_tiles_by_area_and_the_rest_in_a_grid():
     app = dash_cockpit.build(BACKEND, title="T")
     assert (
         ".ck-template" in app.index_string
-        and frame.TEMPLATE_BREAKPOINT in app.index_string
+        and page.TEMPLATE_BREAKPOINT in app.index_string
     )
     browser = Browser(app)
     state = browser.hydrate("")["ck-state"]["data"]

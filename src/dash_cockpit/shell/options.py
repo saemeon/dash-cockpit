@@ -60,6 +60,10 @@ class Options:
         """Return the plug-ins in the order their parts are drawn: grid, report, presets."""
         return tuple(p for p in (self.grid, self.report, self.presets) if p is not None)
 
+    def in_region(self, region: str) -> tuple[str, ...]:
+        """Return the group node ids placed in a region, in the order given."""
+        return tuple(n for n, r in self.regions.items() if r == region)
+
     def in_grid(self, page: str | None) -> GridPlugin | None:
         """Return the grid plug-in if it draws a page, else None."""
         return self.grid if self.grid is not None and page in self.grid.pages else None

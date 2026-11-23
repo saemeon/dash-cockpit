@@ -9,7 +9,7 @@ from dash import Dash, _dash_renderer, dcc, html
 from dash_cockpit.core.backend import Backend, Lazy, as_backend, as_lazy
 from dash_cockpit.core.saved import read_state
 from dash_cockpit.core.state import start_state
-from dash_cockpit.shell import callbacks, frame
+from dash_cockpit.shell import callbacks, clientside, nav, panels, style
 from dash_cockpit.shell.backends import Backends
 from dash_cockpit.shell.context import Cockpit
 from dash_cockpit.shell.export import Renderers
@@ -63,15 +63,6 @@ def load(backends: object) -> tuple[Backends, dict[str, str]]:
             raise ValueError(f"two backends with the id {entry.id!r}")
         (lazy if isinstance(entry, Lazy) else found)[entry.id] = entry
     return Backends(found, lazy), failures
-
-
-def navbar(*, mobile: bool = False, desktop: bool = True) -> dict:
-    """Return the AppShell's ``navbar``: open or hidden on small windows (``mobile``), open or a rail of page icons on large ones (``desktop``)."""
-    return {
-        "width": callbacks.NAVBAR_WIDTH if desktop else callbacks.NAVBAR_RAIL,
-        "breakpoint": callbacks.NAVBAR_BREAKPOINT,
-        "collapsed": {"mobile": not mobile, "desktop": False},
-    }
 
 
 def content_style(max_width: int | None) -> dict:
@@ -205,7 +196,7 @@ def layout(options: Options, failures: Mapping[str, str]) -> dmc.MantineProvider
                             dmc.ActionIcon("⚙", id="ck-aside-open", n_clicks=0, variant="subtle", color="gray", **{"aria-label": "Open settings"}),
                             style={"display": "flex", "justifyContent": "center", "paddingTop": "8px"},
                         ),
-                        id="ck-aside-rail", style=callbacks.HIDDEN,
+                        id="ck-aside-rail", style=panels.HIDDEN,
                     ),
                     html.Div(
                         html.Div(
@@ -218,15 +209,15 @@ def layout(options: Options, failures: Mapping[str, str]) -> dmc.MantineProvider
                             ],
                             style={"padding": "var(--mantine-spacing-md)"},
                         ),
-                        id="ck-aside-panel", style=callbacks.SHOWN,
+                        id="ck-aside-panel", style=panels.SHOWN,
                     ),
                 ],
                 style={"overflowY": "auto"},
             ),
         ],
         header={"height": 56},
-        navbar=navbar(),
-        aside=callbacks.aside(False),
+        navbar=nav.navbar(),
+        aside=panels.aside(False),
         padding="md",
         id="ck-appshell",
     )  # fmt: skip
@@ -378,7 +369,7 @@ def build(
     app = Dash(__name__, title=title, suppress_callback_exceptions=True)
     # the tile widths (``span``): column spans of the grid; the tiles' measured widths
     head = "".join(
-        [frame.STYLE, frame.WIDTH_SCRIPT, *(p.head() for p in checked.plugins)]
+        [style.STYLE, clientside.WIDTH_SCRIPT, *(p.head() for p in checked.plugins)]
     )
     app.index_string = app.index_string.replace("</head>", head + "</head>")
     app.layout = layout(checked, failures)

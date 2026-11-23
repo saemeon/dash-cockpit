@@ -571,26 +571,26 @@ def test_the_navbar_scrolls(example):
 
 
 def test_the_settings_offer_own_only_for_ownable_keys(two):
-    from dash_cockpit.shell import settings
+    from dash_cockpit.shell import panels
 
     _, start, backends = two
     walk = backends["walk"]
     line = dataclasses.replace(walk.views["line"], ownable=("months",))
     limited = {"walk": dataclasses.replace(walk, views={**walk.views, "line": line})}
     tile = next(n["id"] for n in start["nodes"] if n.get("view") == "line")
-    assert [i["key"] for i in ids_in(settings.body(start, tile, backends), "own")] == [
+    assert [i["key"] for i in ids_in(panels.body(start, tile, backends), "own")] == [
         "seed",
         "months",
         "trend",
         "noise",
     ]
-    assert [i["key"] for i in ids_in(settings.body(start, tile, limited), "own")] == [
+    assert [i["key"] for i in ids_in(panels.body(start, tile, limited), "own")] == [
         "months"
     ]
 
 
 def test_controls_are_drawn_by_section(example):
-    from dash_cockpit.shell import settings
+    from dash_cockpit.shell import panels
 
     group = example.BACKEND["groups"]["series"]
     controls = [
@@ -648,7 +648,7 @@ def test_controls_are_drawn_by_section(example):
     assert styles(noisy)["Extra"] == {}
     # the settings drawer: the inherited controls by their sections too
     tile = next(n["id"] for n in state["nodes"] if n.get("view") == "line")
-    drawer = settings.body(state, tile, {"walk": as_backend(backend)})
+    drawer = panels.body(state, tile, {"walk": as_backend(backend)})
     assert [i["key"] for i in ids_in(drawer, "section")] == [
         "from:Length",
         "from:Shape",

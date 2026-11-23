@@ -259,7 +259,7 @@ class Browser:
         place: str | None = None,
     ) -> dict:
         """Return the response of the settings callback after a click on a node's Settings (``menus``: the nodes whose Settings are drawn; ``place``: ``ck-place``)."""
-        from dash_cockpit.shell.callbacks import PANEL
+        from dash_cockpit.shell.panels import PANEL
 
         # open_settings: the one callback writing the drawer and ck-open
         key = next(
