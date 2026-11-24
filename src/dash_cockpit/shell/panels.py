@@ -327,6 +327,19 @@ def body(state: State, node_id: str, backends: Mapping[str, Backend]) -> list:
     return [*parts, *sectioned(node_id, above, drawn, prefix=FROM)]
 
 
+def has_settings(state: State, node_id: str, backends: Mapping[str, Backend]) -> bool:
+    """Return True if a node's settings (``body``) show something: a choice of layout, a control of its own, or an inherited key to own."""
+    node = index(state).get(node_id)
+    if node is None or node.get("backend") not in backends:
+        return False
+    found = (
+        bool(layout_choice(state, node_id, backends))
+        or any(not c.hidden for c in own_controls(node, backends))
+        or bool(inherited(state, node_id, backends))
+    )
+    return found
+
+
 def layout_choice(state: State, node_id: str, backends: Mapping[str, Backend]) -> list:
     """Return the choice of a group node's layout template, when its group declares several (else nothing)."""
     node = index(state).get(node_id)

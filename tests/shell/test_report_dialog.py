@@ -60,6 +60,7 @@ def test_the_dialog_lists_the_app_pages_in_the_order_of_their_areas(pages):
     assert response["ck-report-title"]["value"] == "Detail"
     # every tile once, under the first app page that places it
     assert _labels(response) == [
+        ("walk-7", "Overview › Context"),  # noqa: RUF001
         ("walk-2", "Overview › Level"),  # noqa: RUF001 - the separator users see
         ("walk-4", "Overview › Summary"),  # noqa: RUF001
         ("walk-3", "Detail › Growth"),  # noqa: RUF001

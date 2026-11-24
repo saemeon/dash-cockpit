@@ -27,11 +27,47 @@ from dash_cockpit import grid, palette, presets
 # the series group with a reference: another series group to compare with (its id, or
 # "" for none; the choices come from the state)
 COMPARE = {"key": "compare", "label": "Compare with", "kind": "ref", "default": ""}
+
+
+def context(values: dict, context: dict) -> list[dict]:
+    """Say what the pages show: one line of text, the same for every value."""
+    return [
+        {
+            "kind": "text",
+            "data": "A random walk on four pages: overview, detail, board and baseline.",
+        }
+    ]
+
+
+# a line of context above the overview: no frame, no controls, and no key to own, so
+# it has no settings (the palette lists none); its long description scrolls in the (i)
+CONTEXT = {
+    "label": "Context",
+    "run": context,
+    "chrome": False,
+    "ownable": [],
+    "description": (
+        "The scenario is a synthetic random walk. Each month, the level grows by the "
+        "trend and by Gaussian noise with the volatility you choose; the seed fixes "
+        "the noise, so the same settings give the same series.\n\n"
+        "The overview shows the level and a summary of the growth. The detail page "
+        "adds the distribution of the monthly growth. The board shows the same tiles "
+        "in a layout grid that you can edit: unlock it, then move and resize the "
+        "tiles; the copied link keeps their places.\n\n"
+        "The baseline is a second series group without a trend. The scenario is "
+        "compared with it while \"Compare with\" names it: the summary then shows "
+        "the last level of both, and the baseline's controls show in the sidebar "
+        "under the scenario's.\n\n"
+        "Every tile's settings open on its gear, in a drawer or docked on the right. "
+        "Ctrl+K or Cmd+K opens the command palette."
+    ),
+}
 SCENARIO = {
     **BACKEND,
     "groups": {
         "series": {**BACKEND["groups"]["series"], "controls": [*SERIES, COMPARE]}
     },
+    "views": {**BACKEND["views"], "context": CONTEXT},
 }
 
 START = {
@@ -80,6 +116,13 @@ START = {
             "parent": "walk-5",
             "values": {},
         },
+        {
+            "id": "walk-7",
+            "backend": "walk",
+            "view": "context",
+            "parent": "walk-1",
+            "values": {},
+        },
     ],
 }
 # the pages say where tiles go; the group says what they share: the level is on both
@@ -87,8 +130,8 @@ PAGES = [
     {
         "id": "overview",
         "label": "Overview",
-        "template": ["level summary"],
-        "place": {"walk-2": "level", "walk-4": "summary"},
+        "template": ["context context", "level summary"],
+        "place": {"walk-7": "context", "walk-2": "level", "walk-4": "summary"},
     },
     {
         "id": "detail",

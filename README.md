@@ -392,7 +392,8 @@ Example: `examples/random_walk/app.py` (files in `presets/` there, or the folder
 adds a "Commands" button to the header. It, Ctrl+K or Cmd+K opens a searchable list:
 
 - Pages: go to each page;
-- Tiles: open the settings of each tile on the page shown;
+- Tiles: open the settings of each tile on the page shown (not of a tile whose settings
+  would be empty: no control, no layout choice, no group key to own);
 - Actions: copy the link, toggle the sidebar or the settings, choose the colour scheme,
   and the report dialog (with the report plug-in);
 - Presets (with the presets plug-in): open the dialog, or load a preset.

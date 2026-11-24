@@ -50,7 +50,7 @@ def test_the_reference_is_drawn_chosen_and_followed():
         next(n for n in changed["nodes"] if n["id"] == "walk-5")["values"]["trend"]
         == 0.5
     )
-    assert set(browser.router(changed, resolved)) == {"walk-2", "walk-4"}
+    assert set(browser.router(changed, resolved)) == {"walk-2", "walk-4", "walk-7"}
     # no reference: the baseline leaves the sidebar, the level draws one line
     alone = browser.sync(
         state,
