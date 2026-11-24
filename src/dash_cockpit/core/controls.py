@@ -9,7 +9,7 @@ import json
 import math
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 
 Value = str | int | float | bool | None | list | dict
 Condition = tuple[str | frozenset[str], tuple]
@@ -156,18 +156,12 @@ def controls_of(spec: Iterable["Control | Mapping"]) -> list[Control]:
                 f"control {item.key!r}: help is text of at most {MAX_HELP} characters"
             )
         options = None if item.options is None else tuple(_pairs(item.options))
-        found.append(
-            Control(**{**_asdict(item), "options": options, "when": _when(item.when)})
-        )
+        found.append(replace(item, options=options, when=_when(item.when)))
     keys = [c.key for c in found]
     twice = sorted({k for k in keys if keys.count(k) > 1})
     if twice:
         raise ValueError(f"control keys used twice: {twice}")
     return found
-
-
-def _asdict(control: Control) -> dict:
-    return {name: getattr(control, name) for name in _FIELDS}
 
 
 def _pairs(options: Sequence | Mapping) -> list[tuple[Value, str]]:

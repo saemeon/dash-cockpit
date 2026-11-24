@@ -12,6 +12,7 @@ from collections.abc import Callable, Mapping
 from typing import cast
 
 from dash import dcc, html
+from dash.development.base_component import Component
 
 from dash_cockpit.core.elements import CONTAINERS, MAX_NESTING, Element
 from dash_cockpit.kit.ids import cid
@@ -144,7 +145,7 @@ def _container(
     depth: int,
     theme: str | None = None,
     taken: set | None = None,
-    info: Callable[[str], object] | None = None,
+    info: Callable[[str], Component] | None = None,
 ) -> object:
     """Return a container's parts side by side (``columns``, in proportion to its ``widths``) or one under the other (``stack``), each drawn by ``render``."""
     data, kind = element.get("data"), element["kind"]
@@ -236,7 +237,7 @@ def render(
     prefix: str = "",
     theme: str | None = None,
     taken: set | None = None,
-    info: Callable[[str], object] | None = None,
+    info: Callable[[str], Component] | None = None,
 ) -> object:
     """Return an element's component with its title, caption and ``info``; a note for an unknown kind or a renderer that fails.
 
@@ -358,7 +359,7 @@ def render_elements(
     *,
     renderers: Mapping[str, Callable] = RENDERERS,
     theme: str | None = None,
-    info: Callable[[str], object] | None = None,
+    info: Callable[[str], Component] | None = None,
 ) -> list:
     """Return the components of a node's elements, in order (``theme``, ``info``: as ``render``'s)."""
     taken: set = set()

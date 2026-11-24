@@ -10,6 +10,7 @@ import types
 from collections.abc import Callable, Mapping
 
 from dash import dcc, html
+from dash.development.base_component import Component
 
 from dash_cockpit.core.controls import Control, Value, default, options
 from dash_cockpit.kit.ids import cid
@@ -167,7 +168,7 @@ def control_box(
     *,
     shown: bool = True,
     components: Mapping[str, Callable] = COMPONENTS,
-    info: Callable[[str], object] = info_mark,
+    info: Callable[[str], Component] = info_mark,
 ) -> html.Div:
     """Return a control with its label (a switch and an action are their own), at a value (None: its default); its ``help``, if any, as an (i) beside the label.
 
