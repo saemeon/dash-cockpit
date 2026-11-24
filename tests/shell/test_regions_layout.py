@@ -224,3 +224,17 @@ def test_the_settings_icon_is_filled_only_while_the_settings_panel_shows():
     (key,) = [k for k in app.callback_map if "ck-ico-left.className" in k]
     inputs = {(i["id"], i["property"]) for i in app.callback_map[key]["inputs"]}
     assert ("ck-aside-panel", "style") in inputs
+
+
+def test_the_regions_example_draws_each_region_and_the_page_icons():
+    from shell_helpers import load_example
+
+    app = load_example("regions").app
+    browser = Browser(app)
+    state = browser.hydrate("")["ck-state"]["data"]
+    drawn = browser.page(state, "/compare")
+    assert {n for n, _ in _controls(drawn["ck-top"]["children"])} == {"walk-1"}
+    assert {n for n, _ in _controls(drawn["ck-bottom"]["children"])} == {"walk-4"}
+    assert {n for n, _ in _controls(drawn["ck-right"]["children"])} == {"walk-7"}
+    assert _controls(drawn["ck-navbar"]["children"]) == []
+    assert "⚖" in json.dumps(drawn["ck-nav-rail"]["children"], ensure_ascii=False)

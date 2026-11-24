@@ -115,6 +115,9 @@ panel shut, `"right"` the aside as a rail; the top band does not collapse). The
 viewer's choice for the sidebar and the bottom panel is kept in the browser
 (`localStorage`), never in links, and wins on the next visit.
 
+Example: `examples/random_walk/regions.py` (a group in each of top, bottom and right,
+page icons, the bottom panel shut at first).
+
 Regions are app data, like `pages=`: the backend, the state and the saved formats do
 not know them. `build` raises on an id the start state lacks, a tile, an unknown
 region, or a region in `collapsed` that cannot collapse; a link that drops the node is
