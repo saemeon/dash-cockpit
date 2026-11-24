@@ -45,7 +45,7 @@ class _Figures:
 
 
 def element_html(element: object, figures: _Figures, depth: int = 0) -> str:
-    """Return the HTML of one element: a figure placeholder, a table, a text or a note."""
+    """Return the HTML of one element: a figure placeholder, a table, a text or a note, with its title, caption and ``info`` (text under it)."""
     if not isinstance(element, Mapping):
         return '<p class="ck-story-note">An element that cannot be read.</p>'
     kind = element.get("kind")
@@ -83,6 +83,10 @@ def element_html(element: object, figures: _Figures, depth: int = 0) -> str:
     bottom = (
         f'<p class="ck-story-note">{html.escape(str(caption))}</p>' if caption else ""
     )
+    # the screen's (i): the text under the element
+    info = element.get("info")
+    if isinstance(info, str) and info:
+        bottom += f'<p class="ck-story-info">{html.escape(info)}</p>'
     return top + body + bottom
 
 
