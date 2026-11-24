@@ -29,16 +29,21 @@ ENTRIES = "ck-palette-entries"
 RUN = "ck-palette-run"
 
 #: In the index page: Ctrl+K or Cmd+K opens the dialog (and keeps the browser's own
-#: use of the keys away).
+#: use of the keys away); Escape in the list closes it (the list's always open
+#: dropdown takes Escape before the modal sees it).
 SHORTCUT = """<script>
 document.addEventListener("keydown", function (e) {
-  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || (e.key || "").toLowerCase() !== "k") { return; }
   const dc = window.dash_clientside;
   if (!dc || !dc.set_props) { return; }
+  if (e.key === "Escape" && e.target && e.target.id === "__SELECT__") {
+    dc.set_props("__MODAL__", {opened: false});
+    return;
+  }
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || (e.key || "").toLowerCase() !== "k") { return; }
   e.preventDefault();
   dc.set_props("__MODAL__", {opened: true});
-});
-</script>""".replace("__MODAL__", MODAL)
+}, true);
+</script>""".replace("__MODAL__", MODAL).replace("__SELECT__", SELECT)
 
 #: In the browser: the header button opens the dialog.
 OPEN = """
@@ -84,7 +89,7 @@ def button() -> dmc.Button:
         n_clicks=0,
         variant="default",
         size="xs",
-        rightSection=dmc.Kbd("Ctrl K", size="xs"),
+        rightSection=dmc.Kbd("Ctrl K", size="xs", style={"whiteSpace": "nowrap"}),
         **{"aria-label": "Command palette (Ctrl+K, Cmd+K)"},
     )
 

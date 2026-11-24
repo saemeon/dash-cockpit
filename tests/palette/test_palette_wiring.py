@@ -52,6 +52,8 @@ def test_the_palette_has_a_header_button_a_dialog_and_a_shortcut():
     # Ctrl+K and Cmd+K open the dialog, from the index page's head
     assert "keydown" in app.index_string and "metaKey" in app.index_string
     assert ui.MODAL in app.index_string
+    # Escape in the list closes it
+    assert "Escape" in app.index_string and ui.SELECT in app.index_string
 
 
 def test_without_the_plugin_there_is_no_palette():

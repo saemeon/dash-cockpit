@@ -156,3 +156,12 @@ def test_the_presets_plugin_offers_its_presets_and_loads_one():
     assert load[0]["label"].startswith("Load preset: ") and "calm" in load[0]["label"]
     new, note = cmd.run(cockpit, None, "/", load[0]["value"])
     assert new == actions.load(store, chosen)[0] and note.startswith("Loaded: ")
+
+
+def test_the_report_plugin_offers_its_dialog():
+    pytest.importorskip("dash_reportbuilder")
+    from dash_cockpit import report
+
+    cockpit, state = _cockpit(report=report.plugin())
+    found = _by_value(cmd.commands(cockpit, state, "/"))
+    assert found["report:open"]["click"] == "ck-report"

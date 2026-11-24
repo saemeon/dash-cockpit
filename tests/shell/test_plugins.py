@@ -72,7 +72,7 @@ def test_a_plugin_has_its_head_header_dialogs_and_callbacks():
     assert set(probe.cockpits[0].backends) == {"b"}
 
 
-@pytest.mark.parametrize("keyword", ["grid", "report", "presets"])
+@pytest.mark.parametrize("keyword", ["grid", "report", "presets", "palette"])
 def test_build_refuses_what_is_not_a_plugin(keyword):
     with pytest.raises(ValueError, match=f"{keyword} is a plug-in"):
         dash_cockpit.build(BACKEND, title="T", **{keyword: object()})
