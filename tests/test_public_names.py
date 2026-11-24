@@ -10,6 +10,7 @@ PACKAGES = [
     "dash_cockpit.kit",
     "dash_cockpit.shell",
     "dash_cockpit.grid",
+    "dash_cockpit.palette",
     "dash_cockpit.presets",
     "dash_cockpit.story",
 ]

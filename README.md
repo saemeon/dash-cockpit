@@ -386,10 +386,55 @@ Example: `examples/random_walk/app.py` (files in `presets/` there, or the folder
 `tests/presets/` and the preset import tests in `tests/test_imports.py`; the shell's
 `presets=` option may stay.
 
+## Command palette (optional)
+
+`dash_cockpit.palette` is a plug-in of the shell: `build(..., palette=palette.plugin())`
+adds a "Commands" button to the header. It, Ctrl+K or Cmd+K opens a searchable list:
+
+- Pages: go to each page;
+- Tiles: open the settings of each tile on the page shown;
+- Actions: copy the link, toggle the sidebar or the settings, choose the colour scheme,
+  and the report dialog (with the report plug-in);
+- Presets (with the presets plug-in): open the dialog, or load a preset.
+
+Type to search; the arrow keys move; Enter runs the command; Escape closes the list.
+
+A command is a mapping: `value` (unique), `label`, `group` (the heading it is listed
+under) and exactly one action:
+
+- `"click": id`: the browser clicks the component with this id (a string or a dict id);
+- `"set": [id, property, value]`: the browser sets a property;
+- `"run": function(state) -> (state or None, note)`: the server runs it; the state
+  replaces the state store (None: no change), the note shows in the header.
+
+A project adds its own commands with `palette.plugin(commands=function(state) -> list)`.
+Another plug-in adds commands with a method `commands(state)` that returns such a list;
+the palette asks each plug-in of `build` that has one (the presets and report plug-ins
+do). A command that is not valid is left out and logged. Example:
+`examples/random_walk/pages.py`.
+
+```python
+from dash_cockpit import palette
+
+
+def mine(state):
+    return [
+        {
+            "value": "help",
+            "label": "Open the help",
+            "group": "Project",
+            "set": ["ck-url", "pathname", "/help"],
+        }
+    ]
+
+
+dash_cockpit.build(BACKEND, title="Scenario", palette=palette.plugin(commands=mine))
+```
+
 ## Plug-ins
 
-`build` takes three optional plug-ins, one keyword each: `grid=`, `report=` and
-`presets=`. The shell imports none of them (a test checks it). A plug-in is an object
+`build` takes four optional plug-ins, one keyword each: `grid=`, `report=`,
+`presets=` and `palette=`. The shell imports none of them (a test checks it). A plug-in is an object
 with four methods (`shell.plugins.Plugin`), each called once at build:
 
 - `head()`: HTML put into the index page's head (CSS, scripts), or `""`;
@@ -402,7 +447,8 @@ with four methods (`shell.plugins.Plugin`), each called once at build:
 The layout grid also has `pages`, `unavailable` and `draw(...)`
 (`shell.plugins.GridPlugin`). Every callback of a plug-in reads the state store
 `ck-state`; one that writes it sends `kit.patch.changes(state, changed)`, a
-`dash.Patch` of the nodes it changes.
+`dash.Patch` of the nodes it changes. A plug-in may also have `commands(state)`: its
+entries in the command palette.
 
 ## References
 
@@ -664,6 +710,7 @@ to_html(steps, "story.html", backends=BACKEND, title="Oil")  # plotly="inline": 
 - `dash_cockpit.grid`: the layout grid, a plug-in of the shell (extra `grid`).
 - `dash_cockpit.presets`: named presets and their dialog, a plug-in of the shell; its
   stores and actions import no Dash.
+- `dash_cockpit.palette`: the command palette, a plug-in of the shell.
 - `dash_cockpit.story`: stories as a Dash page or one HTML file; its core and the HTML
   file import no Dash.
 
