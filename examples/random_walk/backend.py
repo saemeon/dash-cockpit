@@ -24,6 +24,7 @@ SERIES = [
         "min": 0,
         "max": 999,
         "step": 1,
+        "help": "The start of the random numbers: the same seed gives the same walk.",
     },
     {
         "key": "months",
@@ -42,6 +43,7 @@ SERIES = [
         "min": -1.0,
         "max": 1.0,
         "step": 0.1,
+        "help": "The growth the level has each month on average, before the noise.",
     },
     {
         "key": "noise",
@@ -51,10 +53,19 @@ SERIES = [
         "min": 0.0,
         "max": 5.0,
         "step": 0.5,
+        "help": "The standard deviation of the monthly growth around the trend.",
     },
     {"key": "reset", "label": "Reset", "kind": "action"},
 ]
-LINE = [{"key": "log", "label": "Log scale", "kind": "switch", "default": False}]
+LINE = [
+    {
+        "key": "log",
+        "label": "Log scale",
+        "kind": "switch",
+        "default": False,
+        "help": "On: equal steps on the axis are equal growth rates.",
+    }
+]
 GROWTH = [
     {
         "key": "bins",
@@ -116,6 +127,7 @@ def line(values: dict, context: dict) -> list[dict]:
             "data": json.loads(fig.to_json()),
             "title": "Level",
             "table": table,
+            "info": "One point per month. The level starts at 100.",
         }
     ]
 
@@ -135,6 +147,7 @@ def growth(values: dict, context: dict) -> list[dict]:
         "data": json.loads(fig.to_json()),
         "title": "Month-on-month growth",
         "table": table,
+        "info": "Each bar counts the months whose growth falls in its bin.",
     }
     return [figure]
 
@@ -160,6 +173,7 @@ def summary(values: dict, context: dict) -> list[dict]:
             "kind": "table",
             "data": {"columns": ["measure", "value"], "rows": rows},
             "title": "Summary",
+            "info": "Growth is the change of the level from one month to the next.",
         },
         {
             "kind": "text",
@@ -213,7 +227,16 @@ BACKEND = {
                 },
             ],
         },
-        "growth": {"label": "Growth", "run": growth, "controls": GROWTH},
-        "summary": {"label": "Summary", "run": summary},
+        "growth": {
+            "label": "Growth",
+            "run": growth,
+            "controls": GROWTH,
+            "description": "The distribution of the monthly growth of the level.",
+        },
+        "summary": {
+            "label": "Summary",
+            "run": summary,
+            "description": "The last level and the mean and spread of the monthly growth.",
+        },
     },
 }

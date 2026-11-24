@@ -157,13 +157,17 @@ def test_unknown_tiles_in_a_recipe_are_dropped_with_a_note(default_recipe):
 def test_elements_heading_then_the_export_elements(default_recipe, backends):
     items, notes = report.elements(default_recipe, backends)
     kinds = [type(i).__name__ for i in items]
+    # each tile: its heading, its view's description; each element its info under it
     assert kinds == [
-        "HeadingElement", "FigureElement",
-        "HeadingElement", "FigureElement",
-        "HeadingElement", "TableElement", "ParagraphElement",
+        "HeadingElement", "ParagraphElement", "FigureElement", "ParagraphElement",
+        "HeadingElement", "ParagraphElement", "FigureElement", "ParagraphElement",
+        "HeadingElement", "ParagraphElement", "TableElement", "ParagraphElement",
+        "ParagraphElement",
     ]  # fmt: skip
     assert notes == []
-    table = items[5]
+    assert items[1].text.startswith("The level over time")
+    assert items[3].text == "One point per month. The level starts at 100."
+    table = items[10]
     assert table.headers == ["measure", "value"] and all(
         isinstance(c, str) for row in table.rows for c in row
     )
@@ -178,7 +182,9 @@ def test_a_failing_tile_is_a_note_at_the_end(backends, default_recipe):
     items, notes = report.elements(report.read(recipe)[0], backends)
     assert [type(i).__name__ for i in items] == [
         "HeadingElement",
+        "ParagraphElement",
         "TableElement",
+        "ParagraphElement",
         "ParagraphElement",
     ]
     assert len(notes) == 1 and notes[0].startswith("gone: Not available")

@@ -43,6 +43,8 @@ body.ck-story-page { margin: 0; background: var(--ck-story-paper); }
 .ck-story-panel table { border-collapse: collapse; font-size: 0.9rem; }
 .ck-story-panel th, .ck-story-panel td { padding: 0.2rem 0.6rem; border-bottom: 1px solid #ddd; text-align: left; }
 .ck-story-note { color: var(--ck-story-muted); }
+/* an element's info: the text under it (the cockpit's (i)) */
+.ck-story-info, .ck-story .ck-info { color: var(--ck-story-muted); font-size: 0.9rem; margin: 0; flex: 0 0 auto; }
 .ck-story-message { position: absolute; z-index: 2; top: 0; left: 0; right: 0; margin: 0; padding: 0.6rem 0.8rem; background: #fff4e5; border: 1px solid #e8c48a; border-radius: 4px; }
 .ck-story-morph { position: absolute; inset: 0; visibility: hidden; }
 

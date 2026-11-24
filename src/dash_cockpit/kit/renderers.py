@@ -13,6 +13,7 @@ from collections.abc import Callable, Mapping
 from typing import cast
 
 from dash import dcc, html
+from dash.development.base_component import Component
 
 from dash_cockpit.core.elements import CONTAINERS, MAX_NESTING, Element, without_detail
 from dash_cockpit.kit.ids import cid
@@ -23,6 +24,13 @@ NOTE_STYLE = {
     "color": "var(--mantine-color-dimmed, #868e96)",
     "fontSize": "0.85em",
     "margin": "4px 0",
+}
+#: The style of an element's head: its title, and its (i) at the right end.
+HEAD_STYLE = {
+    "display": "flex",
+    "alignItems": "flex-start",
+    "justifyContent": "space-between",
+    "gap": "4px",
 }
 #: The background colours of a light template (plotly's default and white ones).
 LIGHT = {None, "white", "#fff", "#ffffff", "rgb(255,255,255)", "rgb(255, 255, 255)"}
@@ -177,6 +185,7 @@ def _container(
     theme: str | None = None,
     taken: set | None = None,
     details: bool = False,
+    info: Callable[[str], Component] | None = None,
 ) -> object:
     """Return a container's parts side by side (``columns``, in proportion to its ``widths``) or one under the other (``stack``), each drawn by ``render``."""
     data, kind = element.get("data"), element["kind"]
@@ -195,6 +204,7 @@ def _container(
                 theme=theme,
                 taken=taken,
                 details=details,
+                info=info,
             )
             for j, e in enumerate(items)
         ]
@@ -269,8 +279,9 @@ def render(
     theme: str | None = None,
     taken: set | None = None,
     details: bool = False,
+    info: Callable[[str], Component] | None = None,
 ) -> object:
-    """Return an element's component with its title and caption; a note for an unknown kind or a renderer that fails.
+    """Return an element's component with its title, caption and ``info``; a note for an unknown kind or a renderer that fails.
 
     Parameters
     ----------
@@ -296,6 +307,10 @@ def render(
         suffix ``~2``, ``~3``, ..., so no two components share an id. Filled in place.
     details
         If True, a renderer that fails gives its traceback folded under the note.
+    info
+        The function that draws an element's ``info`` as an (i) in its head, beside
+        its title: ``info(text) -> component``. None: the text under the element (as
+        in an export).
     """
     if taken is None:
         taken = set()
@@ -340,7 +355,9 @@ def render(
         ):
             element = dark(cast("Element", element))
         component = (
-            _container(element, id_, renderers, depth, theme, taken, details)
+            _container(
+                element, id_, renderers, depth, theme, taken, details=details, info=info
+            )
             if contains
             else renderers[kind](element, id_)
         )
@@ -356,19 +373,32 @@ def render(
             failed["detail"] = traceback.format_exc()
         return _note(failed, id_)
     parts = []
-    if element.get("title"):
-        parts.append(
+    text = element.get("info")
+    text = text if isinstance(text, str) and text else None
+    title = (
+        [
             html.Div(
                 str(element["title"]),
                 className="ck-title",
                 style={"fontWeight": 600, "marginBottom": "4px"},
             )
-        )
+        ]
+        if element.get("title")
+        else []
+    )
+    if text is not None and info is not None:
+        # the (i) at the head's right end, beside the title if there is one
+        style = {**HEAD_STYLE, **({} if title else {"justifyContent": "flex-end"})}
+        parts.append(html.Div([*title, info(text)], className="ck-head", style=style))
+    else:
+        parts += title
     parts.append(component)
     if element.get("caption"):
         parts.append(
             html.Div(str(element["caption"]), className="ck-caption", style=NOTE_STYLE)
         )
+    if text is not None and info is None:
+        parts.append(html.Div(text, className="ck-info", style=NOTE_STYLE))
     return html.Div(parts, className=f"ck-element ck-{element['kind']}")
 
 
@@ -379,13 +409,21 @@ def render_elements(
     renderers: Mapping[str, Callable] = RENDERERS,
     theme: str | None = None,
     details: bool = False,
+    info: Callable[[str], Component] | None = None,
 ) -> list:
-    """Return the components of a node's elements, in order (``theme``: the colour scheme, as ``render``'s; ``details``: if True, a note's error is folded under it, else left out)."""
+    """Return the components of a node's elements, in order (``theme``, ``info``: as ``render``'s; ``details``: if True, a note's error is folded under it, else left out)."""
     taken: set = set()
     shown = elements if details else [without_detail(e) for e in elements]
     drawn = [
         render(
-            e, node, i, renderers=renderers, theme=theme, taken=taken, details=details
+            e,
+            node,
+            i,
+            renderers=renderers,
+            theme=theme,
+            taken=taken,
+            details=details,
+            info=info,
         )
         for i, e in enumerate(shown)
     ]

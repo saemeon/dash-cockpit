@@ -10,7 +10,7 @@ from dash import Dash, _dash_renderer, dcc, html
 from dash_cockpit.core.backend import Backend, Lazy, as_backend, as_lazy
 from dash_cockpit.core.saved import read_state
 from dash_cockpit.core.state import start_state
-from dash_cockpit.shell import callbacks, clientside, nav, panels, style
+from dash_cockpit.shell import callbacks, clientside, nav, panels, style, tile
 from dash_cockpit.shell.backends import Backends
 from dash_cockpit.shell.context import Cockpit
 from dash_cockpit.shell.export import Exporters
@@ -217,7 +217,7 @@ def layout(options: Options, failures: Mapping[str, str]) -> dmc.MantineProvider
                 [
                     html.Div(
                         html.Div(
-                            dmc.ActionIcon("⚙", id="ck-aside-open", n_clicks=0, variant="subtle", color="gray", **{"aria-label": "Open settings"}),
+                            dmc.ActionIcon(tile.icon("settings"), id="ck-aside-open", n_clicks=0, variant="subtle", color="gray", **{"aria-label": "Open settings"}),
                             style={"display": "flex", "justifyContent": "center", "paddingTop": "8px"},
                         ),
                         id="ck-aside-rail", style=panels.HIDDEN,

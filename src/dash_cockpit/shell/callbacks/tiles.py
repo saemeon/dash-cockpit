@@ -16,6 +16,7 @@ from dash_cockpit.kit.renderers import render_elements
 from dash_cockpit.shell import clientside
 from dash_cockpit.shell.context import Cockpit
 from dash_cockpit.shell.deployment import deployment
+from dash_cockpit.shell.tile import info_button
 
 
 def register_tiles(app: Dash, cockpit: Cockpit) -> None:
@@ -72,7 +73,12 @@ def register_tiles(app: Dash, cockpit: Cockpit) -> None:
         # an error's traceback only where Dash shows its own: an app run with debug
         details = flask.has_app_context() and bool(flask.current_app.debug)
         return render_elements(
-            found_elements, node_id, renderers=elements, theme=scheme, details=details
+            found_elements,
+            node_id,
+            renderers=elements,
+            theme=scheme,
+            details=details,
+            info=info_button,
         )
 
     # each answer into the tile's result; the browser shows it only for the current hash

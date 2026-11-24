@@ -293,7 +293,11 @@ class Browser:
             if k.startswith("..ck-drawer.opened") and "ck-open.data" in k
         )
         ids = [cid(n, "menu", "settings") for n in (menus or [node])]
-        inputs = [[item(m, "n_clicks", 1 if m["node"] == node else 0) for m in ids]]
+        # the tiles' settings buttons, then their menus' "Settings" (none clicked)
+        inputs = [
+            [item(m, "n_clicks", 1 if m["node"] == node else 0) for m in ids],
+            [],
+        ]
         outputs = [
             *(item(i, p, out=True) for i, p in PANEL),
             item("ck-open", "data", out=True),

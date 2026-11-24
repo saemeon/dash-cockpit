@@ -9,7 +9,7 @@ import json
 import math
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 
 Value = str | int | float | bool | None | list | dict
 Condition = tuple[str | frozenset[str], tuple]
@@ -45,6 +45,8 @@ UPDATEMODES = ("mouseup", "drag")
 JSON_SIZE = 10_000
 #: The deepest nesting of a ``json`` control's value (an object in a list: 2).
 JSON_DEPTH = 6
+#: The longest ``help`` of a control, in characters.
+MAX_HELP = 2000
 
 
 @dataclass(frozen=True)
@@ -89,6 +91,10 @@ class Control:
     validate
         A ``json`` control's: ``validate(value) -> problem or None``, after the checks
         of shape and size; a problem (or an exception) gives the default and a note.
+    help
+        Plain text that explains the control to a reader, at most ``MAX_HELP``
+        characters; the shell shows it in an (i) popover beside the label. Empty: no
+        (i).
     """
 
     key: str
@@ -105,6 +111,7 @@ class Control:
     updatemode: str = "mouseup"
     hidden: bool = False
     validate: "Callable[[object], str | None] | None" = None
+    help: str = ""
 
 
 _FIELDS = frozenset(f.name for f in fields(Control))
@@ -115,7 +122,8 @@ def controls_of(spec: Iterable["Control | Mapping"]) -> list[Control]:
 
     Options become ``(value, label)`` pairs, ``when`` a tuple. Raises ``ValueError`` on
     an unknown field, an unknown kind or update mode, a ``hidden`` not a bool, a
-    ``validate`` not a function of a ``json`` control, or a key used twice: a backend's controls are code,
+    ``validate`` not a function of a ``json`` control, a ``help`` not text of at
+    most ``MAX_HELP`` characters, or a key used twice: a backend's controls are code,
     checked once at set-up.
     """
     found = []
@@ -143,19 +151,17 @@ def controls_of(spec: Iterable["Control | Mapping"]) -> list[Control]:
             raise ValueError(
                 f"control {item.key!r}: validate is a function, of a json control"
             )
+        if not isinstance(item.help, str) or len(item.help) > MAX_HELP:
+            raise ValueError(
+                f"control {item.key!r}: help is text of at most {MAX_HELP} characters"
+            )
         options = None if item.options is None else tuple(_pairs(item.options))
-        found.append(
-            Control(**{**_asdict(item), "options": options, "when": _when(item.when)})
-        )
+        found.append(replace(item, options=options, when=_when(item.when)))
     keys = [c.key for c in found]
     twice = sorted({k for k in keys if keys.count(k) > 1})
     if twice:
         raise ValueError(f"control keys used twice: {twice}")
     return found
-
-
-def _asdict(control: Control) -> dict:
-    return {name: getattr(control, name) for name in _FIELDS}
 
 
 def _pairs(options: Sequence | Mapping) -> list[tuple[Value, str]]:

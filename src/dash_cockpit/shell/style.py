@@ -71,12 +71,40 @@ def _icon(divider: int, fill: int | None) -> str:
     return f'url("data:image/svg+xml,{quote(svg)}")'
 
 
-#: The CSS of the header's layout icons (like VS Code's): a mask in the text colour, so
-#: they follow the colour scheme; ``ck-on`` fills the side that is open.
+def _svg(body: str) -> str:
+    """Return a 16 px line icon of SVG parts (stroked in black, 1 px) as a CSS ``url()``."""
+    svg = (
+        "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'"
+        f" stroke='black'>{body}</svg>"
+    )
+    return f'url("data:image/svg+xml,{quote(svg)}")'
+
+
+def _slider(y: float, knob: float) -> str:
+    """Return one row of the settings icon: a line broken by a ring at ``knob``."""
+    return (
+        f"<path d='M1.5 {y}H{knob - 2}M{knob + 2} {y}H14.5'/>"
+        f"<circle cx='{knob}' cy='{y}' r='1.75'/>"
+    )
+
+
+#: The settings icon: three sliders.
+SETTINGS = _svg(_slider(3.5, 10.5) + _slider(8, 5.5) + _slider(12.5, 9.5))
+#: The info icon: an "i" in a circle.
+INFO = _svg(
+    "<circle cx='8' cy='8' r='6.5'/><path d='M8 7v4.5'/>"
+    "<circle cx='8' cy='4.75' r='0.5' fill='black'/>"
+)
+
+#: The CSS of the header's layout icons (like VS Code's) and the settings and info
+#: icons: a mask in the text colour, so they follow the colour scheme; ``ck-on`` fills
+#: the side that is open.
 ICONS = f"""<style>
 .ck-ico {{ display: inline-block; width: 16px; height: 16px; background: currentColor; -webkit-mask: var(--ck-ico) center / contain no-repeat; mask: var(--ck-ico) center / contain no-repeat; }}
 .ck-ico-left {{ --ck-ico: {_icon(5, None)}; }}
 .ck-ico-left.ck-on {{ --ck-ico: {_icon(5, 2)}; }}
 .ck-ico-right {{ --ck-ico: {_icon(10, None)}; }}
 .ck-ico-right.ck-on {{ --ck-ico: {_icon(10, 10)}; }}
+.ck-ico-settings {{ --ck-ico: {SETTINGS}; }}
+.ck-ico-info {{ --ck-ico: {INFO}; }}
 </style>"""

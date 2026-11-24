@@ -19,11 +19,11 @@ keeps the state in one store and writes it into a link that reproduces the view.
 | Term | Meaning |
 |---|---|
 | backend | views and groups; a `Backend` or a plain mapping with the same keys (it imports nothing of dash-cockpit) |
-| control | one settable value as data (`Control`: select, multiselect, radio, checklist, switch, slider, range, number, action, json, ref); its `section` names the collapsible section it is drawn in; a slider's or range's `updatemode`: `"mouseup"` (default, sent on release) or `"drag"` (sent while it moves, the tiles follow the hand); `hidden=True`: never drawn (not in the navbar or drawer, not offered as "Own"), but held, coerced, written by events and kept in links and presets |
+| control | one settable value as data (`Control`: select, multiselect, radio, checklist, switch, slider, range, number, action, json, ref); its `section` names the collapsible section it is drawn in; a slider's or range's `updatemode`: `"mouseup"` (default, sent on release) or `"drag"` (sent while it moves, the tiles follow the hand); `hidden=True`: never drawn (not in the navbar or drawer, not offered as "Own"), but held, coerced, written by events and kept in links and presets; `help`: plain text for readers, an (i) beside its label (below) |
 | view | `run(values, context) -> list[Element]`, with the tile's own controls (`context`: `node`, `span` in force, `width_px` and `theme` below, `shared` with a group's `prepare`, `reference` (None or the group compared with), and in the app `user`, `locale`, `request_id` when known); optional `description`, `link`, `menu` (the tile menu, below), `on_event`, `export`, `ownable` (the group keys a tile may own; default all), `span` (the tile's width: `1`, `2` or `"full"`, the whole row; default 1), `area` (its area in a layout template; default the view's key), `height` (`"auto"`: at least 280 px, a frameless tile its content's; `"tall"`: at least 560 px; or pixels, 80 to 4000, fixed and scrolled), `chrome` (False: no frame or title bar, the `⋯` menu in the top right corner, shown on hover or focus, faintly on touch screens), `refresh` (seconds between automatic re-runs, below) |
 | group | shared controls; a tile inherits from the groups it sits in, nearest first; optional `prepare(values, context) -> result`: a shared step (below) |
 | node | one entry of the state: a tile (a view) or a group, with its own values and an optional `parent`; a tile's `span` and `area` override its view's, a group's `layout` names its template (all kept in links) |
-| element | `{"kind": "figure" \| "table" \| "text" \| "note", "data": ...}`; containers `columns` and `stack` hold other elements (below) |
+| element | `{"kind": "figure" \| "table" \| "text" \| "note", "data": ...}`; optional `title`, `caption`, `table`, `export_kind`, `info` (plain text for readers, below); containers `columns` and `stack` hold other elements (below) |
 | link | `?s=<token>`: the state, pinned (every value, the group defaults a tile reads outside any group, and the backend version; a tile written under another version shows a note) or sparse ("follow the defaults"); the token compressed (`z.` prefix) when that is shorter; a link over 16,000 characters is refused with a note, never shortened |
 
 Nothing is shared unless a tile sits in a group. A tile may set an inherited key itself ("Own").
@@ -50,8 +50,11 @@ every viewer). Headless: `run_node(..., deployment={"locale": "fr"})`.
 
 ## Tile menu
 
-Every tile's `⚙` opens its settings. Its `⋯` menu offers its view's own items, then
-Refresh, Download and About.
+Every tile's settings button (a flat sliders icon, beside its (i) and its `⋯` menu)
+opens its settings. Its `⋯` menu offers Settings (the same), its view's own items, then
+Refresh, Download and About. The header's layout icons, the settings icon and the (i)
+are line icons drawn as CSS masks in the text colour (`shell.style.ICONS`), so they
+follow light and dark.
 
 - `View.menu`: items `{"id": ..., "label": ..., "href": ...}` (or `MenuItem`; `id`
   matches `ID`, `href` optional). An item with `href` opens the link in a new tab; one
@@ -68,6 +71,35 @@ Refresh, Download and About.
   `description` and `link`, and its backend's title, `description` and `link` (all
   optional; a link is `http://`, `https://` or a path from `/`, else `as_backend`
   raises), each link opening in a new tab: a deep link to the source app.
+
+## Info for readers
+
+Three optional texts explain a cockpit to its readers. Each is plain text in the backend
+declaration, never in a link, preset or recipe.
+
+| Key | Where it is declared | On the screen | In reports and stories |
+|---|---|---|---|
+| `description` | a view | an (i) in the tile's title bar (a frameless tile: in its corner menu) | reports: a paragraph under the tile's heading |
+| `help` | a control (at most 2,000 characters, `MAX_HELP`) | an (i) beside the control's label (a switch, an action: beside the control) | not written |
+| `info` | an element, as the key `"info"` | an (i) in the element's head, beside its title | a paragraph under the element (reports, the story file and page) |
+
+A click on an (i) opens a popover (dash-mantine-components `Popover`); a click elsewhere
+or Escape closes it. Without a text there is no (i). The kit draws no Mantine:
+`kit.control_box(info=)` and `kit.render(info=)` take the function that draws the (i)
+(`info(text) -> component`). The kit's own `info_mark` is a mark with a native tooltip;
+`render` without `info` writes the text under the element, as an export does.
+
+```python
+{
+    "key": "noise",
+    "label": "Noise (%)",
+    "kind": "slider",
+    "min": 0,
+    "max": 5,
+    "help": "The standard deviation of the monthly growth around the trend.",
+}
+{"kind": "figure", "data": fig, "title": "Level", "info": "One point per month."}
+```
 
 ## JSON-valued controls
 
@@ -112,7 +144,7 @@ beside it (the AppShell's aside, 360 px; the page narrows and the tiles' widths
 follow), as the header's "Drawer | Docked" says. The choice is kept in the browser
 (`localStorage`), never in links; switching it while settings are open moves them.
 Docked, the settings collapse (`»`) to a rail on the right (44 px, large windows); the
-rail's `⚙` opens the last node's settings again, and a tile's `⚙` opens its own.
+rail's settings icon opens the last node's settings again, and a tile's opens its own.
 
 ## Light and dark
 
@@ -540,7 +572,8 @@ Rows of controls inside a tile (a slider and a lock per row) are such an element
 kaleido). A recipe names tiles in order with the pinned state they need; each tile runs
 through `run_node(..., export=True)`, and its elements become report elements (figure:
 an image, from the project renderer of its `export_kind` or kaleido; table; text; note:
-a caption). A tile that cannot be shown is listed in a note at the end. Headless:
+a caption). A tile's heading is followed by its view's `description`, an element by its
+`info`, each as a paragraph. A tile that cannot be shown is listed in a note at the end. Headless:
 
 ```python
 from dash_cockpit import report
