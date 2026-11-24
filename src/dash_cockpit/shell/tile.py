@@ -1,4 +1,4 @@
-"""A tile: its frame (title, ``⚙``, ``⋯`` menu), its ``resolved`` store and body, its title and its "About"."""
+"""A tile: its frame (title, (i), ``⚙``, ``⋯`` menu), its ``resolved`` store and body, its title and its "About"; ``info_button``, the shell's (i) popover."""
 
 import hashlib
 import json
@@ -145,6 +145,30 @@ def gear(node_id: str, label: str = "Settings") -> dmc.ActionIcon:
     )
 
 
+def info_button(text: str) -> dmc.Popover:
+    """Return an (i) button that shows a text in a popover: a click opens it, a click elsewhere or Escape closes it."""
+    target = dmc.ActionIcon(
+        "ⓘ",
+        variant="subtle",
+        color="gray",
+        size="sm",
+        className="ck-info-button",
+        **{"aria-label": "About this"},
+    )
+    return dmc.Popover(
+        [
+            dmc.PopoverTarget(target),
+            dmc.PopoverDropdown(
+                dmc.Text(text, size="sm", style={"whiteSpace": "pre-line"})
+            ),
+        ],
+        width=280,
+        position="bottom-end",
+        withArrow=True,
+        shadow="md",
+    )
+
+
 def menu(node_id: str, view: object = None) -> dmc.Menu:
     """Return a tile's ``⋯`` menu: its view's own items (``View.menu``: a link, or an event), then Refresh (runs the tile again), Download and About; its settings open on its ``⚙`` (``gear``)."""
     own = []
@@ -187,7 +211,7 @@ def tile(
     *,
     placed: str | None = None,
 ) -> Component:
-    """Return a tile's frame: title and menu, its ``resolved`` store (filled by the router) and its body (filled by the tile callback); a view without ``chrome``: the menu in a corner and the body.
+    """Return a tile's frame: title, (i) (its view's description, if any) and menu, its ``resolved`` store (filled by the router) and its body (filled by the tile callback); a view without ``chrome``: the menu in a corner and the body.
 
     Parameters
     ----------
@@ -236,12 +260,16 @@ def tile(
         else {}
     )
     inner = html.Div(body, style={"flex": 1, **scroll})
+    # the view's description in an (i), beside the settings and the menu
+    told = (
+        [info_button(view.description)] if view is not None and view.description else []
+    )
     # its id and class: the browser measures its width (``WIDTH_SCRIPT``)
     if not chrome:
         bare = html.Div(
             [
                 html.Div(
-                    dmc.Group([gear(node["id"]), menu(node["id"], view)], gap=2),
+                    dmc.Group([*told, gear(node["id"]), menu(node["id"], view)], gap=2),
                     className="ck-menu",
                 ),
                 store,
@@ -255,7 +283,9 @@ def tile(
     head = dmc.Group(
         [
             dmc.Text(title(node, backends), fw=600, size="sm"),
-            dmc.Group([gear(node["id"]), menu(node["id"], view)], gap=2, wrap="nowrap"),
+            dmc.Group(
+                [*told, gear(node["id"]), menu(node["id"], view)], gap=2, wrap="nowrap"
+            ),
         ],
         justify="space-between",
         wrap="nowrap",

@@ -21,7 +21,7 @@ from dash_cockpit.core.state import (
 from dash_cockpit.kit.components import control_box
 from dash_cockpit.kit.ids import cid
 from dash_cockpit.shell.nav import NAVBAR_BREAKPOINT
-from dash_cockpit.shell.tile import title
+from dash_cockpit.shell.tile import info_button, title
 
 #: The docked settings' width in pixels (the AppShell's aside), and the width of the
 #: rail they collapse to.
@@ -190,6 +190,7 @@ def controls_panel(
                 node_id,
                 values.get(c.key),
                 shown=shown[c.key],
+                info=info_button,
             )
         ]
         for c in controls
@@ -247,6 +248,7 @@ def body(state: State, node_id: str, backends: Mapping[str, Backend]) -> list:
                     with_choices(control, state, node_id, backends),
                     node_id,
                     values.get(control.key),
+                    info=info_button,
                 ),
             ]
             if own

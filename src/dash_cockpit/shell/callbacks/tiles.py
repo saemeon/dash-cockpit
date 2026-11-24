@@ -15,6 +15,7 @@ from dash_cockpit.kit.renderers import render_elements
 from dash_cockpit.shell import clientside
 from dash_cockpit.shell.context import Cockpit
 from dash_cockpit.shell.deployment import deployment
+from dash_cockpit.shell.tile import info_button
 
 
 def register_tiles(app: Dash, cockpit: Cockpit) -> None:
@@ -69,7 +70,11 @@ def register_tiles(app: Dash, cockpit: Cockpit) -> None:
                     )
                 ]
         return render_elements(
-            found_elements, node_id, renderers=elements, theme=scheme
+            found_elements,
+            node_id,
+            renderers=elements,
+            theme=scheme,
+            info=info_button,
         )
 
     # each answer into the tile's result; the browser shows it only for the current hash
