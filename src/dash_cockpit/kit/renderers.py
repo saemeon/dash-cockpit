@@ -356,7 +356,14 @@ def render(
             element = dark(cast("Element", element))
         component = (
             _container(
-                element, id_, renderers, depth, theme, taken, details=details, info=info
+                cast("Element", element),
+                id_,
+                renderers,
+                depth,
+                theme,
+                taken,
+                details=details,
+                info=info,
             )
             if contains
             else renderers[kind](element, id_)
