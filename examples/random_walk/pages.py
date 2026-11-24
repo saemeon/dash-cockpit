@@ -11,6 +11,9 @@ scenario's controls show there on every page, the baseline page too, which place
 of its tiles. A tile's settings open on its gear; docked (the header's choice), they
 collapse to a rail on the right.
 
+Ctrl+K or Cmd+K (or "Commands" in the header) opens the command palette: go to a
+page, open a tile's settings, load a preset, or run one of the header's actions.
+
 Run from this folder: ``uv run python pages.py`` (port from ``PORT``, default 8050).
 """
 
@@ -19,7 +22,7 @@ import os
 from backend import BACKEND, SERIES
 
 import dash_cockpit
-from dash_cockpit import grid
+from dash_cockpit import grid, palette, presets
 
 # the series group with a reference: another series group to compare with (its id, or
 # "" for none; the choices come from the state)
@@ -116,6 +119,9 @@ app = dash_cockpit.build(
     grid=grid.plugin(["board"]),
     page_links="sidebar",
     regions={"walk-1": "left"},
+    # named presets in memory (gone on a restart); Ctrl+K or Cmd+K opens the palette
+    presets=presets.plugin(presets.MemoryStore()),
+    palette=palette.plugin(),
 )
 
 if __name__ == "__main__":
