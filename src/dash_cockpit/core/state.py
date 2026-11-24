@@ -8,6 +8,7 @@ path from a node to its elements, for the screen, downloads and reports.
 import copy
 import logging
 import time
+import traceback
 from collections.abc import Mapping
 from typing import TypedDict, cast
 
@@ -364,8 +365,8 @@ def prepare(
     The result is kept by group node and the values it reads: a change of a key the
     group does not read prepares nothing.
 
-    Never raises: a ``prepare`` that raises gives ``(False, None)`` and its traceback goes
-    to the log; the failure is not kept, so the next call prepares again. A wait for
+    Never raises: a ``prepare`` that raises gives ``(False, traceback text)`` and its
+    traceback goes to the log; the failure is not kept, so the next call prepares again. A wait for
     another thread's ``prepare`` longer than the memo's ``timeout`` gives
     ``(False, None)`` and a log line.
 
@@ -403,7 +404,7 @@ def prepare(
                 group_name,
                 time.strftime("%Y-%m-%dT%H:%M:%S"),
             )
-            return False, None
+            return False, traceback.format_exc()
 
     if memo is None:
         return compute()
@@ -562,8 +563,9 @@ def run_node(
     None).
 
     Never raises: an unknown node, backend or view, a view that raises, or a shared step
-    that fails gives a ``note`` element (the traceback goes to the log); notes from
-    resolving are added as a last ``note``.
+    that fails gives a ``note`` element (the traceback goes to the log, and into the
+    note's ``detail``, drawn only on request); notes from resolving are added as a last
+    ``note``.
 
     Parameters
     ----------
@@ -618,9 +620,11 @@ def run_node(
         ok, context["shared"] = prepare(state, group["id"], backends, memo=memo)
         if not ok:
             label = backend.groups[group["group"]].label
+            failed = context.pop("shared")
             return [
                 note(
-                    f"{group.get('title') or label}: the shared step failed (see the log)."
+                    f"{group.get('title') or label}: the shared step failed (see the log).",
+                    detail=failed if isinstance(failed, str) else None,
                 )
             ]
     context["reference"], ref_notes = reference(state, node_id, backends, memo=memo)
@@ -636,7 +640,12 @@ def run_node(
             node.get("view"),
             time.strftime("%Y-%m-%dT%H:%M:%S"),
         )
-        return [note(f"{view.label}: could not be computed (see the log).")]
+        return [
+            note(
+                f"{view.label}: could not be computed (see the log).",
+                detail=traceback.format_exc(),
+            )
+        ]
     if not isinstance(elements, list):
         logger.error(
             "view returned %s, not a list: node=%s view=%s",

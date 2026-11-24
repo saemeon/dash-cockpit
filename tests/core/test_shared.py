@@ -175,11 +175,14 @@ def test_a_failing_prepare_gives_each_tile_a_note_and_is_logged_once(caplog):
     run_node(state, "b-2", backends, memo=memo)
     assert len(CALLS) == 2
     assert all(
-        f == [{"kind": "note", "data": "G: the shared step failed (see the log)."}]
+        [{k: v for k, v in e.items() if k != "detail"} for e in f]
+        == [{"kind": "note", "data": "G: the shared step failed (see the log)."}]
         for f in found
     )
-    assert "secret" not in repr(found)
-    assert prepare(state, "b-1", backends) == (False, None)
+    # the note carries the traceback of the failed shared step
+    assert all("Traceback" in f[0]["detail"] for f in found)
+    assert "secret" not in repr([[e["data"] for e in f] for f in found])
+    assert prepare(state, "b-1", backends)[0] is False
     assert prepare(state, "b-2", backends) == (False, None)  # a tile: no shared step
 
 

@@ -39,7 +39,8 @@ class Element(_Required, total=False):
     - ``id``: stable within the view, for events (default: its index);
     - ``title``, ``caption``: text around it;
     - ``table``: the data a figure draws (downloads, reports);
-    - ``export_kind``: the project renderer that draws it in house style.
+    - ``export_kind``: the project renderer that draws it in house style;
+    - ``detail``: a note's error traceback (``note``), drawn only on request.
     """
 
     id: str
@@ -47,11 +48,28 @@ class Element(_Required, total=False):
     caption: str
     table: Table
     export_kind: str
+    detail: str
 
 
-def note(text: str) -> Element:
-    """Return a note element: a short message in place of a result."""
-    return {"kind": "note", "data": text}
+def note(text: str, detail: str | None = None) -> Element:
+    """Return a note element: a short message in place of a result, and the error's traceback as ``detail`` when one is given (drawn only on request: ``kit.renderers.render_elements``)."""
+    found: Element = {"kind": "note", "data": text}
+    if detail is not None:
+        found["detail"] = detail
+    return found
+
+
+def without_detail(element: object) -> object:
+    """Return an element without the ``detail`` of its notes, inside containers too."""
+    if not isinstance(element, dict):
+        return element
+    found = {k: v for k, v in element.items() if k != "detail"}
+    if found.get("kind") in CONTAINERS and isinstance(found.get("data"), list):
+        found["data"] = [
+            [without_detail(e) for e in part] if isinstance(part, list) else part
+            for part in found["data"]
+        ]
+    return found
 
 
 def table(columns: list[str], rows: list[list[object]]) -> Table:
@@ -172,6 +190,8 @@ def _check(element: object, kinds: frozenset[str], depth: int) -> list[str]:
         problems += [f"table: {p}" for p in _check_table(found)]
     if kind in ("text", "note") and not isinstance(data, str):
         problems.append(f"a {kind}'s data is not a string")
+    if "detail" in element and not isinstance(element["detail"], str):
+        problems.append("a detail is not a string")
     return problems
 
 

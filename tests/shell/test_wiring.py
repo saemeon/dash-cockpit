@@ -866,3 +866,26 @@ def test_a_drag_slider_is_drawn_so_and_its_moves_are_written(example):
     trend = _control("walk-1", "trend")
     found = browser.sync(state, [(trend, 0.5)], trend)
     assert found["nodes"][0]["values"]["trend"] == 0.5 and browser.rev is None
+
+
+def test_a_failing_view_shows_its_error_folded_only_in_debug(example):
+    def broken(values, context):
+        raise ZeroDivisionError("hidden")
+
+    backend = {
+        **example.BACKEND,
+        "views": {
+            **example.BACKEND["views"],
+            "broken": {"label": "Broken", "run": broken},
+        },
+    }
+    app = dash_cockpit.build(backend, title="T")
+    browser = Browser(app)
+    state = browser.hydrate("")["ck-state"]["data"]
+    broken_id = next(n["id"] for n in state["nodes"] if n.get("view") == "broken")
+    app.server.debug = True
+    try:
+        body = json.dumps(to_json(browser.tile(state, broken_id)))
+    finally:
+        app.server.debug = False
+    assert "Show error" in body and "ZeroDivisionError: hidden" in body

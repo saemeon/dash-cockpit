@@ -2,6 +2,7 @@
 
 from typing import cast
 
+import flask
 from dash import MATCH, Dash, Input, Output, State, ctx, no_update
 
 from dash_cockpit.core.elements import note
@@ -68,8 +69,10 @@ def register_tiles(app: Dash, cockpit: Cockpit) -> None:
                         " request: Refresh later."
                     )
                 ]
+        # an error's traceback only where Dash shows its own: an app run with debug
+        details = flask.has_app_context() and bool(flask.current_app.debug)
         return render_elements(
-            found_elements, node_id, renderers=elements, theme=scheme
+            found_elements, node_id, renderers=elements, theme=scheme, details=details
         )
 
     # each answer into the tile's result; the browser shows it only for the current hash

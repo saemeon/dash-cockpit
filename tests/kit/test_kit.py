@@ -2,6 +2,7 @@
 
 import json
 
+import plotly.utils
 import pytest
 from dash import dcc, html
 
@@ -252,3 +253,26 @@ def test_the_kit_registries_are_read_only():
     assert "chips" not in RENDERERS and "chips" not in COMPONENTS
     merged = with_kinds({"chips": _chips})
     assert merged["chips"] is _chips and merged["text"] is RENDERERS["text"]
+
+
+def test_a_note_shows_its_detail_folded_only_when_asked():
+    noted = {
+        "kind": "note",
+        "data": "V: could not be computed.",
+        "detail": "Traceback: boom",
+    }
+    shown = _text(render_elements([noted], "n", details=True))
+    assert "Show error" in shown and "Traceback: boom" in shown
+    hidden = _text(render_elements([noted], "n"))
+    assert "V: could not be computed." in hidden and "boom" not in hidden
+    # inside a container too
+    nested = {"kind": "stack", "data": [[noted]]}
+    assert "boom" not in _text(render_elements([nested], "n"))
+    # a renderer that fails: its traceback, only when asked
+    broken = {"kind": "table", "data": "not a table"}
+    assert "Traceback" in _text(render_elements([broken], "n", details=True))
+    assert "Traceback" not in _text(render_elements([broken], "n"))
+
+
+def _text(components: list) -> str:
+    return json.dumps(components, cls=plotly.utils.PlotlyJSONEncoder)

@@ -307,3 +307,13 @@ def test_run_node_passes_the_span_and_width_in_the_context(state, backends):
             "reference": None,
         },
     ]
+
+
+def test_a_failing_view_note_carries_its_traceback_as_detail(state, backends):
+    state["nodes"].append(
+        {"id": "walk-6", "backend": "walk", "view": "broken", "values": {}}
+    )
+    (element,) = run_node(state, "walk-6", backends)
+    assert "secret" not in element["data"]
+    assert element["detail"].startswith("Traceback (most recent call last):")
+    assert "secret detail" in element["detail"]

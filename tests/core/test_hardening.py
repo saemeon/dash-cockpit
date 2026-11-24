@@ -218,7 +218,8 @@ def test_a_failed_prepare_is_not_kept():
         return {"ok": True}
 
     backends, memo = _group_backend(flaky), Memo()
-    assert prepare(GROUP_STATE, "m-1", backends, memo=memo) == (False, None)
+    ok, failed = prepare(GROUP_STATE, "m-1", backends, memo=memo)
+    assert not ok and "RuntimeError: down for a moment" in failed
     assert prepare(GROUP_STATE, "m-1", backends, memo=memo) == (True, {"ok": True})
     assert len(calls) == 2
 

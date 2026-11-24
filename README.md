@@ -444,6 +444,12 @@ once, on the first visit of a page that needs it (copying a pinned link loads ev
 backend, and so does building without `start=`); one that raises draws a note on its page
 and is tried again on a visit after 60 seconds (`shell.backends.RETRY`).
 
+A view or shared step that raises draws a short note in its tile, and its traceback goes
+to the log. In an app run with `debug=True` (where Dash shows its own errors), the note
+also has a "Show error" fold-out with the traceback and a copy button. A normal
+`app.run()` shows only the note, since a traceback can show paths or data. Reports and
+stories never show it.
+
 A backend's tests call `dash_cockpit.check_backend(dash_cockpit.as_backend(BACKEND))`.
 
 The example: `examples/random_walk/` (`uv run python app.py`, or `two_series.py` for two

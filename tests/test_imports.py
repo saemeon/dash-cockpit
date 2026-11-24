@@ -268,7 +268,13 @@ LIBRARY = {
     # the kit draws controls; the shell reads their changes and visibility
     "dash_cockpit.core.controls": {"coerce_one", "default", "options", "visible"},
     # the kit draws containers; downloads and reports write nested elements
-    "dash_cockpit.core.elements": {"CONTAINERS", "MAX_NESTING", "flatten"},
+    # the kit draws a note's error only on request (without_detail)
+    "dash_cockpit.core.elements": {
+        "CONTAINERS",
+        "MAX_NESTING",
+        "flatten",
+        "without_detail",
+    },
     # the tiles' memo is keyed by a digest of the request
     "dash_cockpit.core.shared": {"digest"},
     # the preset store and the report reader keep the limits of the saved formats

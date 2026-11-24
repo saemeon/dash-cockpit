@@ -7,13 +7,14 @@ the project's kinds included.
 import functools
 import json
 import logging
+import traceback
 import types
 from collections.abc import Callable, Mapping
 from typing import cast
 
 from dash import dcc, html
 
-from dash_cockpit.core.elements import CONTAINERS, MAX_NESTING, Element
+from dash_cockpit.core.elements import CONTAINERS, MAX_NESTING, Element, without_detail
 from dash_cockpit.kit.ids import cid
 
 logger = logging.getLogger("dash_cockpit")
@@ -99,8 +100,46 @@ def _text(element: Element, id_: dict) -> object:
     return html.P(str(element["data"]), id=id_)
 
 
+#: The style of a note's folded error: the traceback in a small monospace box that scrolls.
+DETAIL_STYLE = {
+    "fontFamily": "var(--mantine-font-family-monospace, monospace)",
+    "fontSize": "0.8em",
+    "whiteSpace": "pre",
+    "overflow": "auto",
+    "maxHeight": "320px",
+    "margin": "4px 0 0",
+    "padding": "8px",
+    "borderRadius": "4px",
+    "background": "var(--mantine-color-default-hover, #f1f3f5)",
+    "color": "var(--mantine-color-text, inherit)",
+}
+
+
 def _note(element: Element, id_: dict) -> object:
-    return html.P(str(element["data"]), id=id_, className="ck-note", style=NOTE_STYLE)
+    text = html.P(str(element["data"]), id=id_, className="ck-note", style=NOTE_STYLE)
+    detail = element.get("detail")
+    if not isinstance(detail, str) or not detail:
+        return text
+    # the error folded under the note, as a browser's own disclosure (no callback)
+    folded = html.Details(
+        [
+            html.Summary("Show error", style={"cursor": "pointer"}),
+            html.Div(
+                [
+                    dcc.Clipboard(
+                        content=detail,
+                        title="Copy error",
+                        style={"position": "absolute", "top": "8px", "right": "8px"},
+                    ),
+                    html.Pre(detail, style=DETAIL_STYLE),
+                ],
+                style={"position": "relative"},
+            ),
+        ],
+        className="ck-error",
+        style={**NOTE_STYLE, "marginTop": 0},
+    )
+    return html.Div([text, folded])
 
 
 def _columns(element: Element, id_: dict) -> object:
@@ -137,6 +176,7 @@ def _container(
     depth: int,
     theme: str | None = None,
     taken: set | None = None,
+    details: bool = False,
 ) -> object:
     """Return a container's parts side by side (``columns``, in proportion to its ``widths``) or one under the other (``stack``), each drawn by ``render``."""
     data, kind = element.get("data"), element["kind"]
@@ -154,6 +194,7 @@ def _container(
                 prefix=f"{id_['key']}.{i}.",
                 theme=theme,
                 taken=taken,
+                details=details,
             )
             for j, e in enumerate(items)
         ]
@@ -227,6 +268,7 @@ def render(
     prefix: str = "",
     theme: str | None = None,
     taken: set | None = None,
+    details: bool = False,
 ) -> object:
     """Return an element's component with its title and caption; a note for an unknown kind or a renderer that fails.
 
@@ -252,6 +294,8 @@ def render(
     taken
         The ``(role, key)`` pairs already drawn in the tile; a key drawn before gets a
         suffix ``~2``, ``~3``, ..., so no two components share an id. Filled in place.
+    details
+        If True, a renderer that fails gives its traceback folded under the note.
     """
     if taken is None:
         taken = set()
@@ -296,7 +340,7 @@ def render(
         ):
             element = dark(cast("Element", element))
         component = (
-            _container(element, id_, renderers, depth, theme, taken)
+            _container(element, id_, renderers, depth, theme, taken, details)
             if contains
             else renderers[kind](element, id_)
         )
@@ -307,7 +351,10 @@ def render(
             id_["key"],
             kind,
         )
-        return _note({"kind": "note", "data": "This element could not be drawn."}, id_)
+        failed: Element = {"kind": "note", "data": "This element could not be drawn."}
+        if details:
+            failed["detail"] = traceback.format_exc()
+        return _note(failed, id_)
     parts = []
     if element.get("title"):
         parts.append(
@@ -331,11 +378,15 @@ def render_elements(
     *,
     renderers: Mapping[str, Callable] = RENDERERS,
     theme: str | None = None,
+    details: bool = False,
 ) -> list:
-    """Return the components of a node's elements, in order (``theme``: the colour scheme, as ``render``'s)."""
+    """Return the components of a node's elements, in order (``theme``: the colour scheme, as ``render``'s; ``details``: if True, a note's error is folded under it, else left out)."""
     taken: set = set()
+    shown = elements if details else [without_detail(e) for e in elements]
     drawn = [
-        render(e, node, i, renderers=renderers, theme=theme, taken=taken)
-        for i, e in enumerate(elements)
+        render(
+            e, node, i, renderers=renderers, theme=theme, taken=taken, details=details
+        )
+        for i, e in enumerate(shown)
     ]
     return drawn
