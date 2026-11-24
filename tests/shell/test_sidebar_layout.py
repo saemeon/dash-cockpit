@@ -344,3 +344,15 @@ def test_the_header_layout_icon_toggles_the_settings_where_the_viewer_chose():
     # no node opened yet: the hint
     hint = click("docked", False, aside(False, rail=True), open_id=None)
     assert hint["ck-aside-title"]["children"] == "Settings"
+
+
+def test_a_page_icon_stands_in_the_rail_for_its_initials():
+    pages = [{**PAGES[0], "icon": "📈"}, PAGES[1]]
+    app = dash_cockpit.build(BACKEND, title="T", start=START, pages=pages)
+    state = Browser(app).hydrate("")["ck-state"]["data"]
+    icons = Browser(app).page(state, "/two")["ck-nav-rail"]["children"]
+    shown = [
+        c["props"]["children"]["props"]["children"]["props"]["children"] for c in icons
+    ]
+    assert shown == ["📈", "Tw"]
+    assert nav.rail([("one", "One")], "one", {"one": "★"})[0].children.label == "One"

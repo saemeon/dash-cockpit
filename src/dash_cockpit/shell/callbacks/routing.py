@@ -95,7 +95,7 @@ def register_routing(app: Dash, cockpit: Cockpit) -> None:
             main,
             nav.stacked(fixed, navbar),
             nav.links(items, current, sidebar=in_sidebar),
-            nav.rail(items, current),
+            nav.rail(items, current, {p.id: p.icon for p in listed if p.icon}),
             signature,
             *(parts for parts, _ in drawn_regions),
         )

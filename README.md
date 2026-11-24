@@ -87,8 +87,8 @@ its JSON (never an editable text box).
 Two layout icons at the right end of the header, like VS Code's, collapse and open the
 sidebar (the page's controls) and the settings (in the drawer or docked, as chosen); an
 icon is filled while its side is open. On a small window a burger opens the sidebar.
-On a large window (open at first) the sidebar collapses to a rail of page icons (56 px: the first
-letters of each page's name, the name on hover, the current page marked); on a small
+On a large window (open at first) the sidebar collapses to a rail of page icons (56 px: each page's `icon`, else the
+first letters of its name; the name on hover, the current page marked); on a small
 one (where it overlays the page; closed at first) it hides. Each is remembered in the
 browser (`localStorage`), never in links. The tiles widen with the room, and their
 measured widths (`context["width_px"]`) follow.
@@ -257,9 +257,10 @@ dash_cockpit.build(
 ```
 
 - `template`: rows of area names, as a group's layout template (one column below
-  62em); `place`: the tiles by node id of the start state, one per area. `build`
-  raises on a page that cannot be read or places a node the start state lacks (or a
-  group).
+  62em); `place`: the tiles by node id of the start state, one per area; `icon`
+  (optional): a short text or an emoji (at most 8 characters) for the sidebar's rail,
+  in place of the label's first letters. `build` raises on a page that cannot be read
+  or places a node the start state lacks (or a group).
 - A tile node may be placed on several pages: one node, the same values on each, and
   one run (the shell keeps each tile's elements by its run inputs, so a tile drawn
   again on another page or back on this one is not run again; Refresh runs it).

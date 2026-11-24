@@ -11,6 +11,10 @@ from dataclasses import dataclass, field
 from dash_cockpit.core.backend import AREA, ID, template_of
 from dash_cockpit.core.state import State, chain, index, is_group
 
+#: The most characters (code points) of a page's icon: a short text or an emoji, which
+#: may be several code points (a flag, a skin tone).
+ICON_SIZE = 8
+
 
 @dataclass(frozen=True)
 class Page:
@@ -33,6 +37,9 @@ class Page:
         The group node the page draws (its tiles, its layout template, its nested
         groups), with no template and no place: the pages of an app without app pages,
         one per top-level group, made by the shell. None: an app page.
+    icon
+        Its icon in the sidebar's rail: a short text or an emoji, at most
+        ``ICON_SIZE`` characters. None: the first letters of its label.
     """
 
     id: str
@@ -40,6 +47,7 @@ class Page:
     template: Sequence[Sequence[str]]
     place: Mapping[str, str] = field(default_factory=dict)
     group: str | None = None
+    icon: str | None = None
 
 
 def _get(obj: object, name: str, fallback: object = None) -> object:
@@ -53,7 +61,8 @@ def as_pages(raw: object) -> tuple[Page, ...]:
 
     Raises ``ValueError`` on an id that does not match ``ID`` or is used twice, a
     template that is not a rectangle of names, a node id that does not match ``ID``, an
-    area the template lacks, or two tiles in one area.
+    area the template lacks, two tiles in one area, or an icon that is not a text of
+    one to ``ICON_SIZE`` characters.
     """
     if isinstance(raw, str | Mapping) or not isinstance(raw, Sequence):
         raise ValueError("pages is a list of pages")
@@ -88,9 +97,22 @@ def as_pages(raw: object) -> tuple[Page, ...]:
                 label=str(label or page_id),
                 template=template,
                 place=dict(place),
+                icon=_icon(page_id, _get(item, "icon")),
             )
         )
     return tuple(found)
+
+
+def _icon(page_id: str, raw: object) -> str | None:
+    """Return a page's icon without the spaces around it; raise ``ValueError`` on one that is not a text of one to ``ICON_SIZE`` characters."""
+    if raw is None:
+        return None
+    icon = raw.strip() if isinstance(raw, str) else ""
+    if not 0 < len(icon) <= ICON_SIZE:
+        raise ValueError(
+            f"page {page_id!r}: icon {raw!r} is not a text of 1 to {ICON_SIZE} characters"
+        )
+    return icon
 
 
 def check_pages(pages: Sequence[Page], state: State) -> list[str]:
