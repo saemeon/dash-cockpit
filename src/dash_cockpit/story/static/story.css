@@ -43,6 +43,7 @@ body.ck-story-page { margin: 0; background: var(--ck-story-paper); }
 .ck-story-panel table { border-collapse: collapse; font-size: 0.9rem; }
 .ck-story-panel th, .ck-story-panel td { padding: 0.2rem 0.6rem; border-bottom: 1px solid #ddd; text-align: left; }
 .ck-story-note { color: var(--ck-story-muted); }
+.ck-story-message { position: absolute; z-index: 2; top: 0; left: 0; right: 0; margin: 0; padding: 0.6rem 0.8rem; background: #fff4e5; border: 1px solid #e8c48a; border-radius: 4px; }
 .ck-story-morph { position: absolute; inset: 0; visibility: hidden; }
 
 /* morph: one chart, no panels */
@@ -51,6 +52,7 @@ body.ck-story-page { margin: 0; background: var(--ck-story-paper); }
 
 /* snap: the page stops at each step */
 html.ck-story-snapping { scroll-snap-type: y mandatory; }
+html.ck-story-snapping.ck-story-snapping-soft { scroll-snap-type: y proximity; }
 .ck-story[data-mode="snap"] .ck-story-step { scroll-snap-align: center; scroll-snap-stop: always; min-height: 100vh; }
 
 /* stepper: one step at a time, no scrolling through steps */

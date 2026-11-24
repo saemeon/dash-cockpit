@@ -7,6 +7,7 @@ page (``story.page``).
 """
 
 import json
+import math
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
@@ -81,7 +82,7 @@ class Step:
     anchor: str = ""
 
 
-def check(steps: Iterable[Step], mode: str = "swap") -> list[Step]:
+def check(steps: Iterable[Step], mode: str = "swap", name: str = "") -> list[Step]:
     """Return the steps as a list; raise ``ValueError`` on a story that cannot be shown.
 
     Parameters
@@ -90,7 +91,11 @@ def check(steps: Iterable[Step], mode: str = "swap") -> list[Step]:
         The steps, in reading order.
     mode
         One of ``MODES``.
+    name
+        The story's name on its page; it prefixes the default anchors.
     """
+    if not isinstance(name, str) or (name and not _ANCHOR.match(name)):
+        raise ValueError(f"a story's name is a short word, not {name!r}")
     if mode not in MODES:
         raise ValueError(f"mode must be one of {MODES}, not {mode!r}")
     found = list(steps)
@@ -102,18 +107,30 @@ def check(steps: Iterable[Step], mode: str = "swap") -> list[Step]:
     for i, step in enumerate(found):
         if not isinstance(step, Step):
             raise ValueError(f"step {i + 1} is not a Step")
+        for key in ("heading", "text", "label", "anchor"):
+            if not isinstance(getattr(step, key), str):
+                found_type = type(getattr(step, key)).__name__
+                raise ValueError(f"step {i + 1}: {key} must be text, not {found_type}")
         if (step.figure is None) == (step.tile is None):
             raise ValueError(f"step {i + 1} needs a figure or a tile, not both")
-        name = anchor(step, i)
-        if not _ANCHOR.match(name) or name in anchors:
-            raise ValueError(f"step {i + 1}: anchor {name!r} is invalid or repeated")
-        anchors.add(name)
+        if step.tile is not None and not isinstance(step.tile, Tile):
+            raise ValueError(f"step {i + 1}: tile must be a Tile")
+        if step.figure is not None:
+            try:
+                figure_dict(step.figure)
+            except ValueError as error:
+                raise ValueError(f"step {i + 1}: {error}") from None
+        tag = anchor(step, i, name)
+        if not _ANCHOR.match(tag) or tag in anchors:
+            raise ValueError(f"step {i + 1}: anchor {tag!r} is invalid or repeated")
+        anchors.add(tag)
     return found
 
 
-def anchor(step: Step, index: int) -> str:
-    """Return a step's anchor: its own, else ``step-<n>`` (n from 1)."""
-    return step.anchor or f"step-{index + 1}"
+def anchor(step: Step, index: int, name: str = "") -> str:
+    """Return a step's anchor: its own, else ``step-<n>`` (n from 1), after ``<name>-`` if the story has a name."""
+    default = f"{name}-step-{index + 1}" if name else f"step-{index + 1}"
+    return step.anchor or default
 
 
 def paragraphs(text: str) -> list[str]:
@@ -163,12 +180,31 @@ def state_of(tile: Tile, backends: Mapping[str, Backend]) -> State:
 
 
 def figure_dict(figure: object) -> dict:
-    """Return a figure as a JSON-plain dict (arrays as lists, dates as ISO text)."""
+    """Return a figure as a JSON-plain dict: arrays as lists, dates as ISO text, NaN and infinities as None.
+
+    Raises ``ValueError`` on a figure that is no mapping or holds a value JSON cannot
+    write (a ``Decimal``, say).
+    """
     to_json = getattr(figure, "to_plotly_json", None)
     raw = to_json() if callable(to_json) else figure
     if not isinstance(raw, Mapping):
         raise ValueError(f"a figure is a dict or has to_plotly_json, not {figure!r}")
-    return json.loads(json.dumps(raw, default=_plain))
+    try:
+        plain = json.loads(json.dumps(raw, default=_plain))
+    except (TypeError, ValueError) as error:
+        raise ValueError(f"the figure is not JSON-plain: {error}") from None
+    return finite(plain)
+
+
+def finite(value: object) -> Any:  # noqa: ANN401 (any JSON value)
+    """Return a JSON value with every NaN and infinity replaced by None (JSON has neither)."""
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    if isinstance(value, dict):
+        return {k: finite(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [finite(v) for v in value]
+    return value
 
 
 def _plain(value: object) -> object:
@@ -205,25 +241,4 @@ def elements(
         return [note(f"Not available: backend {step.tile.backend!r}.")]
     state = state_of(step.tile, backends)
     found = run_node(state, "tile", backends, memo=memo, theme=theme)
-    return found
-
-
-def keyframe(found: list[Element]) -> dict | None:
-    """Return the first figure among elements (in containers too), the step's keyframe for ``morph``; None: none."""
-    for element in found:
-        if not isinstance(element, Mapping):
-            continue
-        data = element.get("data")
-        if element.get("kind") == "figure" and isinstance(data, Mapping):
-            return dict(data)
-        if element.get("kind") in ("columns", "stack") and isinstance(data, list):
-            for group in data:
-                inner = keyframe(list(group) if isinstance(group, list) else [])
-                if inner is not None:
-                    return inner
-    return None
-
-
-def frames_json(keyframes: list[dict | None]) -> str:
-    """Return the keyframes as JSON for the page: a list with a figure (or null) per step."""
-    return json.dumps(keyframes, separators=(",", ":"))
+    return [finite(e) for e in found]
