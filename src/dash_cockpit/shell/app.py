@@ -429,13 +429,16 @@ def build(
         aside a rail. The viewer's choice, kept in the browser, wins later (the
         sidebar and the bottom panel). None: none.
 
-    Raises ``ValueError`` on an element kind that is not a name with a function, a
-    ``max_width`` that is neither None nor a number of pixels, or pages that cannot be
-    read or place a node the start state lacks (or a group), or a ``grid`` that names
-    no app page, or a ``grid``, ``report``, ``presets`` or ``palette`` that is not a plug-in
-    (``shell.plugins``), a ``page_links`` other than "header" or "sidebar", or
-    ``regions`` that name a node the start state lacks, a tile, or an unknown region,
-    or ``collapsed`` that is not a list of collapsible regions.
+    Raises
+    ------
+    ValueError
+        On an element kind that is not a name with a function, a ``max_width`` that
+        is neither None nor a number of pixels, or pages that cannot be read or place
+        a node the start state lacks (or a group), or a ``grid`` that names no app
+        page, or a ``grid``, ``report``, ``presets`` or ``palette`` that is not a
+        plug-in (``shell.plugins``), a ``page_links`` other than "header" or
+        "sidebar", or ``regions`` that name a node the start state lacks, a tile, or
+        an unknown region, or ``collapsed`` that is not a list of collapsible regions.
     """
     found, failures = load(backends)
     if start is None:

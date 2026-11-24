@@ -76,8 +76,11 @@ class Memo:
             again); the threads waiting meanwhile get it all the same. None: every
             result is kept.
 
-        Raises ``TimeoutError`` when another thread's computation of the same key takes
-        longer than ``timeout``.
+        Raises
+        ------
+        TimeoutError
+            When another thread's computation of the same key takes longer than
+            ``timeout``.
         """
         while True:
             with self._lock:

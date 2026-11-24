@@ -1,0 +1,93 @@
+site_name: dash-cockpit
+site_description: A cockpit for compute backends on Plotly Dash.
+site_author: Simon Niederberger
+site_url: https://saemeon.github.io/dash-cockpit/
+
+repo_url: https://github.com/saemeon/dash-cockpit
+repo_name: saemeon/dash-cockpit
+
+copyright: "Copyright &copy; Simon Niederberger"
+
+nav:
+  - Guide: "index.md"
+  - API: "api.md"
+  - Changelog: "changelog.md"
+
+theme:
+  name: material
+  features:
+    - content.width.wide
+    - content.code.annotate
+    - content.code.copy
+    - content.tabs.link
+    - navigation.top
+    - navigation.tracking
+    - search.highlight
+    - search.suggest
+  icon:
+    repo: fontawesome/brands/github
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/weather-night
+        name: Switch to light mode
+
+markdown_extensions:
+  - admonition
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  # the pages include README.md and CHANGELOG.md from the repo root, so they are
+  # written once; a missing file fails the build
+  - pymdownx.snippets:
+      check_paths: true
+  - pymdownx.superfences
+
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [src]
+          options:
+            docstring_style: numpy
+            docstring_section_style: spacy
+            show_if_no_docstring: false
+            show_root_toc_entry: false
+            show_source: false
+            heading_level: 3
+            show_symbol_type_heading: true
+            show_symbol_type_toc: false
+            merge_init_into_class: true
+            show_signature: true
+            separate_signature: true
+            annotations_path: source
+            filters: ["!^_[^_]"]
+  - mike:
+      canonical_version: latest
+      alias_type: redirect
+
+watch:
+  - src
+  - README.md
+  - CHANGELOG.md
+
+remote_branch: documentation
+
+extra:
+  version:
+    provider: mike
+    alias: true
+    default: latest
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/saemeon/dash-cockpit
