@@ -5,7 +5,7 @@ import json
 from shell_helpers import Browser, dispatch, ids_in, item, to_json
 
 import dash_cockpit
-from dash_cockpit.shell.callbacks import PANEL, aside
+from dash_cockpit.shell.panels import PANEL, aside
 
 
 def test_settings_open_where_the_viewer_chose_and_move_when_switched(example):

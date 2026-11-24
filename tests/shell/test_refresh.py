@@ -51,9 +51,11 @@ def _again(
     id_ = cid(node, role, "refresh" if role == "menu" else "")
     response = dispatch(
         browser.app, key, [item(id_, prop, 1)], [item(cid(node, "resolved"), "data", resolved), item("ck-state", "data", state)],
-        item(cid(node, "body"), "children", out=True), [pid(id_) + "." + prop],
+        item(cid(node, "result"), "data", out=True), [pid(id_) + "." + prop],
     )  # fmt: skip
-    return response[pid(cid(node, "body"))]["children"]
+    found = response[pid(cid(node, "result"))]["data"]
+    assert found["hash"] == resolved["hash"]
+    return found["body"]
 
 
 def test_refresh_and_the_timer_run_the_tile_again_and_keep_the_shared_step():

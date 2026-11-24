@@ -7,7 +7,8 @@ from shell_helpers import Browser, dispatch, ids_in, item, to_json
 
 import dash_cockpit
 from dash_cockpit.kit.ids import cid
-from dash_cockpit.shell.callbacks import (
+from dash_cockpit.shell import nav
+from dash_cockpit.shell.panels import (
     ASIDE_WIDTH,
     PANEL,
     RAIL_WIDTH,
@@ -275,12 +276,10 @@ def test_the_pages_example_shows_the_sidebar_layout():
 
 
 def test_the_sidebar_collapses_to_a_rail_of_page_icons():
-    from dash_cockpit.shell import app as shell_app
-    from dash_cockpit.shell.callbacks import NAVBAR_RAIL
-    from dash_cockpit.shell.frame import initials
+    from dash_cockpit.shell.nav import NAVBAR_RAIL, initials
 
     # closed on a large window: a rail; on a small one: hidden
-    assert shell_app.navbar(desktop=False) == {
+    assert nav.navbar(desktop=False) == {
         "width": NAVBAR_RAIL,
         "breakpoint": "sm",
         "collapsed": {"mobile": True, "desktop": False},

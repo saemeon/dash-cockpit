@@ -65,7 +65,17 @@ START = {
     ],
 }
 
-app = dash_cockpit.build(BACKEND, title="Random walk: two series", start=START)
+# the "Report" button, with the extra "report" (dash-reportbuilder)
+try:
+    from dash_cockpit import report
+
+    REPORT = report.plugin()
+except ImportError:
+    REPORT = None
+
+app = dash_cockpit.build(
+    BACKEND, title="Random walk: two series", start=START, report=REPORT
+)
 
 if __name__ == "__main__":
     app.run(debug=False, port=int(os.environ.get("PORT", "8050")))

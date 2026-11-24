@@ -13,9 +13,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "shell"))
 from shell_helpers import Browser, dispatch, ids_in, item, to_json
 
 import dash_cockpit
+from dash_cockpit import grid
 from dash_cockpit.core.saved import decode_link
 from dash_cockpit.grid import draw
-from dash_cockpit.shell import grid_hook
 
 RUNS: list[str] = []
 
@@ -123,7 +123,9 @@ def _items(positions: dict[str, list[int]]) -> list[dict]:
 
 def test_a_grid_page_places_its_tiles_from_its_template_and_the_others_stay():
     browser = Browser(
-        dash_cockpit.build(BACKEND, title="T", start=START, pages=PAGES, grid=["free"])
+        dash_cockpit.build(
+            BACKEND, title="T", start=START, pages=PAGES, grid=grid.plugin(["free"])
+        )
     )
     state = browser.hydrate("")["ck-state"]["data"]
     free = browser.page(state, "/free")["ck-main"]["children"]
@@ -143,7 +145,7 @@ def test_a_grid_page_places_its_tiles_from_its_template_and_the_others_stay():
 
 def test_a_move_is_written_into_pos_runs_nothing_and_is_kept_in_the_link():
     app = dash_cockpit.build(
-        BACKEND, title="T", start=START, pages=PAGES, grid=["free"]
+        BACKEND, title="T", start=START, pages=PAGES, grid=grid.plugin(["free"])
     )
     browser = Browser(app)
     state = browser.hydrate("")["ck-state"]["data"]
@@ -190,7 +192,9 @@ def test_a_top_level_group_as_a_grid_page():
         **START,
         "nodes": [*START["nodes"][:3], {**START["nodes"][3], "pos": [0, 0, 12, 4]}],
     }
-    browser = Browser(dash_cockpit.build(BACKEND, title="T", start=state, grid=["p-1"]))
+    browser = Browser(
+        dash_cockpit.build(BACKEND, title="T", start=state, grid=grid.plugin(["p-1"]))
+    )
     page = browser.page(browser.hydrate("")["ck-state"]["data"], "/p-1")["ck-main"][
         "children"
     ]
@@ -205,17 +209,19 @@ def test_a_top_level_group_as_a_grid_page():
 def test_build_refuses_a_grid_that_names_no_page():
     with pytest.raises(ValueError, match="grid: no page"):
         dash_cockpit.build(
-            BACKEND, title="T", start=START, pages=PAGES, grid=["nowhere"]
+            BACKEND, title="T", start=START, pages=PAGES, grid=grid.plugin(["nowhere"])
         )
     with pytest.raises(ValueError, match="list of page ids"):
-        dash_cockpit.build(BACKEND, title="T", start=START, pages=PAGES, grid="free")
+        grid.plugin("free")
+    with pytest.raises(ValueError, match="grid is a plug-in"):
+        dash_cockpit.build(BACKEND, title="T", start=START, pages=PAGES, grid=["free"])
 
 
 def test_without_the_plugin_a_grid_page_is_drawn_as_usual_with_a_note(monkeypatch):
-    monkeypatch.setitem(sys.modules, "dash_cockpit.grid", None)  # import fails
-    assert grid_hook.plugin() is None
+    monkeypatch.setitem(sys.modules, "dash_cockpit.grid.draw", None)  # import fails
+    assert not grid.available()
     app = dash_cockpit.build(
-        BACKEND, title="T", start=START, pages=PAGES, grid=["free"]
+        BACKEND, title="T", start=START, pages=PAGES, grid=grid.plugin(["free"])
     )
     assert not any(
         i["id"] == draw.GRID for v in app.callback_map.values() for i in v["inputs"]
@@ -224,9 +230,11 @@ def test_without_the_plugin_a_grid_page_is_drawn_as_usual_with_a_note(monkeypatc
     state = browser.hydrate("")["ck-state"]["data"]
     free = browser.page(state, "/free")["ck-main"]["children"]
     text = json.dumps(free)
-    assert _grid(free) is None and "ck-template" in text and grid_hook.MISSING in text
-    group = Browser(dash_cockpit.build(BACKEND, title="T", start=START, grid=["p-1"]))
+    assert _grid(free) is None and "ck-template" in text and grid.MISSING in text
+    group = Browser(
+        dash_cockpit.build(BACKEND, title="T", start=START, grid=grid.plugin(["p-1"]))
+    )
     page = group.page(state, "/p-1")["ck-main"]["children"]
-    assert grid_hook.MISSING in json.dumps(page) and [
+    assert grid.MISSING in json.dumps(page) and [
         i["node"] for i in ids_in(page, "tile")
     ] == ["p-2", "p-3", "p-4"]

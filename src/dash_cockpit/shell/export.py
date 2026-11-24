@@ -15,8 +15,8 @@ from dash_cockpit.core.state import State, index, run_node
 
 logger = logging.getLogger("dash_cockpit")
 
-#: A project renderer: ``export_kind -> (file extension, function(table, title) -> bytes)``.
-Renderers = Mapping[str, tuple[str, Callable[[Table, str], bytes]]]
+#: A project's exporters: ``export_kind -> (file extension, function(table, title) -> bytes)``.
+Exporters = Mapping[str, tuple[str, Callable[[Table, str], bytes]]]
 
 
 def slug(text: str) -> str:
@@ -41,12 +41,12 @@ def files(
     state: State,
     node_id: str,
     backends: Mapping[str, Backend],
-    renderers: Renderers,
+    exporters: Exporters,
     *,
     memo: Memo | None = None,
     deployment: Mapping[str, object] | None = None,
 ) -> dict[str, bytes]:
-    """Return the files of a tile's download by name: each element's table as CSV, and its house-style file where a renderer of its ``export_kind`` is given (``deployment``: as ``run_node``'s)."""
+    """Return the files of a tile's download by name: each element's table as CSV, and its house-style file where an exporter of its ``export_kind`` is given (``deployment``: as ``run_node``'s)."""
     # a container's elements, each a file of its own
     elements = flatten(
         run_node(
@@ -72,16 +72,16 @@ def files(
                     "table not written as CSV: node=%s element=%s", node_id, name
                 )
                 continue
-            renderer = renderers.get(element.get("export_kind", ""))
-            if renderer is not None:
-                extension, draw = renderer
+            exporter = exporters.get(element.get("export_kind", ""))
+            if exporter is not None:
+                extension, draw = exporter
                 try:
                     found[f"{name}.{extension}"] = draw(
                         data, str(element.get("title", ""))
                     )
                 except Exception:
                     logger.exception(
-                        "renderer %s failed: node=%s",
+                        "exporter %s failed: node=%s",
                         element.get("export_kind"),
                         node_id,
                     )
@@ -92,13 +92,13 @@ def download(
     state: State,
     node_id: str,
     backends: Mapping[str, Backend],
-    renderers: Renderers,
+    exporters: Exporters,
     *,
     memo: Memo | None = None,
     deployment: Mapping[str, object] | None = None,
 ) -> dict | None:
     """Return the ``dcc.Download`` data of a tile: one file, or a zip of several; None when there is nothing to download."""
-    found = files(state, node_id, backends, renderers, memo=memo, deployment=deployment)
+    found = files(state, node_id, backends, exporters, memo=memo, deployment=deployment)
     if not found:
         return None
     if len(found) == 1:

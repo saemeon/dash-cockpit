@@ -8,7 +8,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "shell"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from shell_helpers import dispatch, item, key_of, load_example, to_json
+from shell_helpers import applied, dispatch, item, key_of, load_example, to_json
 
 import dash_cockpit
 from dash_cockpit import presets
@@ -78,7 +78,7 @@ def _save(app, name, state):
     )
 
 
-def _load(app, chosen, rev=4):
+def _load(app, chosen, rev=4, held=None):
     outputs = [
         item("ck-state", "data", out=True),
         item("ck-rev", "data", out=True),
@@ -95,7 +95,11 @@ def _load(app, chosen, rev=4):
         app,
         key,
         [item(ui.LOAD, "n_clicks", 1)],
-        [item(ui.LIST, "value", chosen), item("ck-rev", "data", rev)],
+        [
+            item(ui.LIST, "value", chosen),
+            item("ck-rev", "data", rev),
+            item("ck-state", "data", held),
+        ],
         outputs,
         [f"{ui.LOAD}.n_clicks"],
     )
@@ -185,6 +189,11 @@ def test_save_load_delete_round_trip(tmp_path, monkeypatch):
 
     loaded = _load(app, chosen)
     assert loaded["ck-state"]["data"]["nodes"][0]["values"]["seed"] == 42
+    # over a state with the same nodes: a patch of what differs, the preset once applied
+    start = _hydrate(app)
+    patched = _load(app, chosen, held=start)["ck-state"]["data"]
+    assert "__dash_patch_update" in patched
+    assert applied(start, patched) == loaded["ck-state"]["data"]
     assert loaded["ck-rev"]["data"] == 5 and loaded[ui.MODAL]["opened"] is False
     assert (
         loaded["ck-notes"]["children"] == ""

@@ -9,14 +9,19 @@ saved states changed.
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import dash_mantine_components as dmc
 from dash import Dash, Input, Output, State, no_update
 
 from dash_cockpit.core.backend import Backend
 from dash_cockpit.core.state import State as CockpitState
+from dash_cockpit.kit.patch import changes
 from dash_cockpit.presets import actions
 from dash_cockpit.presets.store import Store
+
+if TYPE_CHECKING:
+    from dash_cockpit.shell.context import Cockpit
 
 BUTTON = "ck-presets"
 MODAL = "ck-presets-modal"
@@ -126,17 +131,21 @@ def register(app: Dash, store: Store, backends: Mapping[str, Backend]) -> None:
         Input(LOAD, "n_clicks"),
         State(LIST, "value"),
         State("ck-rev", "data"),
+        State("ck-state", "data"),
         prevent_initial_call=True,
     )
-    def load(n: int | None, chosen: str | None, rev: int | None) -> tuple:
+    def load(
+        n: int | None, chosen: str | None, rev: int | None, held: CockpitState | None
+    ) -> tuple:
         if not n:
             return (no_update,) * 5
         state, message, notes = actions.load(store, chosen)
         if state is None:
             return no_update, no_update, no_update, message, no_update
-        # the header names only what the limits changed (and drops an older note)
+        # the header names only what the limits changed (and drops an older note); a
+        # patch of what differs when the nodes are the same, else the whole state
         return (
-            state,
+            changes(held, state) if held is not None else state,
             (rev or 0) + 1,
             False,
             message,
@@ -162,9 +171,13 @@ def register(app: Dash, store: Store, backends: Mapping[str, Backend]) -> None:
 
 @dataclass(frozen=True)
 class Plugin:
-    """The presets dialog over a store, for ``build(presets=...)``: ``header`` and ``dialogs`` go into the layout, ``register`` wires them."""
+    """The presets dialog over a store, for ``build(presets=...)`` (the shell's ``Plugin``): ``header`` and ``dialogs`` go into the layout, ``register`` wires them."""
 
     store: Store
+
+    def head(self) -> str:
+        """Return the HTML for the index page's head: none."""
+        return ""
 
     def header(self) -> list:
         """Return the header's components."""
@@ -174,9 +187,9 @@ class Plugin:
         """Return the dialogs at the layout's root."""
         return [dialog()]
 
-    def register(self, app: Dash, backends: Mapping[str, Backend]) -> None:
-        """Register the callbacks."""
-        register(app, self.store, backends)
+    def register(self, app: Dash, cockpit: "Cockpit") -> None:
+        """Register the callbacks, a saved state pinned against the cockpit's backends."""
+        register(app, self.store, cockpit.backends)
 
 
 def plugin(store: Store) -> Plugin:

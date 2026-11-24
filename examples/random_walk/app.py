@@ -31,10 +31,19 @@ STORE = presets.FileStore(
     os.environ.get("PRESETS") or Path(__file__).parent / "presets", seed=[SHIPPED]
 )
 
+# the "Report" button, with the extra "report" (dash-reportbuilder)
+try:
+    from dash_cockpit import report
+
+    REPORT = report.plugin()
+except ImportError:
+    REPORT = None
+
 app = dash_cockpit.build(
     [BACKEND, MIX],
     title="Random walk",
     elements=ELEMENTS,
+    report=REPORT,
     presets=presets.plugin(STORE),
 )
 

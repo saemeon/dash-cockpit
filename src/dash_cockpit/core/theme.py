@@ -1,4 +1,9 @@
-"""The colour scheme in every view's context: ``context["theme"]``, the scheme and a few palette tokens of the shell's (Mantine's default) theme."""
+"""The colour scheme in every view's context: ``context["theme"]``, the scheme and a few palette tokens of the shell's (Mantine's default) theme.
+
+Part of the run contract: views get it on screen, in reports, in stories and in
+``check_backend``. Plain data only; the shell derives any Mantine-specific theme part
+from it, never copies the values.
+"""
 
 #: The colour schemes.
 SCHEMES = ("light", "dark")

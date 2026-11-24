@@ -9,7 +9,7 @@ from dash_cockpit.core.backend import as_backend, check_backend
 from dash_cockpit.core.state import run_node
 from dash_cockpit.core.theme import PALETTES, theme
 from dash_cockpit.kit.renderers import dark, render
-from dash_cockpit.shell import frame
+from dash_cockpit.shell import style
 
 
 def _context(values, context):
@@ -106,7 +106,7 @@ def test_the_dark_template_respects_a_figures_own():
     assert "var(--mantine-color-dimmed" in json.dumps(
         to_json(render({"kind": "note", "data": "n"}, "n", 0))
     )
-    assert ".ck-band" in frame.STYLE
+    assert ".ck-band" in style.STYLE
 
 
 def test_headless_and_checks_are_light():

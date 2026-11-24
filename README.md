@@ -29,7 +29,7 @@ keeps the state in one store and writes it into a link that reproduces the view.
 Nothing is shared unless a tile sits in a group. A tile may set an inherited key itself ("Own").
 
 A view's `context["width_px"]` is its tile's inner width in pixels as the browser last
-measured it, rounded to 50 px (`shell.frame.WIDTH_STEP`); None before the first measure
+measured it, rounded to 50 px (`shell.tile.WIDTH_STEP`); None before the first measure
 and in downloads, reports and headless runs. A tile re-runs when its width crosses a step
 (a resize settles for 150 ms first), never on every pixel; every tile is measured
 again once a page is drawn, so the first values arrive without a resize. The widths are UI state
@@ -98,7 +98,7 @@ above the group controls (default `"header"`: badges beside the title).
 state -> region. Their controls show in that region on every page, in the order
 given, even on a page that places none of their tiles: one global question set from
 anywhere. `"left"` is the sidebar, above the page's own groups; it is the only region
-so far (`core.pages.REGIONS`). It is app data, like `pages=`: the backend, the state
+so far (`shell.regions.REGIONS`). It is app data, like `pages=`: the backend, the state
 and the saved formats do not know it. `build` raises on an id the start state lacks, a
 tile, or an unknown region; a link that drops the node is named in the sidebar. Their
 settings do not open in the drawer (the controls are in the sidebar already).
@@ -159,7 +159,7 @@ Mantine's CSS variables, which switch with it:
 
 The example's `elements.py` uses them. The kit's Dash core components (sliders,
 dropdowns) follow through their `--Dash-*` variables, set for the dark scheme in
-`shell.frame.STYLE`.
+`shell.style.STYLE`.
 
 ## Shared step per group
 
@@ -200,7 +200,7 @@ tiles of no area of the template) follow in the grid of spans. A group node uses
 `layout` if its group declares that name, else the first template; a group with
 several offers a choice (a page: at the top of the sidebar; a nested group: in its
 settings), and the page redraws; the choice is kept in links. Without
-templates, the grid of spans as before. Below 62em (`shell.frame.TEMPLATE_BREAKPOINT`)
+templates, the grid of spans as before. Below 62em (`shell.page.TEMPLATE_BREAKPOINT`)
 a template stands in one column, in the order its areas first appear. Nested groups
 (bands) take templates too.
 
@@ -252,12 +252,16 @@ Example: `examples/random_walk/pages.py`.
 
 ## Layout grid (optional)
 
-`pip install dash-cockpit[grid]` (dash-snap-grid). `build(..., grid=["board"])` names the
-pages whose tiles the viewer moves and resizes: app page ids, or without `pages=` the
-top-level group node ids (`build` raises on an id that is no app page).
+`pip install dash-cockpit[grid]` (dash-snap-grid). `build(..., grid=grid.plugin(["board"]))`
+names the pages whose tiles the viewer moves and resizes: app page ids, or without
+`pages=` the top-level group node ids (`build` raises on an id that is no app page).
 
 ```python
-dash_cockpit.build(BACKEND, title="Scenario", start=START, pages=PAGES, grid=["board"])
+from dash_cockpit import grid
+
+dash_cockpit.build(
+    BACKEND, title="Scenario", start=START, pages=PAGES, grid=grid.plugin(["board"])
+)
 ```
 
 - The tiles sit in a grid of 12 columns and rows of 24 px (gaps of 16 px), locked; the
@@ -273,16 +277,15 @@ dash_cockpit.build(BACKEND, title="Scenario", start=START, pages=PAGES, grid=["b
   reading order (span 1: 4 columns, 2: 8, `"full"`: 12) and heights (`auto` 11 rows,
   `tall` 15, pixels as many rows as they need); tiles without `pos` go below those with.
 - Without the extra, such a page is drawn as without `grid=` (its template, or the grid
-  of spans) under a note; nothing else changes.
+  of spans) under a note (`grid.MISSING`); nothing else changes.
 
 Example: the board of `examples/random_walk/pages.py`.
 
-Removing the plug-in: delete `src/dash_cockpit/grid/`, `src/dash_cockpit/shell/grid_hook.py`,
-`tests/grid/` and the extra `grid` (and dash-snap-grid in the `dev` group) in
-`pyproject.toml`; drop the `grid=` option from `shell.app.build` and
-`shell.callbacks.register` and the `grid` keyword of `shell.frame.main`, `group_body`
-and `app_page` (each a few lines calling `grid_hook`), the grid import tests in
-`tests/test_imports.py`, and `grid=["board"]` in the example. The node field `pos` may
+The grid is a plug-in of the shell (`shell.plugins.GridPlugin`): the shell imports
+nothing of it. Removing it: delete `src/dash_cockpit/grid/`, `tests/grid/` and the extra
+`grid` (and dash-snap-grid in the `dev` group) in `pyproject.toml`, the grid import
+tests in `tests/test_imports.py`, and `grid=` in the example; the shell's `grid=` option
+may stay. The node field `pos` may
 stay (read and kept, used by nothing else) or go (`core.state.is_pos`, `MAX_POS`, its
 line in `core.saved._read_node` and its test).
 
@@ -320,8 +323,26 @@ dash_cockpit.build(BACKEND, title="Scenario", presets=presets.plugin(store))
 
 Example: `examples/random_walk/app.py` (files in `presets/` there, or the folder
 `PRESETS` names). Removing the plug-in: delete `src/dash_cockpit/presets/`,
-`tests/presets/`, the preset import tests in `tests/test_imports.py`, and the
-`presets=` option of `shell.app.build` and `layout` (with `PresetsPlugin`).
+`tests/presets/` and the preset import tests in `tests/test_imports.py`; the shell's
+`presets=` option may stay.
+
+## Plug-ins
+
+`build` takes three optional plug-ins, one keyword each: `grid=`, `report=` and
+`presets=`. The shell imports none of them (a test checks it). A plug-in is an object
+with four methods (`shell.plugins.Plugin`), each called once at build:
+
+- `head()`: HTML put into the index page's head (CSS, scripts), or `""`;
+- `header()`: components for the header, beside the shell's own actions;
+- `dialogs()`: components at the layout's root (dialogs, downloads, stores);
+- `register(app, cockpit)`: its callbacks; `cockpit` is the shell's context
+  (`shell.context.Cockpit`): `backends`, `start`, `options`, the memo of shared steps,
+  `pages(state)`, `page(state, pathname)`, `page_tiles(state, page)` and `title(node)`.
+
+The layout grid also has `pages`, `unavailable` and `draw(...)`
+(`shell.plugins.GridPlugin`). Every callback of a plug-in reads the state store
+`ck-state`; one that writes it sends `kit.patch.changes(state, changed)`, a
+`dash.Patch` of the nodes it changes.
 
 ## References
 
@@ -411,7 +432,7 @@ dash_cockpit.build(BACKEND, title="Demo").run()
 ```
 
 Without a start state, each backend opens as one node of its first group with one tile per
-view. `build([a, b], title=...)` takes several backends; `start=` a state; `renderers=`
+view. `build([a, b], title=...)` takes several backends; `start=` a state; `exporters=`
 house-style files for downloads; `max_width=` the widest the page's content is drawn, in
 pixels, centred on a wider window (default 1600; None: the full width).
 
@@ -450,7 +471,7 @@ parts always reach `on_event`.
 
 `{"kind": "columns", "data": [[elements], [elements]], "widths": [1, 2]}` draws its
 columns side by side (`widths`: optional, a positive number per column, their
-proportions; in a tile narrower than 480 px, `shell.frame.COLUMNS_MIN`, one column);
+proportions; in a tile narrower than 480 px, `shell.style.COLUMNS_MIN`, one column);
 `{"kind": "stack", "data": [[elements], [elements]]}` one under the other. The parts are
 drawn through the same renderers, a project's kinds included, and their events reach
 `on_event` as anywhere (an element without an `id` gets the key
@@ -525,8 +546,11 @@ pages=PAGES)` holds the page's tiles in the order of its template's areas. An un
 page raises `ValueError`.
 
 `report.read` reads a recipe from a file's JSON or a link token, with the limits of the
-saved formats; `build_report` always reads its recipe that way. In the app, the header's
-"Report" picks tiles (the page's, in order) and a format and downloads the file.
+saved formats; `build_report` always reads its recipe that way. In the app,
+`build(..., report=report.plugin())` adds the header's "Report": it lists every tile
+page by page (an app page's in the order of its areas) with the page's checked, and
+downloads the file in a chosen format. `report.plugin(kinds=...)` passes a project's
+element kinds in reports to `build_report`. Without `report=`, there is no button.
 
 ## Stories
 
@@ -567,8 +591,9 @@ to_html(steps, "story.html", backends=BACKEND, title="Oil")  # plotly="inline": 
 - `dash_cockpit.core`: controls, backends, elements, state, saved formats; standard
   library only.
 - `dash_cockpit.kit`: control and element components in Dash core components, no Mantine.
-- `dash_cockpit.shell`: the Mantine app (`build`).
-- `dash_cockpit.report`: reports from recipes, no Dash (extra `report`).
+- `dash_cockpit.shell`: the Mantine app (`build`); `shell.plugins`, the plug-in protocol.
+- `dash_cockpit.report`: reports from recipes, no Dash (extra `report`); `report.plugin()`
+  the shell's "Report" dialog.
 - `dash_cockpit.grid`: the layout grid, a plug-in of the shell (extra `grid`).
 - `dash_cockpit.presets`: named presets and their dialog, a plug-in of the shell; its
   stores and actions import no Dash.

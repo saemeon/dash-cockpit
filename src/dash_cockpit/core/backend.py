@@ -573,7 +573,7 @@ def check_backend(backend: Backend, *, kinds: Iterable[str] = ()) -> list[str]:
     backend
         The backend to check.
     kinds
-        The element kinds the app registers beside ``KINDS`` (the keys of
+        The element kinds the app registers beside ``core.elements.ELEMENT_KINDS`` (the keys of
         ``build(elements=...)``).
     """
     kinds = frozenset(kinds)

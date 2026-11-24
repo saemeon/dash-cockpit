@@ -1,0 +1,176 @@
+"""The shell's JavaScript: the script in the index page that measures the tiles' widths, and the clientside callbacks' functions, each with its constants filled in."""
+
+from dash_cockpit.shell.nav import NAVBAR_BREAKPOINT, NAVBAR_RAIL, NAVBAR_WIDTH
+from dash_cockpit.shell.tile import WIDTH_DELAY, WIDTH_STEP
+
+#: In the browser: each tile's inner width (``.ck-tile``, its id's ``node``), in steps of
+#: ``WIDTH_STEP``, into the store ``ck-width`` (node -> pixels), only when a step changes;
+#: a tile not laid out yet (width 0) is not measured. Installed once, before Dash; tiles
+#: are found as they are added to the page. ``window.dashCockpitWidths()`` measures every
+#: tile now and returns the widths (the callback ``measure`` after each page draw).
+WIDTH_SCRIPT = """<script>
+(function () {
+  const STEP = WIDTH_STEP, DELAY = WIDTH_DELAY;
+  const widths = {}, pending = new Map();
+  let timer = null;
+  function node(el) { try { return JSON.parse(el.id).node; } catch (e) { return null; } }
+  function keep(id, px) {
+    if (!(px > 0)) { return false; }
+    const step = Math.round(px / STEP) * STEP;
+    if (widths[id] === step) { return false; }
+    widths[id] = step;
+    return true;
+  }
+  function inner(el) {
+    const cs = getComputedStyle(el);
+    return el.clientWidth - parseFloat(cs.paddingLeft || 0) - parseFloat(cs.paddingRight || 0);
+  }
+  window.dashCockpitWidths = function () {
+    document.querySelectorAll(".ck-tile").forEach(function (el) {
+      const id = node(el);
+      if (id !== null) { keep(id, inner(el)); }
+    });
+    return Object.assign({}, widths);
+  };
+  if (typeof ResizeObserver === "undefined") { return; }
+  function flush() {
+    timer = null;
+    const dc = window.dash_clientside;
+    if (!dc || !dc.set_props) { timer = setTimeout(flush, DELAY); return; }
+    let changed = false;
+    pending.forEach(function (px, id) { changed = keep(id, px) || changed; });
+    pending.clear();
+    if (changed) { dc.set_props("ck-width", {data: Object.assign({}, widths)}); }
+  }
+  const sizes = new ResizeObserver(function (entries) {
+    let first = false;
+    entries.forEach(function (e) {
+      const id = node(e.target);
+      if (id === null) { return; }
+      first = first || !(id in widths);
+      pending.set(id, e.contentRect.width);
+    });
+    clearTimeout(timer);
+    if (first) { flush(); } else { timer = setTimeout(flush, DELAY); }
+  });
+  function each(root, f) {
+    if (!(root instanceof Element)) { return; }
+    if (root.classList.contains("ck-tile")) { f(root); }
+    root.querySelectorAll(".ck-tile").forEach(f);
+  }
+  new MutationObserver(function (records) {
+    records.forEach(function (r) {
+      r.removedNodes.forEach(function (n) { each(n, function (el) { sizes.unobserve(el); }); });
+      r.addedNodes.forEach(function (n) { each(n, function (el) { sizes.observe(el); }); });
+    });
+  }).observe(document.documentElement, {childList: true, subtree: true});
+})();
+</script>""".replace("WIDTH_STEP", str(WIDTH_STEP)).replace(
+    "WIDTH_DELAY", str(WIDTH_DELAY)
+)
+
+
+#: In the browser: the triggered figure's ``relayoutData`` as ``{node, key, data, n}``,
+#: unless it is empty or only ``autosize`` (a figure being drawn).
+RELAYOUT = """
+function () {
+    const ctx = window.dash_clientside.callback_context;
+    const moved = ctx.triggered.filter(t => t.value && Object.keys(t.value).some(k => k !== "autosize"));
+    if (!moved.length) { return window.dash_clientside.no_update; }
+    const t = moved[moved.length - 1];
+    const id = JSON.parse(t.prop_id.slice(0, t.prop_id.lastIndexOf(".relayoutData")));
+    return {node: id.node, key: id.key, data: t.value, n: Date.now()};
+}
+"""
+
+
+#: In the browser: the colour scheme. The header's choice (light, dark, ``auto``: the
+#: system's) is stored in ``ck-scheme`` (local); the stored choice draws the control on
+#: load. The scheme in force goes to Mantine and ``ck-theme``.
+SCHEME = """
+function (picked, stored) {
+    const trigger = (window.dash_clientside.callback_context.triggered[0] || {}).prop_id || "";
+    const fromControl = trigger.startsWith("ck-scheme-choice");
+    let choice = fromControl ? picked : stored;
+    if (choice !== "light" && choice !== "dark") { choice = "auto"; }
+    const system = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    const scheme = choice === "auto" ? system : choice;
+    const nu = window.dash_clientside.no_update;
+    return [fromControl ? choice : nu, fromControl ? nu : choice, scheme, scheme];
+}
+"""
+
+
+#: In the browser: every tile's width, measured once a page is drawn (``ck-drawn``), so
+#: a page's first run has its widths even when a message of the resize observer was
+#: lost in the page's first callbacks. After a short wait for the page to be laid out.
+MEASURE = """
+function (drawn) {
+    const nu = window.dash_clientside.no_update;
+    return new Promise(function (done) {
+        setTimeout(function () {
+            const found = window.dashCockpitWidths ? window.dashCockpitWidths() : {};
+            done(Object.keys(found).length ? found : nu);
+        }, __DELAY__);
+    });
+}
+""".replace("__DELAY__", str(WIDTH_DELAY))
+
+
+#: In the browser: where a tile's settings open. The header's choice (drawer, docked)
+#: is stored in ``ck-place`` (local); the stored choice draws the control on load.
+PLACE = """
+function (picked, stored) {
+    const trigger = (window.dash_clientside.callback_context.triggered[0] || {}).prop_id || "";
+    const fromControl = trigger.startsWith("ck-place-choice");
+    let choice = fromControl ? picked : stored;
+    if (choice !== "docked") { choice = "drawer"; }
+    const nu = window.dash_clientside.no_update;
+    return [fromControl ? choice : nu, fromControl ? nu : choice];
+}
+"""
+
+
+#: In the browser: the sidebar. A burger's click is stored in ``ck-sidebar`` (local:
+#: ``{"mobile": open, "desktop": open}``); the stored state draws the burgers and the
+#: AppShell's navbar on load. Closed on a large window, the navbar is a rail of page
+#: icons (``NAVBAR_RAIL``); on a small one, it is hidden.
+SIDEBAR = (
+    """
+function (mobile, desktop, stored) {
+    const trigger = (window.dash_clientside.callback_context.triggered[0] || {}).prop_id || "";
+    const fromBurger = trigger.startsWith("ck-burger");
+    let open = Object.assign({mobile: false, desktop: true}, stored || {});
+    if (trigger.startsWith("ck-burger-mobile")) { open.mobile = !!mobile; }
+    if (trigger.startsWith("ck-burger-desktop")) { open.desktop = !!desktop; }
+    const navbar = {width: open.desktop ? __FULL__ : __RAIL__, breakpoint: "__BREAKPOINT__", collapsed: {mobile: !open.mobile, desktop: false}};
+    const nu = window.dash_clientside.no_update;
+    return [fromBurger ? open : nu, open.mobile, open.desktop, navbar];
+}
+""".replace("__FULL__", str(NAVBAR_WIDTH))
+    .replace("__RAIL__", str(NAVBAR_RAIL))
+    .replace("__BREAKPOINT__", NAVBAR_BREAKPOINT)
+)
+
+
+#: In the browser: a tile's answer (``result``: ``{hash, body}``) into its body, only while
+#: its hash is the tile's current ``resolved`` hash; an answer for older values (a slow
+#: run, a refresh begun before a change) is dropped (BP §6.4).
+SHOW = """
+function (result, resolved) {
+    const nu = window.dash_clientside.no_update;
+    if (!result) { return nu; }
+    const now = resolved ? resolved.hash : null;
+    const ran = result.hash === undefined ? null : result.hash;
+    return ran === (now === undefined ? null : now) ? result.body : nu;
+}
+"""
+
+
+#: In the browser: a page change frees a held slider (``ck-live``), so the router runs
+#: its tile again.
+FREE = """
+function (pathname) {
+    return null;
+}
+"""

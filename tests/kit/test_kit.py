@@ -5,7 +5,7 @@ import json
 import pytest
 from dash import dcc, html
 
-from dash_cockpit.core.controls import KINDS, Control, coerce_one
+from dash_cockpit.core.controls import CONTROL_KINDS, Control, coerce_one
 from dash_cockpit.kit import (
     COMPONENTS,
     RENDERERS,
@@ -33,7 +33,7 @@ CONTROLS = [
 
 
 def test_every_kind_has_a_component():
-    assert set(COMPONENTS) == set(KINDS)
+    assert set(COMPONENTS) == set(CONTROL_KINDS)
 
 
 @pytest.mark.parametrize("control", CONTROLS, ids=lambda c: c.kind)

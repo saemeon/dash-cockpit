@@ -14,11 +14,13 @@ TYPE = "ck"
 #: control's key); a collapsible ``section`` of controls and the ``sections`` holding
 #: them (key: the section's name, prefixed ``from:`` for inherited controls). A part of
 #: an element that emits events has the role ``el`` and four more keys (``part``). A
-#: group's choice of layout template: ``layout``.
+#: group's choice of layout template: ``layout``. A tile's last answer with the hash of the
+#: values it ran for: ``result``.
 ROLES = (
     "tile",
     "resolved",
     "body",
+    "result",
     "control",
     "box",
     "action",

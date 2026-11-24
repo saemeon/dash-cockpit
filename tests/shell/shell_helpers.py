@@ -1,5 +1,6 @@
 """Drive the shell's callbacks as the browser does: posts to Dash's update endpoint (``/_dash-update-component``)."""
 
+import copy
 import importlib.util
 import json
 import sys
@@ -67,6 +68,25 @@ def dispatch(
     return (
         response.get_json().get("response", {}) if response.status_code == 200 else {}
     )
+
+
+def applied(held: object, data: object) -> object:
+    """Return a store's data after a callback's output, as the browser holds it: a ``dash.Patch`` (its operations) applied to ``held``, anything else as it is."""
+    if not (isinstance(data, dict) and "__dash_patch_update" in data):
+        return data
+    found = copy.deepcopy(held)
+    for op in data["operations"]:
+        *path, last = op["location"]
+        target = found
+        for step in path:
+            target = target[step]
+        if op["operation"] == "Assign":
+            target[last] = op["params"]["value"]
+        elif op["operation"] == "Delete":
+            del target[last]
+        else:
+            raise NotImplementedError(op["operation"])
+    return found
 
 
 def to_json(component: object) -> object:
@@ -162,15 +182,18 @@ class Browser:
         return {json.loads(k)["node"]: v["data"] for k, v in response.items()}
 
     def tile(self, state: dict, node: str, resolved: dict | None = None) -> list:
-        # the tile callback's own output (a refresh writes the body too, allow_duplicate: "@<hash>")
+        """Return a tile's body: the tile callback's answer (its ``result``, which the browser shows in the body for the current hash)."""
+        # the tile callback's own output (a refresh writes the result too, allow_duplicate: "@<hash>")
         key = next(
-            k for k in self.app.callback_map if '"role":"body"' in k and "@" not in k
+            k for k in self.app.callback_map if '"role":"result"' in k and "@" not in k
         )
         response = dispatch(
             self.app, key, [item(cid(node, "resolved"), "data", resolved)], [item("ck-state", "data", state)],
-            item(cid(node, "body"), "children", out=True), [pid(cid(node, "resolved")) + ".data"],
+            item(cid(node, "result"), "data", out=True), [pid(cid(node, "resolved")) + ".data"],
         )  # fmt: skip
-        return response[pid(cid(node, "body"))]["children"]
+        found = response[pid(cid(node, "result"))]["data"]
+        assert found["hash"] == (resolved or {}).get("hash")
+        return found["body"]
 
     def sync(
         self, state: dict, present: list[tuple[dict, object]], changed: dict
@@ -183,7 +206,8 @@ class Browser:
             self.app, key, inputs, states, outputs, [pid(changed) + ".value"]
         )
         self.rev = response.get("ck-rev", {}).get("data")
-        return response.get("ck-state", {}).get("data")
+        found = response.get("ck-state", {}).get("data")
+        return applied(state, found) if found is not None else None
 
     def event(
         self,
@@ -231,8 +255,9 @@ class Browser:
             outputs,
             [changed] if isinstance(changed, str) else changed,
         )
+        found = response.get("ck-state", {}).get("data")
         return (
-            response.get("ck-state", {}).get("data"),
+            applied(state, found) if found is not None else None,
             response.get("ck-rev", {}).get("data"),
             response.get("ck-live", {"data": {}}).get("data"),
         )
@@ -259,7 +284,7 @@ class Browser:
         place: str | None = None,
     ) -> dict:
         """Return the response of the settings callback after a click on a node's Settings (``menus``: the nodes whose Settings are drawn; ``place``: ``ck-place``)."""
-        from dash_cockpit.shell.callbacks import PANEL
+        from dash_cockpit.shell.panels import PANEL
 
         # open_settings: the one callback writing the drawer and ck-open
         key = next(

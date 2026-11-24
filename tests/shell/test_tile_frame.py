@@ -7,7 +7,7 @@ from shell_helpers import Browser, ids_in, to_json
 
 import dash_cockpit
 from dash_cockpit.core.backend import as_backend
-from dash_cockpit.shell import frame
+from dash_cockpit.shell import style, tile
 
 
 def _run(values, context):
@@ -56,7 +56,7 @@ def test_heights_and_a_frameless_tile():
         tiles["f-2"]["props"]["style"]["minHeight"] == "280px"
         and tiles["f-2"]["type"] == "Paper"
     )
-    assert tiles["f-3"]["props"]["style"]["minHeight"] == frame.TALL
+    assert tiles["f-3"]["props"]["style"]["minHeight"] == tile.TALL
     assert tiles["f-4"]["props"]["style"]["height"] == "120px"
     bare = tiles["f-5"]
     # no frame, no title; the menu in a corner, its settings still reachable
@@ -74,7 +74,7 @@ def test_heights_and_a_frameless_tile():
         "about",
     ]
     assert bare["props"]["children"][0]["props"]["className"] == "ck-menu"
-    assert ".ck-bare:hover > .ck-menu" in frame.STYLE
+    assert ".ck-bare:hover > .ck-menu" in style.STYLE
 
 
 @pytest.mark.parametrize("height", ["huge", 10, 5000, True, 1.5])
