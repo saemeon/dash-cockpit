@@ -58,7 +58,9 @@ def test_the_palette_has_a_header_button_a_dialog_and_a_shortcut():
 
 def test_without_the_plugin_there_is_no_palette():
     pages = load_example("pages")
-    app = dash_cockpit.build(pages.SCENARIO, title="T", start=pages.START, pages=pages.PAGES)
+    app = dash_cockpit.build(
+        pages.SCENARIO, title="T", start=pages.START, pages=pages.PAGES
+    )
     assert ui.MODAL not in _ids(to_json(app.layout))
     assert "metaKey" not in app.index_string
 
@@ -89,7 +91,10 @@ def test_opening_lists_the_commands():
     assert "settings:walk-3" in values and "copy-link" in values
     groups = [g["group"] for g in response[ui.SELECT]["data"]]
     assert groups[0] == "Pages" and "Actions" in groups
-    assert response[ui.SELECT]["value"] is None and response[ui.SELECT]["searchValue"] == ""
+    assert (
+        response[ui.SELECT]["value"] is None
+        and response[ui.SELECT]["searchValue"] == ""
+    )
     # closing the dialog changes nothing
     assert _open(app, pages.START, opened=False) == {}
 
@@ -111,7 +116,11 @@ def test_a_server_command_loads_a_preset():
         app,
         _run_key(app),
         [item(ui.RUN, "data", {"value": value, "n": 1})],
-        [item("ck-state", "data", held), item("ck-rev", "data", 3), item("ck-url", "pathname", "/")],
+        [
+            item("ck-state", "data", held),
+            item("ck-rev", "data", 3),
+            item("ck-url", "pathname", "/"),
+        ],
         outputs,
         [f"{ui.RUN}.data"],
     )
@@ -121,7 +130,11 @@ def test_a_server_command_loads_a_preset():
 
 
 def _run_key(app):
-    found = [k for k, v in app.callback_map.items() if any(i["id"] == ui.RUN for i in v["inputs"])]
+    found = [
+        k
+        for k, v in app.callback_map.items()
+        if any(i["id"] == ui.RUN for i in v["inputs"])
+    ]
     assert len(found) == 1, found
     return found[0]
 
@@ -130,8 +143,12 @@ def test_choosing_an_entry_runs_in_the_browser():
     app, _ = _app()
     # the choice closes the dialog and acts there; a server command goes to RUN
     found = [
-        c for c in app._callback_list
+        c
+        for c in app._callback_list
         if c.get("clientside_function") and f"{ui.SELECT}.value" in c["output"]
     ]
     assert len(found) == 1
-    assert f"{ui.MODAL}.opened" in found[0]["output"] and f"{ui.RUN}.data" in found[0]["output"]
+    assert (
+        f"{ui.MODAL}.opened" in found[0]["output"]
+        and f"{ui.RUN}.data" in found[0]["output"]
+    )

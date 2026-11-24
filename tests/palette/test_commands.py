@@ -10,9 +10,9 @@ from shell_helpers import load_example
 
 import dash_cockpit
 from dash_cockpit import palette, presets
-from dash_cockpit.presets import actions
 from dash_cockpit.kit.ids import cid
 from dash_cockpit.palette import commands as cmd
+from dash_cockpit.presets import actions
 from dash_cockpit.shell.context import Cockpit
 
 
@@ -53,7 +53,9 @@ def _by_value(found):
 
 def test_every_page_is_a_command_that_goes_to_its_path():
     cockpit, state = _cockpit()
-    found = [c for c in cmd.commands(cockpit, state, "/overview") if c["group"] == "Pages"]
+    found = [
+        c for c in cmd.commands(cockpit, state, "/overview") if c["group"] == "Pages"
+    ]
     assert [c["label"] for c in found] == ["Overview", "Detail", "Board", "Baseline"]
     assert found[1]["set"] == ["ck-url", "pathname", "/detail"]
     assert found[1]["value"] == "page:detail"
@@ -68,7 +70,11 @@ def test_the_current_page_tiles_settings_are_commands():
     assert found["settings:walk-3"]["click"] == cid("walk-3", "menu", "settings")
     assert found["settings:walk-3"]["label"].startswith("Settings: ")
     # no path: the first page
-    first = [v for v in _by_value(cmd.commands(cockpit, state, "/")) if v.startswith("settings:")]
+    first = [
+        v
+        for v in _by_value(cmd.commands(cockpit, state, "/"))
+        if v.startswith("settings:")
+    ]
     assert first == ["settings:walk-2", "settings:walk-4"]
 
 
@@ -89,7 +95,13 @@ def test_a_plugins_commands_are_added_and_bad_ones_skipped(caplog):
         return [
             {"value": "mine", "label": "Mine", "group": "Project", "click": "x"},
             {"value": "no-label", "group": "Project", "click": "x"},
-            {"value": "two", "label": "Two", "group": "P", "click": "x", "set": ["a", "b", 1]},
+            {
+                "value": "two",
+                "label": "Two",
+                "group": "P",
+                "click": "x",
+                "set": ["a", "b", 1],
+            },
             {"value": "none", "label": "None", "group": "P"},
             {"value": "mine", "label": "Again", "group": "P", "click": "y"},
             {"value": "bad-set", "label": "Bad", "group": "P", "set": ["a"]},
@@ -104,9 +116,15 @@ def test_a_plugins_commands_are_added_and_bad_ones_skipped(caplog):
 
 
 def test_the_palette_takes_a_projects_commands():
-    plugin = palette.plugin(commands=lambda state: [{"value": "p", "label": "P", "group": "Project", "click": "x"}])
-    cockpit, state = _cockpit()
-    assert plugin.commands(state) == [{"value": "p", "label": "P", "group": "Project", "click": "x"}]
+    plugin = palette.plugin(
+        commands=lambda state: [
+            {"value": "p", "label": "P", "group": "Project", "click": "x"}
+        ]
+    )
+    _, state = _cockpit()
+    assert plugin.commands(state) == [
+        {"value": "p", "label": "P", "group": "Project", "click": "x"}
+    ]
     assert palette.plugin().commands(state) == []
     with pytest.raises(TypeError):
         palette.plugin(commands="not callable")
@@ -114,14 +132,40 @@ def test_the_palette_takes_a_projects_commands():
 
 def test_entries_drop_the_functions_and_group_the_list():
     found = [
-        {"value": "page:a", "label": "A", "group": "Pages", "set": ["ck-url", "pathname", "/a"]},
-        {"value": "load", "label": "Load", "group": "Presets", "run": lambda s: (s, "")},
-        {"value": "page:b", "label": "B", "group": "Pages", "set": ["ck-url", "pathname", "/b"]},
+        {
+            "value": "page:a",
+            "label": "A",
+            "group": "Pages",
+            "set": ["ck-url", "pathname", "/a"],
+        },
+        {
+            "value": "load",
+            "label": "Load",
+            "group": "Presets",
+            "run": lambda s: (s, ""),
+        },
+        {
+            "value": "page:b",
+            "label": "B",
+            "group": "Pages",
+            "set": ["ck-url", "pathname", "/b"],
+        },
     ]
     entries = cmd.entries(found)
-    assert entries[1] == {"value": "load", "label": "Load", "group": "Presets", "run": True}
+    assert entries[1] == {
+        "value": "load",
+        "label": "Load",
+        "group": "Presets",
+        "run": True,
+    }
     assert cmd.data(found) == [
-        {"group": "Pages", "items": [{"value": "page:a", "label": "A"}, {"value": "page:b", "label": "B"}]},
+        {
+            "group": "Pages",
+            "items": [
+                {"value": "page:a", "label": "A"},
+                {"value": "page:b", "label": "B"},
+            ],
+        },
         {"group": "Presets", "items": [{"value": "load", "label": "Load"}]},
     ]
 
@@ -131,16 +175,35 @@ def test_run_calls_the_chosen_commands_function():
     held = []
 
     def extra(state):
-        return [{"value": "go", "label": "Go", "group": "P", "run": lambda s: (held.append(s) or {"v": 1}, "done")}]
+        return [
+            {
+                "value": "go",
+                "label": "Go",
+                "group": "P",
+                "run": lambda s: (held.append(s) or {"v": 1}, "done"),
+            }
+        ]
 
     plugin = palette.plugin(commands=extra)
-    cockpit = Cockpit(cockpit.backends, cockpit.start, cockpit.options.__class__(**{**cockpit.options.__dict__, "palette": plugin}))
+    cockpit = Cockpit(
+        cockpit.backends,
+        cockpit.start,
+        cockpit.options.__class__(**{**cockpit.options.__dict__, "palette": plugin}),
+    )
     assert cmd.run(cockpit, state, "/", "go") == ({"v": 1}, "done")
     assert held == [state]
     assert cmd.run(cockpit, state, "/", "gone") == (None, "No command gone.")
     # a run that fails is a note, never an error
-    failing = palette.plugin(commands=lambda s: [{"value": "f", "label": "F", "group": "P", "run": lambda s: 1 / 0}])
-    cockpit = Cockpit(cockpit.backends, cockpit.start, cockpit.options.__class__(**{**cockpit.options.__dict__, "palette": failing}))
+    failing = palette.plugin(
+        commands=lambda s: [
+            {"value": "f", "label": "F", "group": "P", "run": lambda s: 1 / 0}
+        ]
+    )
+    cockpit = Cockpit(
+        cockpit.backends,
+        cockpit.start,
+        cockpit.options.__class__(**{**cockpit.options.__dict__, "palette": failing}),
+    )
     state_out, note = cmd.run(cockpit, state, "/", "f")
     assert state_out is None and "ZeroDivisionError" in note
 
