@@ -94,9 +94,10 @@ def test_a_long_info_text_scrolls_in_a_wider_popover():
     assert short["props"]["width"] == tile.INFO_WIDTH
     assert long["props"]["width"] == tile.INFO_WIDE > tile.INFO_WIDTH
     # the text sits in a box of at most a part of the window's height that scrolls,
-    # and that the keyboard reaches (Tab, then the arrow keys)
+    # and that takes the focus when the popover opens (the arrow keys scroll it)
     box = json.dumps(long)
     assert f'"maxHeight": "{tile.INFO_HEIGHT}"' in box and "vh" in tile.INFO_HEIGHT
     assert '"overflowY": "auto"' in box and '"tabIndex": "0"' in box
+    assert long["props"]["trapFocus"] is True and long["props"]["returnFocus"] is True
     # never wider than the window
     assert '"maxWidth": "calc(100vw - 32px)"' in box

@@ -176,7 +176,7 @@ def info_button(text: str) -> dmc.Popover:
         [
             dmc.PopoverTarget(target),
             dmc.PopoverDropdown(
-                # its own scroll box: Tab reaches it, the arrow keys scroll it
+                # its own scroll box, focused when the popover opens
                 html.Div(
                     dmc.Text(text, size="sm", style={"whiteSpace": "pre-line"}),
                     tabIndex="0",
@@ -187,6 +187,9 @@ def info_button(text: str) -> dmc.Popover:
             ),
         ],
         width=INFO_WIDE if len(text) > INFO_LONG else INFO_WIDTH,
+        # opened, the focus goes into the text (the arrow keys scroll it); closed, back
+        trapFocus=True,
+        returnFocus=True,
         position="bottom-end",
         withArrow=True,
         shadow="md",

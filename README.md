@@ -85,7 +85,7 @@ declaration, never in a link, preset or recipe.
 
 A click on an (i) opens a popover (dash-mantine-components `Popover`); a click elsewhere
 or Escape closes it. A text longer than the popover's height (at most 60 % of the
-window) scrolls inside it; Tab reaches the text, the arrow keys scroll it. A text of more
+window) scrolls inside it; an open popover holds the focus, so the arrow keys scroll it. A text of more
 than 300 characters gets a wider popover. Without a text there is no (i). The kit draws no Mantine:
 `kit.control_box(info=)` and `kit.render(info=)` take the function that draws the (i)
 (`info(text) -> component`). The kit's own `info_mark` is a mark with a native tooltip;
