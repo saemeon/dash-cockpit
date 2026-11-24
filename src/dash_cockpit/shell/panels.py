@@ -59,7 +59,7 @@ def panel(place: str | None, title: object, body: object) -> tuple:
 
 
 def closed(place: str | None) -> tuple:
-    """Return the settings closed (the outputs of ``panel``): docked, the aside a rail whose ``⚙`` opens them again; in the drawer, the aside collapsed."""
+    """Return the settings closed (the outputs of ``panel``): docked, the aside a rail whose settings icon opens them again; in the drawer, the aside collapsed."""
     if place == "docked":
         return (
             False,

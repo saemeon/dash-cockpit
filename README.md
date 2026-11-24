@@ -50,8 +50,11 @@ every viewer). Headless: `run_node(..., deployment={"locale": "fr"})`.
 
 ## Tile menu
 
-Every tile's `⚙` opens its settings. Its `⋯` menu offers its view's own items, then
-Refresh, Download and About.
+Every tile's settings button (a flat sliders icon, beside its (i) and its `⋯` menu)
+opens its settings. Its `⋯` menu offers Settings (the same), its view's own items, then
+Refresh, Download and About. The header's layout icons, the settings icon and the (i)
+are line icons drawn as CSS masks in the text colour (`shell.style.ICONS`), so they
+follow light and dark.
 
 - `View.menu`: items `{"id": ..., "label": ..., "href": ...}` (or `MenuItem`; `id`
   matches `ID`, `href` optional). An item with `href` opens the link in a new tab; one
@@ -141,7 +144,7 @@ beside it (the AppShell's aside, 360 px; the page narrows and the tiles' widths
 follow), as the header's "Drawer | Docked" says. The choice is kept in the browser
 (`localStorage`), never in links; switching it while settings are open moves them.
 Docked, the settings collapse (`»`) to a rail on the right (44 px, large windows); the
-rail's `⚙` opens the last node's settings again, and a tile's `⚙` opens its own.
+rail's settings icon opens the last node's settings again, and a tile's opens its own.
 
 ## Light and dark
 

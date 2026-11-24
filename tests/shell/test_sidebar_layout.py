@@ -183,9 +183,9 @@ def test_a_tile_opens_its_settings_on_its_gear():
     gear = cid("q-2", "menu", "settings")
     assert gear in ids_in(main, "menu")
     text = json.dumps(main)
-    assert '"aria-label": "Settings"' in text and '"Settings"' not in text.replace(
-        '"aria-label": "Settings"', ""
-    )
+    # the settings button, and "Settings" first in the tile's menu (its own id)
+    assert '"aria-label": "Settings"' in text
+    assert cid("q-2", "menu", "open") in ids_in(main, "menu")
     docked = browser.settings(state, "q-2", place="docked")
     assert docked["ck-appshell"]["aside"] == aside(True)
     assert docked["ck-aside-panel"]["style"] == {}

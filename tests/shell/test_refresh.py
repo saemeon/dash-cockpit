@@ -69,6 +69,7 @@ def test_refresh_and_the_timer_run_the_tile_again_and_keep_the_shared_step():
     assert timer["node"] == "r-3" and '"interval": 5000' in json.dumps(to_json(main))
     assert [i["key"] for i in ids_in(main, "menu") if i["node"] == "r-2"] == [
         "settings",
+        "open",
         "refresh",
         "download",
         "about",

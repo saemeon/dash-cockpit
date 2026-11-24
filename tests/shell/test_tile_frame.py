@@ -69,6 +69,7 @@ def test_heights_and_a_frameless_tile():
     assert "Headline" not in json.dumps(bare)
     assert [i["key"] for i in ids_in(bare, "menu")] == [
         "settings",
+        "open",
         "refresh",
         "download",
         "about",

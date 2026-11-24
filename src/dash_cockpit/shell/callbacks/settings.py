@@ -1,7 +1,7 @@
 """The settings callbacks: a control's change into its node, the drawn controls following the store, shown and hidden controls and sections, the settings panel (drawer or docked), "Own" and the choice of layout template."""
 
 import dash_mantine_components as dmc
-from dash import Dash, Input, Output, State, ctx, no_update
+from dash import Dash, Input, Output, State, ctx, html, no_update
 
 from dash_cockpit.core.backend import Event
 from dash_cockpit.core.controls import coerce_one, visible
@@ -160,11 +160,14 @@ def register_settings(app: Dash, cockpit: Cockpit) -> None:
         *(Output(i, p, allow_duplicate=True) for i, p in panels.PANEL),
         Output("ck-open", "data"),
         Input(pattern("menu", key="settings"), "n_clicks"),
+        Input(pattern("menu", key="open"), "n_clicks"),
         State("ck-state", "data"),
         State("ck-place", "data"),
         prevent_initial_call=True,
     )
-    def open_settings(_: list, state: CockpitState | None, place: str | None) -> tuple:
+    def open_settings(
+        _: list, __: list, state: CockpitState | None, place: str | None
+    ) -> tuple:
         clicked = [i for i, n in triggered("menu") if n]
         node = (
             index(state).get(clicked[0]["node"])
@@ -267,7 +270,15 @@ def register_settings(app: Dash, cockpit: Cockpit) -> None:
         node = index(state).get(open_id) if state is not None and open_id else None
         if state is None or node is None:
             hint = dmc.Text(
-                "Click a tile's ⚙ to see its panels.", c="dimmed", size="sm"
+                [
+                    "Click a tile's ",
+                    html.Span(
+                        tile.icon("settings"), style={"verticalAlign": "text-bottom"}
+                    ),
+                    " to see its panels.",
+                ],
+                c="dimmed",
+                size="sm",
             )
             return panels.panel(place, "Settings", [hint])
         return panels.panel(

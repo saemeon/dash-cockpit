@@ -206,7 +206,7 @@ def band(
     *,
     seen: frozenset[str] = frozenset(),
 ) -> dmc.Paper:
-    """Return a nested group: a titled band with its own ``⚙``, its tiles and groups inside."""
+    """Return a nested group: a titled band with its own settings button, its tiles and groups inside."""
     head = dmc.Group(
         [dmc.Text(title(node, backends), fw=600), gear(node["id"], "Group settings")],
         gap="xs",

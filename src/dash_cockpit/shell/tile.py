@@ -1,4 +1,4 @@
-"""A tile: its frame (title, (i), ``⚙``, ``⋯`` menu), its ``resolved`` store and body, its title and its "About"; ``info_button``, the shell's (i) popover."""
+"""A tile: its frame (title, (i), settings, ``⋯`` menu), its ``resolved`` store and body, its title and its "About"; ``info_button``, the shell's (i) popover."""
 
 import hashlib
 import json
@@ -133,9 +133,9 @@ def title(node: Mapping, backends: Mapping[str, Backend]) -> str:
 
 
 def gear(node_id: str, label: str = "Settings") -> dmc.ActionIcon:
-    """Return a node's ``⚙``: a click opens its settings (the drawer, or the docked panel)."""
+    """Return a node's settings button (a flat sliders icon): a click opens its settings (the drawer, or the docked panel)."""
     return dmc.ActionIcon(
-        "⚙",
+        icon("settings"),
         id=cid(node_id, "menu", "settings"),
         n_clicks=0,
         variant="subtle",
@@ -145,10 +145,15 @@ def gear(node_id: str, label: str = "Settings") -> dmc.ActionIcon:
     )
 
 
+def icon(name: str) -> html.Span:
+    """Return a flat line icon in the text colour: ``settings`` or ``info`` (CSS masks in ``style.ICONS``)."""
+    return html.Span(className=f"ck-ico ck-ico-{name}")
+
+
 def info_button(text: str) -> dmc.Popover:
     """Return an (i) button that shows a text in a popover: a click opens it, a click elsewhere or Escape closes it."""
     target = dmc.ActionIcon(
-        "ⓘ",
+        icon("info"),
         variant="subtle",
         color="gray",
         size="sm",
@@ -170,7 +175,7 @@ def info_button(text: str) -> dmc.Popover:
 
 
 def menu(node_id: str, view: object = None) -> dmc.Menu:
-    """Return a tile's ``⋯`` menu: its view's own items (``View.menu``: a link, or an event), then Refresh (runs the tile again), Download and About; its settings open on its ``⚙`` (``gear``)."""
+    """Return a tile's ``⋯`` menu: Settings (as its settings button, ``gear``), its view's own items (``View.menu``: a link, or an event), then Refresh (runs the tile again), Download and About."""
     own = []
     for entry in getattr(view, "menu", ()):
         if entry.href:
@@ -186,7 +191,16 @@ def menu(node_id: str, view: object = None) -> dmc.Menu:
         ("download", "Download"),
         ("about", "About"),
     )
+    # the same settings as the tile's button (``gear``); its own id, so no id is drawn twice
+    settings = dmc.MenuItem(
+        "Settings",
+        id=cid(node_id, "menu", "open"),
+        n_clicks=0,
+        leftSection=icon("settings"),
+    )
     items = [
+        settings,
+        dmc.MenuDivider(),
         *own,
         *([dmc.MenuDivider()] if own else []),
         *(
