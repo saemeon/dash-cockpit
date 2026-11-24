@@ -28,7 +28,10 @@ from dash_cockpit.shell.context import Cockpit
 def register_settings(app: Dash, cockpit: Cockpit) -> None:
     """Register sync, follow, shown, sections_shown, the clientside place, open, move, close and reopen settings, own and choose_layout."""
     backends = cockpit.backends
-    left = cockpit.options.in_region("left")
+    # the groups placed in a region: their controls are drawn there
+    placed = cockpit.options.regions
+    # the aside holds the right region's groups: it stays for them when the settings close
+    keep = bool(cockpit.options.in_region("right"))
 
     @app.callback(
         Output("ck-state", "data", allow_duplicate=True),
@@ -171,13 +174,14 @@ def register_settings(app: Dash, cockpit: Cockpit) -> None:
             if clicked and state is not None
             else None
         )
-        # a sidebar group's controls are in the sidebar: drawn twice, their ids would clash
-        if state is None or node is None or node["id"] in left:
+        # a region's group has its controls there: drawn twice, their ids would clash
+        if state is None or node is None or node["id"] in placed:
             return (no_update,) * (len(panels.PANEL) + 1)
         return *panels.panel(
             place,
             tile.title(node, backends),
             panels.body(state, node["id"], backends),
+            keep=keep,
         ), node["id"]
 
     # the place switched while the settings are open: they move; closed (and on load),
@@ -189,6 +193,7 @@ def register_settings(app: Dash, cockpit: Cockpit) -> None:
         State("ck-state", "data"),
         State("ck-drawer", "opened"),
         State("ck-appshell", "aside"),
+        State("ck-aside-panel", "style"),
         prevent_initial_call="initial_duplicate",
     )
     def move_settings(
@@ -197,14 +202,18 @@ def register_settings(app: Dash, cockpit: Cockpit) -> None:
         state: CockpitState | None,
         drawer: bool | None,
         docked: dict | None,
+        style: dict | None,
     ) -> tuple:
         node = index(state).get(open_id) if state is not None and open_id else None
-        if state is None or node is None or not panels.is_open(drawer, docked):
-            return panels.closed(place)
+        if state is None or node is None or not panels.is_open(drawer, docked, style):
+            found = panels.closed(place, keep=keep)
+            # the aside of the right region stays as the app or the viewer left it
+            return (*found[:5], no_update, found[6], no_update) if keep else found
         return panels.panel(
             place,
             tile.title(node, backends),
             panels.body(state, node["id"], backends),
+            keep=keep,
         )
 
     # the docked settings closed: a rail, which keeps the node to open again
@@ -216,9 +225,22 @@ def register_settings(app: Dash, cockpit: Cockpit) -> None:
     def close_settings(n: int | None) -> tuple:
         if not n:
             return (no_update,) * len(panels.PANEL)
-        return panels.closed("docked")
+        return panels.closed("docked", keep=keep)
 
-    # the rail's gear: the last node's settings again, else a hint
+    if keep:
+        # the aside of the right region folded to a rail, its settings closed
+        @app.callback(
+            *(Output(i, p, allow_duplicate=True) for i, p in panels.PANEL),
+            Input("ck-aside-fold", "n_clicks"),
+            prevent_initial_call=True,
+        )
+        def fold_aside(n: int | None) -> tuple:
+            if not n:
+                return (no_update,) * len(panels.PANEL)
+            return panels.folded()
+
+    # the rail's gear: the last node's settings again, else a hint; the aside of the
+    # right region: its groups again
     @app.callback(
         *(Output(i, p, allow_duplicate=True) for i, p in panels.PANEL),
         Input("ck-aside-open", "n_clicks"),
@@ -231,6 +253,8 @@ def register_settings(app: Dash, cockpit: Cockpit) -> None:
     ) -> tuple:
         if not n:
             return (no_update,) * len(panels.PANEL)
+        if keep:
+            return panels.unfolded()
         return reopen("docked", open_id, state)
 
     # the header's layout icon: the settings closed if they show, else opened again
@@ -243,6 +267,7 @@ def register_settings(app: Dash, cockpit: Cockpit) -> None:
         State("ck-state", "data"),
         State("ck-drawer", "opened"),
         State("ck-appshell", "aside"),
+        State("ck-aside-panel", "style"),
         prevent_initial_call=True,
     )
     def toggle_settings(
@@ -252,12 +277,13 @@ def register_settings(app: Dash, cockpit: Cockpit) -> None:
         state: CockpitState | None,
         drawer: bool | None,
         docked: dict | None,
+        style: dict | None,
     ) -> tuple:
         if not n:
             return (no_update,) * len(panels.PANEL)
-        if panels.is_open(drawer, docked):
+        if panels.is_open(drawer, docked, style):
             # ``closed`` leaves the drawer as it is (a place change); here it closes
-            return (False, *panels.closed(place)[1:])
+            return (False, *panels.closed(place, keep=keep)[1:])
         return reopen(place, open_id, state)
 
     def reopen(
@@ -269,11 +295,12 @@ def register_settings(app: Dash, cockpit: Cockpit) -> None:
             hint = dmc.Text(
                 "Click a tile's ⚙ to see its panels.", c="dimmed", size="sm"
             )
-            return panels.panel(place, "Settings", [hint])
+            return panels.panel(place, "Settings", [hint], keep=keep)
         return panels.panel(
             place,
             tile.title(node, backends),
             panels.body(state, node["id"], backends),
+            keep=keep,
         )
 
     @app.callback(

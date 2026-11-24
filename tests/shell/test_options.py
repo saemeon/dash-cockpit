@@ -47,7 +47,9 @@ def test_options_are_frozen_and_read_only():
         {"grid": ["b-1"]},
         {"report": object()},
         {"regions": {"nope": "left"}},
-        {"regions": {"b-1": "top"}},
+        {"regions": {"b-1": "middle"}},
+        {"collapsed": ["top"]},
+        {"collapsed": "bottom"},
         {"presets": object()},
         {"elements": {"kind": "not a function"}},
         {

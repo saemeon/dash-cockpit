@@ -17,6 +17,16 @@ def register_routing(app: Dash, cockpit: Cockpit) -> None:
     backends, start, options = cockpit.backends, cockpit.start, cockpit.options
     in_sidebar = options.page_links == "sidebar"
     left = options.in_region("left")
+    # the regions beside the sidebar, each drawn into its part where the app has one
+    others = [
+        (r, part, options.in_region(r))
+        for r, part in (
+            ("top", "ck-top"),
+            ("bottom", "ck-bottom"),
+            ("right", "ck-right"),
+        )
+        if options.in_region(r)
+    ]
 
     @app.callback(
         Output("ck-state", "data"),
@@ -41,6 +51,7 @@ def register_routing(app: Dash, cockpit: Cockpit) -> None:
         Output("ck-nav", "children"),
         Output("ck-nav-rail", "children"),
         Output("ck-drawn", "data"),
+        *(Output(part, "children") for _, part, _ in others),
         Input("ck-url", "pathname"),
         Input("ck-state", "data"),
         State("ck-drawn", "data"),
@@ -48,29 +59,36 @@ def register_routing(app: Dash, cockpit: Cockpit) -> None:
     def draw_page(
         pathname: str | None, state: CockpitState | None, drawn: list | None
     ) -> tuple:
+        size = 5 + len(others)
         if state is None:
-            return (no_update,) * 5
+            return (no_update,) * size
         # the groups shown on every page first, then the page's own
-        fixed, fixed_ids = panels.sidebar_groups(state, left, backends)
+        fixed, fixed_ids = panels.region_groups(state, left, backends)
+        drawn_regions = [
+            panels.region_groups(state, ids, backends, row=r != "right")
+            for r, _, ids in others
+        ]
+        region_ids = [n for _, ids in drawn_regions for n in ids]
+        apart = [*fixed_ids, *region_ids]
         listed = cockpit.pages(state)
         shown = cockpit.page(state, pathname)
         current = shown.id if shown is not None else None
-        drawn_ids = page.nodes(state, shown, backends, apart=fixed_ids)
+        drawn_ids = page.nodes(state, shown, backends, apart=apart)
         signature = [
             current,
-            [*fixed_ids, *drawn_ids],
+            [*apart, *drawn_ids],
             [p.id for p in listed],
             page.arrangement(state, drawn_ids, backends),
         ]
         if signature == drawn:
-            return (no_update,) * 5
+            return (no_update,) * size
         main, navbar = page.draw(
             state,
             shown,
             listed,
             backends,
             grid=options.in_grid(current),
-            apart=fixed_ids,
+            apart=apart,
         )
         items = [(p.id, p.label) for p in listed]
         return (
@@ -79,6 +97,7 @@ def register_routing(app: Dash, cockpit: Cockpit) -> None:
             nav.links(items, current, sidebar=in_sidebar),
             nav.rail(items, current),
             signature,
+            *(parts for parts, _ in drawn_regions),
         )
 
     # a page change frees a held slider: its tile runs again
@@ -110,7 +129,9 @@ def register_routing(app: Dash, cockpit: Cockpit) -> None:
 
     # the sidebar collapsed or open, per browser; the tiles' widths follow (WIDTH_SCRIPT)
     app.clientside_callback(
-        clientside.SIDEBAR,
+        clientside.SIDEBAR.replace(
+            "__DESKTOP__", "false" if "left" in options.collapsed else "true"
+        ),
         Output("ck-sidebar", "data"),
         Output("ck-burger-mobile", "opened"),
         Output("ck-appshell", "navbar"),
@@ -127,7 +148,21 @@ def register_routing(app: Dash, cockpit: Cockpit) -> None:
         Input("ck-appshell", "navbar"),
         Input("ck-appshell", "aside"),
         Input("ck-drawer", "opened"),
+        Input("ck-aside-panel", "style"),
     )
+
+    # the bottom panel open or shut, per browser
+    if options.in_region("bottom"):
+        app.clientside_callback(
+            clientside.BOTTOM.replace(
+                "__OPEN__", "false" if "bottom" in options.collapsed else "true"
+            ),
+            Output("ck-panel", "data"),
+            Output("ck-appshell", "footer"),
+            Output("ck-ico-bottom", "className"),
+            Input("ck-toggle-bottom", "n_clicks"),
+            Input("ck-panel", "data"),
+        )
 
     @app.callback(
         Output(pattern("resolved", key=""), "data"),

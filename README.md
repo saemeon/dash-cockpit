@@ -99,11 +99,27 @@ above the group controls (default `"header"`: badges beside the title).
 `build(regions={"q-1": "left"})` places groups by the app: group node id of the start
 state -> region. Their controls show in that region on every page, in the order
 given, even on a page that places none of their tiles: one global question set from
-anywhere. `"left"` is the sidebar, above the page's own groups; it is the only region
-so far (`shell.regions.REGIONS`). It is app data, like `pages=`: the backend, the state
-and the saved formats do not know it. `build` raises on an id the start state lacks, a
-tile, or an unknown region; a link that drops the node is named in the sidebar. Their
-settings do not open in the drawer (the controls are in the sidebar already).
+anywhere. The regions (`shell.regions.REGIONS`):
+
+- `"left"`: the sidebar, above the page's own groups.
+- `"top"`: a band above the page's tiles; the groups side by side, their controls in a
+  row.
+- `"bottom"`: a panel under the page (the AppShell's footer, 220 px, scrolls), laid out
+  as the top band. A third layout icon in the header, between the other two, opens and
+  shuts it, like VS Code's panel; it shows only when the app has a bottom region.
+- `"right"`: the aside, above the docked settings. See "Settings panel".
+
+`build(collapsed=["bottom"])` names the regions that start collapsed
+(`shell.regions.COLLAPSIBLE`: `"left"` starts the sidebar as a rail, `"bottom"` the
+panel shut, `"right"` the aside as a rail; the top band does not collapse). The
+viewer's choice for the sidebar and the bottom panel is kept in the browser
+(`localStorage`), never in links, and wins on the next visit.
+
+Regions are app data, like `pages=`: the backend, the state and the saved formats do
+not know them. `build` raises on an id the start state lacks, a tile, an unknown
+region, or a region in `collapsed` that cannot collapse; a link that drops the node is
+named in its region. Their settings do not open in the drawer (the controls are in
+their region already).
 
 ## Settings panel
 
@@ -113,6 +129,12 @@ follow), as the header's "Drawer | Docked" says. The choice is kept in the brows
 (`localStorage`), never in links; switching it while settings are open moves them.
 Docked, the settings collapse (`»`) to a rail on the right (44 px, large windows); the
 rail's `⚙` opens the last node's settings again, and a tile's `⚙` opens its own.
+
+With a `"right"` region the aside holds its groups on a large window, open from the
+start (`build(collapsed=["right"])`: a rail). Docked settings show under the groups;
+their `×` closes them and the groups stay. The `»` above the groups folds the whole
+aside to the rail, whose `⚙` opens the groups again. Settings in the drawer leave the
+aside as it is. On a small window the aside shows only with docked settings open.
 
 ## Light and dark
 

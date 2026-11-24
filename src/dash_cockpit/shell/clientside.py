@@ -1,7 +1,7 @@
 """The shell's JavaScript: the script in the index page that measures the tiles' widths, and the clientside callbacks' functions, each with its constants filled in."""
 
 from dash_cockpit.shell.nav import NAVBAR_BREAKPOINT, NAVBAR_RAIL, NAVBAR_WIDTH
-from dash_cockpit.shell.panels import ASIDE_WIDTH
+from dash_cockpit.shell.panels import ASIDE_WIDTH, BOTTOM_HEIGHT
 from dash_cockpit.shell.tile import WIDTH_DELAY, WIDTH_STEP
 
 #: In the browser: each tile's inner width (``.ck-tile``, its id's ``node``), in steps of
@@ -136,14 +136,15 @@ function (picked, stored) {
 #: windows, ``ck-toggle-left``) are stored in ``ck-sidebar`` (local:
 #: ``{"mobile": open, "desktop": open}``); the stored state draws the burger and the
 #: AppShell's navbar on load. Closed on a large window, the navbar is a rail of page
-#: icons (``NAVBAR_RAIL``); on a small one, it is hidden.
+#: icons (``NAVBAR_RAIL``); on a small one, it is hidden. ``__DESKTOP__`` is filled at
+#: registration: open on a large window until the viewer chose (``build(collapsed=)``).
 SIDEBAR = (
     """
 function (mobile, clicks, stored) {
     const trigger = (window.dash_clientside.callback_context.triggered[0] || {}).prop_id || "";
     const fromBurger = trigger.startsWith("ck-burger-mobile");
     const fromIcon = trigger.startsWith("ck-toggle-left") && clicks;
-    let open = Object.assign({mobile: false, desktop: true}, stored || {});
+    let open = Object.assign({mobile: false, desktop: __DESKTOP__}, stored || {});
     if (fromBurger) { open.mobile = !!mobile; }
     if (fromIcon) { open.desktop = !open.desktop; }
     const navbar = {width: open.desktop ? __FULL__ : __RAIL__, breakpoint: "__BREAKPOINT__", collapsed: {mobile: !open.mobile, desktop: false}};
@@ -157,16 +158,35 @@ function (mobile, clicks, stored) {
 
 
 #: In the browser: the header's layout icons filled (``ck-on``) while their side is
-#: open: the sidebar at its full width; the settings in the drawer, or docked and not
-#: a rail.
+#: open: the sidebar at its full width; the settings in the drawer, or docked, not a
+#: rail, their panel shown (the aside may hold only the right region's groups).
 LAYOUT_ICONS = """
-function (navbar, aside, drawer) {
+function (navbar, aside, drawer, panel) {
     const left = (navbar || {}).width === __FULL__;
     const docked = aside || {};
-    const right = !!drawer || (!(docked.collapsed || {}).desktop && docked.width === __ASIDE__);
+    const shown = (panel || {}).display !== "none";
+    const right = !!drawer || (!(docked.collapsed || {}).desktop && docked.width === __ASIDE__ && shown);
     return ["ck-ico ck-ico-left" + (left ? " ck-on" : ""), "ck-ico ck-ico-right" + (right ? " ck-on" : "")];
 }
 """.replace("__FULL__", str(NAVBAR_WIDTH)).replace("__ASIDE__", str(ASIDE_WIDTH))
+
+
+#: In the browser: the bottom panel (``build(regions={id: "bottom"})``). The header's
+#: icon ``ck-toggle-bottom`` opens or shuts it; the state is stored in ``ck-panel``
+#: (local), which draws the AppShell's footer and the icon (``ck-on``: open) on load.
+#: ``__OPEN__`` is filled at registration: open until the viewer chose
+#: (``build(collapsed=)``).
+BOTTOM = """
+function (clicks, stored) {
+    const trigger = (window.dash_clientside.callback_context.triggered[0] || {}).prop_id || "";
+    const fromIcon = trigger.startsWith("ck-toggle-bottom") && clicks;
+    let open = __OPEN__;
+    if (stored === true || stored === false) { open = stored; }
+    if (fromIcon) { open = !open; }
+    const nu = window.dash_clientside.no_update;
+    return [fromIcon ? open : nu, {height: __HEIGHT__, collapsed: !open}, "ck-ico ck-ico-bottom" + (open ? " ck-on" : "")];
+}
+""".replace("__HEIGHT__", str(BOTTOM_HEIGHT))
 
 
 #: In the browser: a tile's answer (``result``: ``{hash, body}``) into its body, only while

@@ -166,7 +166,7 @@ def test_a_sidebar_group_a_link_dropped_is_named_and_bad_ones_fail_at_build():
     for bad, message in (
         ({"q-9": "left"}, "no node 'q-9'"),
         ({"q-2": "left"}, "'q-2' is a tile"),
-        ({"q-1": "top"}, "region 'top' is not one of"),
+        ({"q-1": "middle"}, "region 'middle' is not one of"),
         (["q-1"], "mapping of group node id"),
     ):
         with pytest.raises(ValueError, match=message):
@@ -321,6 +321,7 @@ def test_the_header_layout_icon_toggles_the_settings_where_the_viewer_chose():
             item("ck-state", "data", state),
             item("ck-drawer", "opened", drawer),
             item("ck-appshell", "aside", docked),
+            item("ck-aside-panel", "style", {}),
         ]
         return dispatch(
             app,

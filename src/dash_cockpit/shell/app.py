@@ -2,7 +2,7 @@
 
 import logging
 from collections.abc import Callable, Mapping, Sequence
-from typing import cast
+from typing import Any, cast
 
 import dash_mantine_components as dmc
 from dash import Dash, _dash_renderer, dcc, html
@@ -93,6 +93,10 @@ def layout(options: Options, failures: Mapping[str, str]) -> dmc.MantineProvider
         them.
     """
     title = options.title
+    top, bottom, right = (
+        bool(options.in_region(r)) for r in ("top", "bottom", "right")
+    )
+    shut = options.collapsed
     in_sidebar = options.page_links == "sidebar"
     links = html.Div(
         id="ck-nav",
@@ -169,6 +173,26 @@ def layout(options: Options, failures: Mapping[str, str]) -> dmc.MantineProvider
                         visibleFrom="sm",
                         **{"aria-label": "Toggle sidebar"},
                     ),
+                    # the bottom panel's icon, where the app places groups there
+                    *(
+                        [
+                            dmc.ActionIcon(
+                                html.Span(
+                                    id="ck-ico-bottom",
+                                    className="ck-ico ck-ico-bottom"
+                                    + ("" if "bottom" in shut else " ck-on"),
+                                    title="Toggle panel",
+                                ),
+                                id="ck-toggle-bottom",
+                                n_clicks=0,
+                                variant="subtle",
+                                color="gray",
+                                **{"aria-label": "Toggle panel"},
+                            )
+                        ]
+                        if bottom
+                        else []
+                    ),
                     dmc.ActionIcon(
                         html.Span(
                             id="ck-ico-right",
@@ -193,6 +217,12 @@ def layout(options: Options, failures: Mapping[str, str]) -> dmc.MantineProvider
         justify="space-between",
         wrap="nowrap",
     )
+    # the footer only where the app places groups in the bottom region
+    slots: dict[str, Any] = (
+        {"footer": {"height": panels.BOTTOM_HEIGHT, "collapsed": "bottom" in shut}}
+        if bottom
+        else {}
+    )
     shell = dmc.AppShell(
         [
             dmc.AppShellHeader(header),
@@ -210,38 +240,60 @@ def layout(options: Options, failures: Mapping[str, str]) -> dmc.MantineProvider
                 className="ck-navbar-shell",
                 style={"overflowY": "auto"},
             ),
-            dmc.AppShellMain(html.Div(id="ck-main", style=content_style(options.max_width))),
+            dmc.AppShellMain(
+                [
+                    # the top region: a band above the page's tiles
+                    *([html.Div(id="ck-top", className="ck-band ck-region-top", style=content_style(options.max_width))] if top else []),
+                    html.Div(id="ck-main", style=content_style(options.max_width)),
+                ]
+            ),
+            # the bottom region: a panel under the page that the header's icon collapses
+            *([dmc.AppShellFooter(html.Div(id="ck-bottom", className="ck-region-bottom"), style={"overflowY": "auto"})] if bottom else []),
             # the settings docked beside the page (``ck-place``: "docked"): open, or a
-            # rail whose gear opens them again; collapsed in the drawer's place
+            # rail whose gear opens them again; collapsed in the drawer's place. With a
+            # right region, its groups above them; the aside folds to a rail, never shut
             dmc.AppShellAside(
                 [
+                    *([html.Div(
+                        [
+                            dmc.Group(
+                                [dmc.Text(""), dmc.ActionIcon("»", id="ck-aside-fold", n_clicks=0, variant="subtle", color="gray", size="sm", **{"aria-label": "Collapse the right side"})],
+                                justify="space-between", wrap="nowrap",
+                            ),
+                            html.Div(id="ck-right"),
+                        ],
+                        className="ck-wide",
+                        style={"padding": "var(--mantine-spacing-md) var(--mantine-spacing-md) 0"},
+                    )] if right else []),
                     html.Div(
                         html.Div(
                             dmc.ActionIcon("⚙", id="ck-aside-open", n_clicks=0, variant="subtle", color="gray", **{"aria-label": "Open settings"}),
                             style={"display": "flex", "justifyContent": "center", "paddingTop": "8px"},
                         ),
-                        id="ck-aside-rail", style=panels.HIDDEN,
+                        id="ck-aside-rail", style=panels.SHOWN if right and "right" in shut else panels.HIDDEN,
                     ),
                     html.Div(
                         html.Div(
                             [
                                 dmc.Group(
-                                    [dmc.Text(id="ck-aside-title", fw=600), dmc.ActionIcon("»", id="ck-aside-close", n_clicks=0, variant="subtle", color="gray", size="sm", **{"aria-label": "Collapse settings"})],
+                                    [dmc.Text(id="ck-aside-title", fw=600), dmc.ActionIcon("\u00d7" if right else "»", id="ck-aside-close", n_clicks=0, variant="subtle", color="gray", size="sm", **{"aria-label": "Close settings" if right else "Collapse settings"})],
                                     justify="space-between", wrap="nowrap", mb="sm",
                                 ),
                                 html.Div(id="ck-aside-body"),
                             ],
                             style={"padding": "var(--mantine-spacing-md)"},
                         ),
-                        id="ck-aside-panel", style=panels.SHOWN,
+                        id="ck-aside-panel", style=panels.HIDDEN if right else panels.SHOWN,
                     ),
                 ],
+                className="ck-aside-shell",
                 style={"overflowY": "auto"},
             ),
         ],
         header={"height": 56},
-        navbar=nav.navbar(),
-        aside=panels.aside(False),
+        navbar=nav.navbar(desktop="left" not in shut),
+        aside=panels.aside_regions("right" not in shut) if right else panels.aside(False),
+        **slots,
         padding="md",
         id="ck-appshell",
     )  # fmt: skip
@@ -280,6 +332,8 @@ def layout(options: Options, failures: Mapping[str, str]) -> dmc.MantineProvider
         dcc.Store(id="ck-sidebar", storage_type="local"),
         # where a tile's settings open in this browser: "drawer" (None) or "docked"
         dcc.Store(id="ck-place", storage_type="local"),
+        # the bottom panel open or not, in this browser (None: as the app starts it)
+        *([dcc.Store(id="ck-panel", storage_type="local")] if bottom else []),
         dcc.Download(id="ck-download"),
     ]
     dialogs = [part for p in options.plugins for part in p.dialogs()]
@@ -304,6 +358,7 @@ def build(
     presets: Plugin | None = None,
     page_links: str = "header",
     regions: Mapping[str, str] | None = None,
+    collapsed: object = None,
 ) -> Dash:
     """Return a cockpit: a Dash app showing the backends' views, each tile's values from the groups it sits in.
 
@@ -357,16 +412,24 @@ def build(
     regions
         Groups placed by the app, group node id of the start state -> region
         (``shell.regions.REGIONS``): their controls show there on every page, in this
-        order, even on a page that places none of their tiles. ``"left"``: the
-        sidebar, above the page's own groups. A link that drops one names it there.
-        None: none.
+        order, even on a page that places none of their tiles, and their settings do
+        not open. ``"left"``: the sidebar, above the page's own groups; ``"top"``: a
+        band above the page's tiles; ``"bottom"``: a panel under the page, with a
+        header icon that collapses it; ``"right"``: the aside, above the docked
+        settings. A link that drops one names it there. None: none.
+    collapsed
+        The regions the app starts collapsed (``shell.regions.COLLAPSIBLE``):
+        ``"left"`` the sidebar a rail, ``"bottom"`` the panel shut, ``"right"`` the
+        aside a rail. The viewer's choice, kept in the browser, wins later (the
+        sidebar and the bottom panel). None: none.
 
     Raises ``ValueError`` on an element kind that is not a name with a function, a
     ``max_width`` that is neither None nor a number of pixels, or pages that cannot be
     read or place a node the start state lacks (or a group), or a ``grid`` that names
     no app page, or a ``grid``, ``report`` or ``presets`` that is not a plug-in
     (``shell.plugins``), a ``page_links`` other than "header" or "sidebar", or
-    ``regions`` that name a node the start state lacks, a tile, or an unknown region.
+    ``regions`` that name a node the start state lacks, a tile, or an unknown region,
+    or ``collapsed`` that is not a list of collapsible regions.
     """
     found, failures = load(backends)
     if start is None:
@@ -387,6 +450,7 @@ def build(
         presets=presets,
         page_links=page_links,
         regions=regions,
+        collapsed=collapsed,
     )
     # Mantine 9 (dash-mantine-components 3) runs on React 19
     _dash_renderer._set_react_version(REACT_VERSION)

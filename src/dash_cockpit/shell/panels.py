@@ -4,7 +4,7 @@ import dataclasses
 from collections.abc import Mapping, Sequence
 
 import dash_mantine_components as dmc
-from dash import no_update
+from dash import html, no_update
 
 from dash_cockpit.core.backend import Backend
 from dash_cockpit.core.controls import Control, sections, visible
@@ -29,6 +29,10 @@ ASIDE_WIDTH = 360
 
 RAIL_WIDTH = 44
 
+#: The bottom panel's height in pixels (the AppShell's footer, ``build(regions={id:
+#: "bottom"})``).
+BOTTOM_HEIGHT = 220
+
 #: The style of a part shown, and of one hidden.
 SHOWN: dict = {}
 
@@ -44,22 +48,60 @@ def aside(opened: bool, *, rail: bool = False) -> dmc.AppShell.Aside:
     }
 
 
-def is_open(drawer: bool | None, docked: Mapping | None) -> bool:
-    """Return whether a node's settings are showing: the drawer opened, or the aside open (not collapsed, not a rail)."""
+def aside_regions(opened: bool) -> dmc.AppShell.Aside:
+    """Return the AppShell's ``aside`` that holds the right region's groups and no settings: open or a rail on a large window, collapsed on a small one."""
+    return {
+        "width": ASIDE_WIDTH if opened else RAIL_WIDTH,
+        "breakpoint": NAVBAR_BREAKPOINT,
+        "collapsed": {"mobile": True, "desktop": False},
+    }
+
+
+def is_open(
+    drawer: bool | None, docked: Mapping | None, style: Mapping | None = None
+) -> bool:
+    """Return whether a node's settings are showing: the drawer opened, or the aside open (not collapsed, not a rail) with its settings panel shown (``style``)."""
     docked = docked or {}
     collapsed = (docked.get("collapsed") or {}).get("desktop", True)
-    return bool(drawer) or (not collapsed and docked.get("width") == ASIDE_WIDTH)
+    shown = style != HIDDEN
+    return bool(drawer) or (
+        not collapsed and docked.get("width") == ASIDE_WIDTH and shown
+    )
 
 
-def panel(place: str | None, title: object, body: object) -> tuple:
-    """Return a node's settings shown where the viewer chose (``ck-place``): the drawer's ``opened``, ``title`` and body, the aside's title and body, the AppShell's ``aside`` and the styles of the aside's panel and rail; the other place emptied, so no control is drawn twice."""
+def panel(
+    place: str | None, title: object, body: object, *, keep: bool = False
+) -> tuple:
+    """Return a node's settings shown where the viewer chose (``ck-place``): the drawer's ``opened``, ``title`` and body, the aside's title and body, the AppShell's ``aside`` and the styles of the aside's panel and rail; the other place emptied, so no control is drawn twice.
+
+    With ``keep`` (the aside holds the right region's groups), the drawer leaves the
+    aside as it is and hides its settings panel.
+    """
     if place == "docked":
         return False, no_update, [], title, body, aside(True), SHOWN, HIDDEN
+    if keep:
+        return True, title, body, no_update, [], no_update, HIDDEN, no_update
     return True, title, body, no_update, [], aside(False), no_update, no_update
 
 
-def closed(place: str | None) -> tuple:
-    """Return the settings closed (the outputs of ``panel``): docked, the aside a rail whose ``⚙`` opens them again; in the drawer, the aside collapsed."""
+def closed(place: str | None, *, keep: bool = False) -> tuple:
+    """Return the settings closed (the outputs of ``panel``): docked, the aside a rail whose ``⚙`` opens them again; in the drawer, the aside collapsed.
+
+    With ``keep`` (the aside holds the right region's groups), the aside stays open for
+    them, its settings panel hidden.
+    """
+    if keep:
+        docked = place == "docked"
+        return (
+            False if docked else no_update,
+            no_update,
+            [] if docked else no_update,
+            no_update,
+            [],
+            aside_regions(True),
+            HIDDEN,
+            HIDDEN,
+        )
     if place == "docked":
         return (
             False,
@@ -80,6 +122,34 @@ def closed(place: str | None) -> tuple:
         aside(False),
         no_update,
         no_update,
+    )
+
+
+def folded() -> tuple:
+    """Return the aside that holds the right region's groups folded to a rail, its settings closed (the outputs of ``panel``)."""
+    return (
+        no_update,
+        no_update,
+        no_update,
+        no_update,
+        [],
+        aside(False, rail=True),
+        HIDDEN,
+        SHOWN,
+    )
+
+
+def unfolded() -> tuple:
+    """Return the aside that holds the right region's groups open again from its rail, with no settings (the outputs of ``panel``)."""
+    return (
+        no_update,
+        no_update,
+        no_update,
+        no_update,
+        [],
+        aside_regions(True),
+        HIDDEN,
+        HIDDEN,
     )
 
 
@@ -278,18 +348,46 @@ def layout_choice(state: State, node_id: str, backends: Mapping[str, Backend]) -
     ]
 
 
-def sidebar_groups(
-    state: State, node_ids: Sequence[str], backends: Mapping[str, Backend]
+def region_groups(
+    state: State,
+    node_ids: Sequence[str],
+    backends: Mapping[str, Backend],
+    *,
+    row: bool = False,
 ) -> tuple[list, list[str]]:
-    """Return the controls of the group nodes placed in the sidebar on every page (``build(regions={id: "left"})``), in the order given, with a note per one the state lacks (a link renamed or dropped it), and the ids drawn."""
+    """Return the controls of the group nodes placed in a region on every page (``build(regions=...)``), in the order given, with a note per one the state lacks (a link renamed or dropped it), and the ids drawn.
+
+    Parameters
+    ----------
+    state
+        The cockpit state.
+    node_ids
+        The group nodes of the region, in order.
+    backends
+        The backends, by id.
+    row
+        If True, the groups side by side and their controls in a row (the top band and
+        the bottom panel); else one under the other (the sidebar and the aside).
+    """
     nodes = index(state)
     shown = [n for n in node_ids if n in nodes and is_group(nodes[n])]
-    parts = [
-        part
-        for i, node_id in enumerate(shown)
-        for part in ([dmc.Divider(my="sm")] if i else [])
-        + controls_panel(state, node_id, backends)
-    ]
+    parts: list
+    if row:
+        parts = [
+            html.Div(
+                controls_panel(state, node_id, backends),
+                className="ck-region-group",
+            )
+            for node_id in shown
+        ]
+        parts = [html.Div(parts, className="ck-region-row")] if parts else []
+    else:
+        parts = [
+            part
+            for i, node_id in enumerate(shown)
+            for part in ([dmc.Divider(my="sm")] if i else [])
+            + controls_panel(state, node_id, backends)
+        ]
     lost = [n for n in node_ids if n not in shown]
     if lost:
         parts.append(
