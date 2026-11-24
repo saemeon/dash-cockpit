@@ -16,6 +16,7 @@ from dash import Dash, Input, Output, State, dcc, no_update
 from dash_cockpit.core.state import State as CockpitState
 from dash_cockpit.kit.patch import changes
 from dash_cockpit.palette import commands as cmd
+from dash_cockpit.shell.plugins import header_button
 
 if TYPE_CHECKING:
     from dash_cockpit.shell.context import Cockpit
@@ -83,14 +84,13 @@ function (value, entries) {
 
 def button() -> dmc.Button:
     """Return the header's button that opens the palette."""
-    return dmc.Button(
+    return header_button(
         "Commands",
+        "commands",
         id=BUTTON,
-        n_clicks=0,
         variant="default",
-        size="xs",
-        rightSection=dmc.Kbd("Ctrl K", size="xs", style={"whiteSpace": "nowrap"}),
-        **{"aria-label": "Command palette (Ctrl+K, Cmd+K)"},
+        kbd="Ctrl K",
+        title="Command palette (Ctrl+K, Cmd+K)",
     )
 
 

@@ -55,7 +55,7 @@ CONTEXT = {
         "in a layout grid that you can edit: unlock it, then move and resize the "
         "tiles; the copied link keeps their places.\n\n"
         "The baseline is a second series group without a trend. The scenario is "
-        "compared with it while \"Compare with\" names it: the summary then shows "
+        'compared with it while "Compare with" names it: the summary then shows '
         "the last level of both, and the baseline's controls show in the sidebar "
         "under the scenario's.\n\n"
         "Every tile's settings open on its gear, in a drawer or docked on the right. "
@@ -154,6 +154,14 @@ PAGES = [
     },
 ]
 
+# the "Report" button, with the extra "report" (dash-reportbuilder)
+try:
+    from dash_cockpit import report
+
+    REPORT = report.plugin()
+except ImportError:
+    REPORT = None
+
 app = dash_cockpit.build(
     SCENARIO,
     title="Random walk: pages",
@@ -164,6 +172,7 @@ app = dash_cockpit.build(
     regions={"walk-1": "left"},
     # named presets in memory (gone on a restart); Ctrl+K or Cmd+K opens the palette
     presets=presets.plugin(presets.MemoryStore()),
+    report=REPORT,
     palette=palette.plugin(),
 )
 

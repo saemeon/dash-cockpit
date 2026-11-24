@@ -441,7 +441,10 @@ dash_cockpit.build(BACKEND, title="Scenario", palette=palette.plugin(commands=mi
 with four methods (`shell.plugins.Plugin`), each called once at build:
 
 - `head()`: HTML put into the index page's head (CSS, scripts), or `""`;
-- `header()`: components for the header, beside the shell's own actions;
+- `header()`: components for the header, beside the shell's own actions. A button made
+  with `shell.plugins.header_button(label, icon, id=...)` shows its icon alone (the label
+  as tooltip and `aria-label`) when the header's actions are narrower than
+  `shell.style.HEADER_COMPACT`; past that, the actions scroll sideways, never shrunk;
 - `dialogs()`: components at the layout's root (dialogs, downloads, stores);
 - `register(app, cockpit)`: its callbacks; `cockpit` is the shell's context
   (`shell.context.Cockpit`): `backends`, `start`, `options`, the memo of shared steps,

@@ -12,7 +12,8 @@ shell imports none of them.
 from collections.abc import Callable, Mapping, Sequence
 from typing import TYPE_CHECKING, Protocol
 
-from dash import Dash
+import dash_mantine_components as dmc
+from dash import Dash, html
 
 from dash_cockpit.core.backend import Backend
 from dash_cockpit.core.state import State
@@ -64,6 +65,53 @@ class GridPlugin(Plugin, Protocol):
     ) -> list | None:
         """Return a page's tiles in the grid; None when it is not available."""
         ...
+
+
+def header_button(
+    label: str,
+    icon: str,
+    *,
+    id: str,
+    variant: str = "light",
+    kbd: str | None = None,
+    title: str | None = None,
+) -> dmc.Button:
+    """Return a plug-in's header button: an icon and a label; on a narrow header the icon alone, with the label as its tooltip and name.
+
+    Parameters
+    ----------
+    label
+        The button's text; also its ``aria-label``.
+    icon
+        The name of its icon in ``shell.style.ICONS`` (``report``, ``presets``,
+        ``commands``).
+    id
+        The button's id.
+    variant
+        The Mantine variant of the button.
+    kbd
+        A keyboard shortcut shown after the label, hidden with it.
+    title
+        The tooltip; None: the label.
+    """
+    # the label (and the key) in spans the CSS hides on a narrow header
+    # (``style.HEADER_COMPACT``); the tooltip on the whole content, so it shows on the icon
+    parts: list = [
+        html.Span(className=f"ck-ico ck-ico-{icon}"),
+        html.Span(label, className="ck-label"),
+    ]
+    if kbd is not None:
+        parts.append(html.Span(dmc.Kbd(kbd, size="xs"), className="ck-label"))
+    button = dmc.Button(
+        html.Span(parts, title=title or label, className="ck-hbtn-inner"),
+        id=id,
+        n_clicks=0,
+        variant=variant,
+        size="xs",
+        className="ck-hbtn",
+        **{"aria-label": label},
+    )
+    return button
 
 
 def check(name: str, plugin: object, *, extra: Sequence[str] = ()) -> None:

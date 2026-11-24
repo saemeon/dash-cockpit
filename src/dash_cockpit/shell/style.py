@@ -4,6 +4,10 @@ from urllib.parse import quote
 
 from dash_cockpit.shell.page import TEMPLATE_BREAKPOINT
 
+#: The width of the header's actions below which a plug-in's header button shows its
+#: icon alone (``plugins.header_button``).
+HEADER_COMPACT = "1000px"
+
 #: The tile width below which a ``columns`` element stands in one column.
 COLUMNS_MIN = "480px"
 
@@ -15,7 +19,8 @@ COLUMNS_MIN = "480px"
 #: in a row); a ``columns`` element in one column in a tile narrower than
 #: ``COLUMNS_MIN``; nested bands and the kit's Dash core components (their ``--Dash-*``
 #: variables) in the dark scheme.
-STYLE = """<style>
+STYLE = (
+    """<style>
 .ck-span-full { grid-column: 1 / -1; }
 @media (min-width: 62em) { .ck-span-2 { grid-column: span 2; } }
 .ck-template { display: grid; gap: var(--mantine-spacing-md); grid-template-columns: minmax(0, 1fr); }
@@ -59,9 +64,15 @@ STYLE = """<style>
   --Dash-Shading-Strong: rgba(0, 0, 0, 0.6);
   --Dash-Shading-Weak: rgba(0, 0, 0, 0.4);
 }
+.ck-header-actions { container-type: inline-size; flex: 1 1 0; }
+.ck-header-actions > * { flex-shrink: 0; }
+.ck-header-actions > :first-child { margin-left: auto; }
+.ck-hbtn-inner { display: inline-flex; align-items: center; gap: 6px; }
+@container (max-width: HEADER_COMPACT) { .ck-hbtn .ck-label { display: none; } }
 @container (max-width: COLUMNS_MIN) { .ck-columns { grid-template-columns: minmax(0, 1fr) !important; } }
-</style>""".replace("BREAKPOINT", TEMPLATE_BREAKPOINT).replace(
-    "COLUMNS_MIN", COLUMNS_MIN
+</style>""".replace("BREAKPOINT", TEMPLATE_BREAKPOINT)
+    .replace("COLUMNS_MIN", COLUMNS_MIN)
+    .replace("HEADER_COMPACT", HEADER_COMPACT)
 )
 
 
@@ -108,6 +119,16 @@ INFO = _svg(
     "<circle cx='8' cy='4.75' r='0.5' fill='black'/>"
 )
 
+#: The header buttons' icons: a page with lines (report), a bookmark (presets), a
+#: prompt (commands).
+REPORT = _svg(
+    "<path d='M3.5 1.5h6l3 3v10h-9z'/><path d='M9.5 1.5v3h3M5.5 8h5M5.5 10.5h5'/>"
+)
+PRESETS = _svg("<path d='M4 1.5h8v13l-4-3-4 3z'/>")
+COMMANDS = _svg(
+    "<rect x='1.5' y='2.5' width='13' height='11' rx='1.5'/><path d='M4.5 6l2 2-2 2M8 10.5h3.5'/>"
+)
+
 #: The CSS of the header's layout icons (like VS Code's) and the settings and info
 #: icons: a mask in the text colour, so they follow the colour scheme; ``ck-on`` fills
 #: the side (or the bottom) that is open.
@@ -121,4 +142,7 @@ ICONS = f"""<style>
 .ck-ico-right.ck-on {{ --ck-ico: {_icon(10, 10)}; }}
 .ck-ico-settings {{ --ck-ico: {SETTINGS}; }}
 .ck-ico-info {{ --ck-ico: {INFO}; }}
+.ck-ico-report {{ --ck-ico: {REPORT}; }}
+.ck-ico-presets {{ --ck-ico: {PRESETS}; }}
+.ck-ico-commands {{ --ck-ico: {COMMANDS}; }}
 </style>"""
