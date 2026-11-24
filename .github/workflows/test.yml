@@ -31,3 +31,28 @@ jobs:
 
       - name: Tests
         run: uv run --no-sync pytest
+
+  # The browser smoke tests (marker browser): the shell's clientside callbacks in
+  # headless Chromium. The test job above skips them, as it has no Playwright.
+  browser:
+    name: Browser
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: uv sync --frozen --no-default-groups --group test --group browser --extra grid
+
+      - name: Install Chromium
+        run: uv run --no-sync playwright install --with-deps chromium
+
+      - name: Browser tests
+        run: uv run --no-sync pytest -m browser --no-cov

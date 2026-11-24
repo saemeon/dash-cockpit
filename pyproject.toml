@@ -39,12 +39,15 @@ Repository = "https://github.com/saemeon/dash-cockpit"
 test = ["pytest", "pytest-cov"]
 # CI installs lint and test without dash-reportbuilder, a path source (H4)
 lint = ["ruff", "prek", "ty"]
+# the browser smoke tests (marker browser); the browser: `uv run playwright install chromium`
+browser = ["playwright>=1.49"]
 doc = ["mkdocs", "mkdocs-material", "mkdocstrings[python]", "mike"]
 # demo cards use dbc to show that team cards can bring their own UI library
 demo = ["dash-bootstrap-components>=2.0", "pandas>=1.5"]
 dev = [
     { include-group = "lint" },
     { include-group = "test" },
+    { include-group = "browser" },
     { include-group = "doc" },
     { include-group = "demo" },
     "dash-reportbuilder[docx,pptx,figures]",
@@ -77,6 +80,7 @@ dash_cockpit = ["py.typed", "story/static/*"]
 testpaths = ["tests"]
 # -rs: the reason of every skip, e.g. dash-reportbuilder not installed
 addopts = "-rs --cov=dash_cockpit --cov-report=term-missing"
+markers = ["browser: runs the app in a real browser (Playwright); `uv run pytest -m browser`"]
 
 [tool.ty]
 # per-rule baseline of the known diagnostics (H5); a new one fails.
