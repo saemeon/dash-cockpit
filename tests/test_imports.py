@@ -161,7 +161,7 @@ def test_only_the_grid_imports_the_grid():
 
 
 #: The modules loaded on demand: they register through ``build`` arguments (BP §4.3).
-ON_DEMAND = ("grid", "presets", "report", "story")
+ON_DEMAND = ("grid", "palette", "presets", "report", "story")
 
 
 @pytest.mark.parametrize(

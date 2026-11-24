@@ -302,6 +302,7 @@ def build(
     grid: GridPlugin | None = None,
     report: Plugin | None = None,
     presets: Plugin | None = None,
+    palette: Plugin | None = None,
     page_links: str = "header",
     regions: Mapping[str, str] | None = None,
 ) -> Dash:
@@ -351,6 +352,11 @@ def build(
         The optional presets plug-in, ``dash_cockpit.presets.plugin(store)``: a header
         button opens a dialog that saves the state (pinned) under a name, and lists,
         loads and deletes the store's presets. None: no presets.
+    palette
+        The optional command palette plug-in, ``dash_cockpit.palette.plugin()``:
+        Ctrl+K, Cmd+K or a header button opens a searchable list of the pages, the
+        page's tile settings, the shell's actions and the plug-ins' commands. None: no
+        palette.
     page_links
         Where the page links are drawn: ``"header"``, badges beside the title, or
         ``"sidebar"``, a column of links above the group controls.
@@ -364,7 +370,7 @@ def build(
     Raises ``ValueError`` on an element kind that is not a name with a function, a
     ``max_width`` that is neither None nor a number of pixels, or pages that cannot be
     read or place a node the start state lacks (or a group), or a ``grid`` that names
-    no app page, or a ``grid``, ``report`` or ``presets`` that is not a plug-in
+    no app page, or a ``grid``, ``report``, ``presets`` or ``palette`` that is not a plug-in
     (``shell.plugins``), a ``page_links`` other than "header" or "sidebar", or
     ``regions`` that name a node the start state lacks, a tile, or an unknown region.
     """
@@ -385,6 +391,7 @@ def build(
         grid=grid,
         report=report,
         presets=presets,
+        palette=palette,
         page_links=page_links,
         regions=regions,
     )

@@ -43,6 +43,8 @@ class Options:
         The report plug-in; None: no report dialog.
     presets
         The presets plug-in; None: no presets.
+    palette
+        The command palette plug-in; None: no palette.
     """
 
     title: str
@@ -55,11 +57,13 @@ class Options:
     grid: GridPlugin | None = None
     report: Plugin | None = None
     presets: Plugin | None = None
+    palette: Plugin | None = None
 
     @property
     def plugins(self) -> tuple[Plugin, ...]:
-        """Return the plug-ins in the order their parts are drawn: grid, report, presets."""
-        return tuple(p for p in (self.grid, self.report, self.presets) if p is not None)
+        """Return the plug-ins in the order their parts are drawn: grid, report, presets, palette."""
+        found = (self.grid, self.report, self.presets, self.palette)
+        return tuple(p for p in found if p is not None)
 
     def in_region(self, region: str) -> tuple[str, ...]:
         """Return the group node ids placed in a region, in the order given."""
@@ -81,6 +85,7 @@ def options(
     grid: GridPlugin | None = None,
     report: Plugin | None = None,
     presets: Plugin | None = None,
+    palette: Plugin | None = None,
     page_links: str = "header",
     regions: Mapping[str, str] | None = None,
 ) -> Options:
@@ -90,8 +95,8 @@ def options(
 
     Raises ``ValueError`` on an element kind that is not a name with a function, a
     ``max_width`` that is neither None nor a number of pixels, pages that cannot be
-    read or place a node the start state lacks (or a group), a ``grid``, ``report`` or
-    ``presets`` that is not a plug-in (``shell.plugins``), a grid page that is no app
+    read or place a node the start state lacks (or a group), a ``grid``, ``report``,
+    ``presets`` or ``palette`` that is not a plug-in (``shell.plugins``), a grid page that is no app
     page, a ``page_links`` not in ``PAGE_LINKS``, or ``regions`` that name a node the
     start state lacks, a tile, or an unknown region.
     """
@@ -115,6 +120,8 @@ def options(
         check("report", report)
     if presets is not None:
         check("presets", presets)
+    if palette is not None:
+        check("palette", palette)
     if page_links not in PAGE_LINKS:
         raise ValueError(f"page_links is 'header' or 'sidebar', not {page_links!r}")
     placed = as_regions(regions, start)
@@ -129,5 +136,6 @@ def options(
         grid=grid,
         report=report,
         presets=presets,
+        palette=palette,
     )
     return found

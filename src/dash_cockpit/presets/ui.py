@@ -9,6 +9,7 @@ saved states changed.
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from functools import partial
 from typing import TYPE_CHECKING
 
 import dash_mantine_components as dmc
@@ -190,6 +191,31 @@ class Plugin:
     def register(self, app: Dash, cockpit: "Cockpit") -> None:
         """Register the callbacks, a saved state pinned against the cockpit's backends."""
         register(app, self.store, cockpit.backends)
+
+    def commands(self, state: CockpitState | None) -> list[dict]:
+        """Return the command palette's commands (``palette.commands``): open the dialog, and load each preset."""
+        opener: dict = {
+            "value": "presets:open",
+            "label": "Presets…",
+            "group": "Presets",
+            "click": BUTTON,
+        }
+        loads: list[dict] = [
+            {
+                "value": f"presets:load:{o['value']}",
+                "label": f"Load preset: {o['label']}",
+                "group": "Presets",
+                "run": partial(_load, self.store, o["value"]),
+            }
+            for o in actions.options(self.store)
+        ]
+        return [opener, *loads]
+
+
+def _load(store: Store, chosen: str, state: CockpitState | None) -> tuple:
+    """Return a preset's state (None if it cannot be loaded) and the header's note, for the command palette."""
+    loaded, message, notes = actions.load(store, chosen)
+    return loaded, message + (f" ({'; '.join(notes)})" if notes else "")
 
 
 def plugin(store: Store) -> Plugin:

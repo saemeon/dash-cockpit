@@ -203,6 +203,17 @@ class Plugin:
         """Register the callbacks."""
         register(app, cockpit, kinds=self.kinds)
 
+    def commands(self, state: object) -> list[dict]:
+        """Return the command palette's commands (``palette.commands``): open the dialog."""
+        return [
+            {
+                "value": "report:open",
+                "label": "Report…",
+                "group": "Actions",
+                "click": BUTTON,
+            }
+        ]
+
 
 def plugin(kinds: Mapping[str, Callable] | None = None) -> Plugin:
     """Return the report dialog over the formats available here, for ``build(report=...)``; ``kinds``: a project's element kinds in reports (``report.build_report``)."""
