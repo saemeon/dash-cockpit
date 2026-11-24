@@ -310,7 +310,7 @@ def elements(
     renderers: Renderers | None = None,
     kinds: Kinds | None = None,
 ) -> tuple[list, list[str]]:
-    """Return the report elements of a read recipe: per tile a heading and its export elements, and notes.
+    """Return the report elements of a read recipe: per tile a heading, its view's description and its export elements, each with its ``info`` as text under it, and notes.
 
     A recipe over several pages gets a heading (level 1) where the page changes. A tile
     that gives only notes (an unknown view, a failure) is left out and named in
@@ -348,6 +348,11 @@ def elements(
             )
             continue
         items.append(HeadingElement(name, level=2))
+        # the view's description under its heading, for the reader
+        backend = known.get(node.get("backend"))
+        view = backend.views.get(node.get("view")) if backend is not None else None
+        if view is not None and view.description:
+            items.append(ParagraphElement(view.description))
         # a container's elements, in order (a project kind of its name stays whole)
         for element in flatten(result, kinds=kinds or {}):
             if isinstance(element, dict) and element.get("title") == name:
@@ -356,6 +361,10 @@ def elements(
                 }  # said by the heading
             mapped, problem = _mapped(element, renderers or {}, node_id, kinds or {})
             items += mapped
+            # an element's info as text under it (the screen's (i))
+            info = element.get("info") if isinstance(element, dict) else None
+            if mapped and isinstance(info, str) and info:
+                items.append(ParagraphElement(info))
             if problem:
                 notes.append(f"{name}: {problem}")
     return items, notes
