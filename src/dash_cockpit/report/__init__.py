@@ -160,7 +160,10 @@ def recipe(
     created
         A time stamp (ISO 8601); None: now, in UTC.
 
-    Raises ``ValueError`` on a ``page`` that is not one of the pages.
+    Raises
+    ------
+    ValueError
+        On a ``page`` that is not one of the pages.
     """
     found = as_backends(backends)
     ids = list(order) if order is not None else tiles(state, page, pages=pages)
@@ -416,7 +419,10 @@ def build_report(
         The dash-reportbuilder template of the format (``DocxTemplate``, ...); None: the
         default.
 
-    Raises ``ValueError`` on a recipe that cannot be read or an unknown format.
+    Raises
+    ------
+    ValueError
+        On a recipe that cannot be read or an unknown format.
     """
     if fmt not in FORMATS:
         raise ValueError(f"unknown format {fmt!r}: one of {list(FORMATS)}")
