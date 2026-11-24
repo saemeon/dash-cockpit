@@ -24,6 +24,8 @@ pytestmark = pytest.mark.browser
 #: A large window: the sidebar's layout icon shows, the burger does not.
 VIEWPORT = {"width": 1400, "height": 900}
 TIMEOUT_MS = 15_000
+#: The settings button of the level tile (walk-2); Dash writes a dict id as JSON.
+LEVEL_SETTINGS = '[aria-label="Settings"][id*=\'"node":"walk-2"\']'
 
 
 @pytest.fixture(scope="module")
@@ -118,8 +120,9 @@ def test_the_pages_example_works_in_a_browser(page, pages_url):
     expect(left).to_have_class("ck-ico ck-ico-left ck-on")
     expect(tab.locator("#ck-navbar")).to_be_visible()
 
-    # a tile's settings icon opens its settings in the drawer
-    tab.locator('.ck-tile [aria-label="Settings"]').first.click()
+    # a tile's settings icon opens its settings in the drawer (the level tile: the
+    # context line above it has no controls)
+    tab.locator(LEVEL_SETTINGS).click()
     # Mantine names the drawer's own body after the drawer's id: "ck-drawer-body" too
     drawer = tab.locator("#ck-drawer-body:not(.mantine-Drawer-body)")
     expect(drawer).to_be_visible()
@@ -129,7 +132,7 @@ def test_the_pages_example_works_in_a_browser(page, pages_url):
     expect(drawer).to_be_hidden()
     # "Docked": the settings icon opens them in the docked panel on the right
     _choose(tab, "ck-place-choice", "docked")
-    tab.locator('.ck-tile [aria-label="Settings"]').first.click()
+    tab.locator(LEVEL_SETTINGS).click()
     expect(tab.locator("#ck-aside-panel")).to_be_visible()
     expect(tab.locator("#ck-aside-body input").first).to_be_visible()
     expect(drawer).to_be_hidden()
@@ -166,6 +169,11 @@ def test_the_pages_example_works_in_a_browser(page, pages_url):
     expect(popover).to_be_visible()
     expect(popover).not_to_have_text("")
     tab.locator("#ck-main").click(position={"x": 5, "y": 5})
+    expect(popover).to_be_hidden()
+    # Escape closes it too (the focus moves into the popover's text when it opens)
+    tab.locator(".ck-tile .ck-info-button").first.click()
+    expect(popover).to_be_visible()
+    tab.keyboard.press("Escape")
     expect(popover).to_be_hidden()
 
     assert errors == []
