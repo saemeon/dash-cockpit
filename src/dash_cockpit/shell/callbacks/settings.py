@@ -231,14 +231,47 @@ def register_settings(app: Dash, cockpit: Cockpit) -> None:
     ) -> tuple:
         if not n:
             return (no_update,) * len(panels.PANEL)
+        return reopen("docked", open_id, state)
+
+    # the header's layout icon: the settings closed if they show, else opened again
+    # where the viewer chose (the drawer, or docked)
+    @app.callback(
+        *(Output(i, p, allow_duplicate=True) for i, p in panels.PANEL),
+        Input("ck-toggle-right", "n_clicks"),
+        State("ck-place", "data"),
+        State("ck-open", "data"),
+        State("ck-state", "data"),
+        State("ck-drawer", "opened"),
+        State("ck-appshell", "aside"),
+        prevent_initial_call=True,
+    )
+    def toggle_settings(
+        n: int | None,
+        place: str | None,
+        open_id: str | None,
+        state: CockpitState | None,
+        drawer: bool | None,
+        docked: dict | None,
+    ) -> tuple:
+        if not n:
+            return (no_update,) * len(panels.PANEL)
+        if panels.is_open(drawer, docked):
+            # ``closed`` leaves the drawer as it is (a place change); here it closes
+            return (False, *panels.closed(place)[1:])
+        return reopen(place, open_id, state)
+
+    def reopen(
+        place: str | None, open_id: str | None, state: CockpitState | None
+    ) -> tuple:
+        """Return the settings of the node open last where ``place`` says, else a hint."""
         node = index(state).get(open_id) if state is not None and open_id else None
         if state is None or node is None:
             hint = dmc.Text(
                 "Click a tile's ⚙ to see its panels.", c="dimmed", size="sm"
             )
-            return panels.panel("docked", "Settings", [hint])
+            return panels.panel(place, "Settings", [hint])
         return panels.panel(
-            "docked",
+            place,
             tile.title(node, backends),
             panels.body(state, node["id"], backends),
         )

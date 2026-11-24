@@ -1,5 +1,7 @@
 """The shell's CSS, put into the index page's head at build."""
 
+from urllib.parse import quote
+
 from dash_cockpit.shell.page import TEMPLATE_BREAKPOINT
 
 #: The tile width below which a ``columns`` element stands in one column.
@@ -54,3 +56,27 @@ STYLE = """<style>
 </style>""".replace("BREAKPOINT", TEMPLATE_BREAKPOINT).replace(
     "COLUMNS_MIN", COLUMNS_MIN
 )
+
+
+def _icon(divider: int, fill: int | None) -> str:
+    """Return a 16 px layout icon as a CSS ``url()``: a window with a side divided off at ``divider``, that side filled from ``fill`` when open."""
+    frame = "<rect x='1.5' y='2.5' width='13' height='11' rx='1.5' fill='none' stroke='black'/>"
+    line = f"<path d='M{divider}.5 2.5v11' stroke='black'/>"
+    side = (
+        ""
+        if fill is None
+        else f"<rect x='{fill}' y='3' width='4' height='10' fill='black'/>"
+    )
+    svg = f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'>{frame}{line}{side}</svg>"
+    return f'url("data:image/svg+xml,{quote(svg)}")'
+
+
+#: The CSS of the header's layout icons (like VS Code's): a mask in the text colour, so
+#: they follow the colour scheme; ``ck-on`` fills the side that is open.
+ICONS = f"""<style>
+.ck-ico {{ display: inline-block; width: 16px; height: 16px; background: currentColor; -webkit-mask: var(--ck-ico) center / contain no-repeat; mask: var(--ck-ico) center / contain no-repeat; }}
+.ck-ico-left {{ --ck-ico: {_icon(5, None)}; }}
+.ck-ico-left.ck-on {{ --ck-ico: {_icon(5, 2)}; }}
+.ck-ico-right {{ --ck-ico: {_icon(10, None)}; }}
+.ck-ico-right.ck-on {{ --ck-ico: {_icon(10, 10)}; }}
+</style>"""

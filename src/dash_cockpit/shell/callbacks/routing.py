@@ -113,11 +113,20 @@ def register_routing(app: Dash, cockpit: Cockpit) -> None:
         clientside.SIDEBAR,
         Output("ck-sidebar", "data"),
         Output("ck-burger-mobile", "opened"),
-        Output("ck-burger-desktop", "opened"),
         Output("ck-appshell", "navbar"),
         Input("ck-burger-mobile", "opened"),
-        Input("ck-burger-desktop", "opened"),
+        Input("ck-toggle-left", "n_clicks"),
         Input("ck-sidebar", "data"),
+    )
+
+    # the header's layout icons show whether each side is open
+    app.clientside_callback(
+        clientside.LAYOUT_ICONS,
+        Output("ck-ico-left", "className"),
+        Output("ck-ico-right", "className"),
+        Input("ck-appshell", "navbar"),
+        Input("ck-appshell", "aside"),
+        Input("ck-drawer", "opened"),
     )
 
     @app.callback(

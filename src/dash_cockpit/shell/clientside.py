@@ -1,6 +1,7 @@
 """The shell's JavaScript: the script in the index page that measures the tiles' widths, and the clientside callbacks' functions, each with its constants filled in."""
 
 from dash_cockpit.shell.nav import NAVBAR_BREAKPOINT, NAVBAR_RAIL, NAVBAR_WIDTH
+from dash_cockpit.shell.panels import ASIDE_WIDTH
 from dash_cockpit.shell.tile import WIDTH_DELAY, WIDTH_STEP
 
 #: In the browser: each tile's inner width (``.ck-tile``, its id's ``node``), in steps of
@@ -131,26 +132,41 @@ function (picked, stored) {
 """
 
 
-#: In the browser: the sidebar. A burger's click is stored in ``ck-sidebar`` (local:
-#: ``{"mobile": open, "desktop": open}``); the stored state draws the burgers and the
+#: In the browser: the sidebar. The burger (small windows) and the layout icon (large
+#: windows, ``ck-toggle-left``) are stored in ``ck-sidebar`` (local:
+#: ``{"mobile": open, "desktop": open}``); the stored state draws the burger and the
 #: AppShell's navbar on load. Closed on a large window, the navbar is a rail of page
 #: icons (``NAVBAR_RAIL``); on a small one, it is hidden.
 SIDEBAR = (
     """
-function (mobile, desktop, stored) {
+function (mobile, clicks, stored) {
     const trigger = (window.dash_clientside.callback_context.triggered[0] || {}).prop_id || "";
-    const fromBurger = trigger.startsWith("ck-burger");
+    const fromBurger = trigger.startsWith("ck-burger-mobile");
+    const fromIcon = trigger.startsWith("ck-toggle-left") && clicks;
     let open = Object.assign({mobile: false, desktop: true}, stored || {});
-    if (trigger.startsWith("ck-burger-mobile")) { open.mobile = !!mobile; }
-    if (trigger.startsWith("ck-burger-desktop")) { open.desktop = !!desktop; }
+    if (fromBurger) { open.mobile = !!mobile; }
+    if (fromIcon) { open.desktop = !open.desktop; }
     const navbar = {width: open.desktop ? __FULL__ : __RAIL__, breakpoint: "__BREAKPOINT__", collapsed: {mobile: !open.mobile, desktop: false}};
     const nu = window.dash_clientside.no_update;
-    return [fromBurger ? open : nu, open.mobile, open.desktop, navbar];
+    return [fromBurger || fromIcon ? open : nu, open.mobile, navbar];
 }
 """.replace("__FULL__", str(NAVBAR_WIDTH))
     .replace("__RAIL__", str(NAVBAR_RAIL))
     .replace("__BREAKPOINT__", NAVBAR_BREAKPOINT)
 )
+
+
+#: In the browser: the header's layout icons filled (``ck-on``) while their side is
+#: open: the sidebar at its full width; the settings in the drawer, or docked and not
+#: a rail.
+LAYOUT_ICONS = """
+function (navbar, aside, drawer) {
+    const left = (navbar || {}).width === __FULL__;
+    const docked = aside || {};
+    const right = !!drawer || (!(docked.collapsed || {}).desktop && docked.width === __ASIDE__);
+    return ["ck-ico ck-ico-left" + (left ? " ck-on" : ""), "ck-ico ck-ico-right" + (right ? " ck-on" : "")];
+}
+""".replace("__FULL__", str(NAVBAR_WIDTH)).replace("__ASIDE__", str(ASIDE_WIDTH))
 
 
 #: In the browser: a tile's answer (``result``: ``{hash, body}``) into its body, only while

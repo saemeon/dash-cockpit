@@ -107,19 +107,12 @@ def layout(options: Options, failures: Mapping[str, str]) -> dmc.MantineProvider
         [
             dmc.Group(
                 [
-                    # the sidebar's: one burger on small windows, one on large (each its own state)
-                    # large windows: closed, the sidebar is a rail of page icons
+                    # small windows: a burger opens the sidebar over the page; large windows:
+                    # the layout icon at the header's right end (each its own state)
                     dmc.Burger(
                         id="ck-burger-mobile",
                         opened=False,
                         hiddenFrom="sm",
-                        size="sm",
-                        **{"aria-label": "Sidebar"},
-                    ),
-                    dmc.Burger(
-                        id="ck-burger-desktop",
-                        opened=True,
-                        visibleFrom="sm",
                         size="sm",
                         **{"aria-label": "Sidebar"},
                     ),
@@ -161,6 +154,33 @@ def layout(options: Options, failures: Mapping[str, str]) -> dmc.MantineProvider
                         style={"cursor": "pointer", "fontSize": "18px"},
                     ),
                     html.A("link", id="ck-link", href="", style={"fontSize": "12px"}),
+                    # the layout icons, like VS Code's: the sidebar (closed on a large
+                    # window: a rail of page icons) and the settings; filled while open
+                    dmc.ActionIcon(
+                        html.Span(
+                            id="ck-ico-left",
+                            className="ck-ico ck-ico-left ck-on",
+                            title="Toggle sidebar",
+                        ),
+                        id="ck-toggle-left",
+                        n_clicks=0,
+                        variant="subtle",
+                        color="gray",
+                        visibleFrom="sm",
+                        **{"aria-label": "Toggle sidebar"},
+                    ),
+                    dmc.ActionIcon(
+                        html.Span(
+                            id="ck-ico-right",
+                            className="ck-ico ck-ico-right",
+                            title="Toggle settings",
+                        ),
+                        id="ck-toggle-right",
+                        n_clicks=0,
+                        variant="subtle",
+                        color="gray",
+                        **{"aria-label": "Toggle settings"},
+                    ),
                 ],
                 gap="sm",
                 # a narrow window scrolls the header's actions sideways, never wraps them
@@ -373,7 +393,12 @@ def build(
     app = Dash(__name__, title=title, suppress_callback_exceptions=True)
     # the tile widths (``span``): column spans of the grid; the tiles' measured widths
     head = "".join(
-        [style.STYLE, clientside.WIDTH_SCRIPT, *(p.head() for p in checked.plugins)]
+        [
+            style.STYLE,
+            style.ICONS,
+            clientside.WIDTH_SCRIPT,
+            *(p.head() for p in checked.plugins),
+        ]
     )
     app.index_string = app.index_string.replace("</head>", head + "</head>")
     app.layout = layout(checked, failures)

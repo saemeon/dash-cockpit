@@ -10,7 +10,7 @@ Four groups, each a module with its ``register_*``: ``routing`` (1 to 3), ``tile
    ``ck-width``, in steps, and the colour scheme ``ck-theme``: a switch re-runs every
    tile), updated only where its hash changed; scheme: the header's choice (light, dark,
    auto) kept in ``ck-scheme`` (local), the scheme in force into Mantine and
-   ``ck-theme``, clientside; sidebar: a burger collapses or opens the navbar, kept in
+   ``ck-theme``, clientside; sidebar: the burger or the header's layout icon collapses or opens the navbar, kept in
    ``ck-sidebar`` (local), clientside;
 4. tile (``MATCH``): a tile's body from ``run_node``, one request per changed tile, the
    groups' shared steps kept in one memo (``core.shared.Memo``) that the tiles share;

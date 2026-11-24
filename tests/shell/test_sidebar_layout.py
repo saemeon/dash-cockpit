@@ -306,3 +306,40 @@ def test_the_sidebar_collapses_to_a_rail_of_page_icons():
         for c in Browser(plain).page(state, "/q-1")["ck-nav-rail"]["children"]
     ]
     assert hrefs == ["/q-1", "/s-1"]
+
+
+def test_the_header_layout_icon_toggles_the_settings_where_the_viewer_chose():
+    app = dash_cockpit.build(BACKEND, title="T", start=START, pages=PAGES)
+    state = Browser(app).hydrate("")["ck-state"]["data"]
+    key = _by_input(app, "ck-toggle-right")
+    outputs = [item(i, p, out=True) for i, p in PANEL]
+
+    def click(place, drawer, docked, open_id="q-2"):
+        states = [
+            item("ck-place", "data", place),
+            item("ck-open", "data", open_id),
+            item("ck-state", "data", state),
+            item("ck-drawer", "opened", drawer),
+            item("ck-appshell", "aside", docked),
+        ]
+        return dispatch(
+            app,
+            key,
+            [item("ck-toggle-right", "n_clicks", 1)],
+            states,
+            outputs,
+            ["ck-toggle-right.n_clicks"],
+        )
+
+    # docked: a rail opens to the node open last, an open aside collapses to the rail
+    opened = click("docked", False, aside(False, rail=True))
+    assert opened["ck-appshell"]["aside"] == aside(True)
+    assert opened["ck-aside-title"]["children"] == "Net"
+    shut = click("docked", False, aside(True))
+    assert shut["ck-appshell"]["aside"] == aside(False, rail=True)
+    # the drawer: opens, and closes when open
+    assert click("drawer", False, aside(False))["ck-drawer"]["opened"] is True
+    assert click("drawer", True, aside(False))["ck-drawer"]["opened"] is False
+    # no node opened yet: the hint
+    hint = click("docked", False, aside(False, rail=True), open_id=None)
+    assert hint["ck-aside-title"]["children"] == "Settings"

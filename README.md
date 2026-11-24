@@ -84,8 +84,10 @@ its JSON (never an editable text box).
 
 ## Sidebar
 
-The burger in the header collapses and opens the sidebar (the page's controls). On a
-large window (open at first) it collapses to a rail of page icons (56 px: the first
+Two layout icons at the right end of the header, like VS Code's, collapse and open the
+sidebar (the page's controls) and the settings (in the drawer or docked, as chosen); an
+icon is filled while its side is open. On a small window a burger opens the sidebar.
+On a large window (open at first) the sidebar collapses to a rail of page icons (56 px: the first
 letters of each page's name, the name on hover, the current page marked); on a small
 one (where it overlays the page; closed at first) it hides. Each is remembered in the
 browser (`localStorage`), never in links. The tiles widen with the room, and their
