@@ -84,3 +84,19 @@ def test_an_element_with_info_has_an_info_popover():
     resolved = browser.router(state, {"i-2": None})["i-2"]
     found = _popovers(browser.tile(state, "i-2", resolved))
     assert len(found) == 1 and "Six times seven." in found[0]
+
+
+def test_a_long_info_text_scrolls_in_a_wider_popover():
+    from dash_cockpit.shell import tile
+
+    short = to_json(tile.info_button("Short."))
+    long = to_json(tile.info_button("word " * 180))
+    assert short["props"]["width"] == tile.INFO_WIDTH
+    assert long["props"]["width"] == tile.INFO_WIDE > tile.INFO_WIDTH
+    # the text sits in a box of at most a part of the window's height that scrolls,
+    # and that the keyboard reaches (Tab, then the arrow keys)
+    box = json.dumps(long)
+    assert f'"maxHeight": "{tile.INFO_HEIGHT}"' in box and "vh" in tile.INFO_HEIGHT
+    assert '"overflowY": "auto"' in box and '"tabIndex": "0"' in box
+    # never wider than the window
+    assert '"maxWidth": "calc(100vw - 32px)"' in box

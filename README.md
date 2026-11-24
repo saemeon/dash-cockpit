@@ -84,7 +84,9 @@ declaration, never in a link, preset or recipe.
 | `info` | an element, as the key `"info"` | an (i) in the element's head, beside its title | a paragraph under the element (reports, the story file and page) |
 
 A click on an (i) opens a popover (dash-mantine-components `Popover`); a click elsewhere
-or Escape closes it. Without a text there is no (i). The kit draws no Mantine:
+or Escape closes it. A text longer than the popover's height (at most 60 % of the
+window) scrolls inside it; Tab reaches the text, the arrow keys scroll it. A text of more
+than 300 characters gets a wider popover. Without a text there is no (i). The kit draws no Mantine:
 `kit.control_box(info=)` and `kit.render(info=)` take the function that draws the (i)
 (`info(text) -> component`). The kit's own `info_mark` is a mark with a native tooltip;
 `render` without `info` writes the text under the element, as an export does.
