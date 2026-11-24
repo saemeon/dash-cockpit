@@ -23,6 +23,13 @@ NOTE_STYLE = {
     "fontSize": "0.85em",
     "margin": "4px 0",
 }
+#: The style of an element's head: its title, and its (i) at the right end.
+HEAD_STYLE = {
+    "display": "flex",
+    "alignItems": "flex-start",
+    "justifyContent": "space-between",
+    "gap": "4px",
+}
 #: The background colours of a light template (plotly's default and white ones).
 LIGHT = {None, "white", "#fff", "#ffffff", "rgb(255,255,255)", "rgb(255, 255, 255)"}
 TRANSPARENT = "rgba(0,0,0,0)"
@@ -137,6 +144,7 @@ def _container(
     depth: int,
     theme: str | None = None,
     taken: set | None = None,
+    info: Callable[[str], object] | None = None,
 ) -> object:
     """Return a container's parts side by side (``columns``, in proportion to its ``widths``) or one under the other (``stack``), each drawn by ``render``."""
     data, kind = element.get("data"), element["kind"]
@@ -154,6 +162,7 @@ def _container(
                 prefix=f"{id_['key']}.{i}.",
                 theme=theme,
                 taken=taken,
+                info=info,
             )
             for j, e in enumerate(items)
         ]
@@ -227,8 +236,9 @@ def render(
     prefix: str = "",
     theme: str | None = None,
     taken: set | None = None,
+    info: Callable[[str], object] | None = None,
 ) -> object:
-    """Return an element's component with its title and caption; a note for an unknown kind or a renderer that fails.
+    """Return an element's component with its title, caption and ``info``; a note for an unknown kind or a renderer that fails.
 
     Parameters
     ----------
@@ -252,6 +262,10 @@ def render(
     taken
         The ``(role, key)`` pairs already drawn in the tile; a key drawn before gets a
         suffix ``~2``, ``~3``, ..., so no two components share an id. Filled in place.
+    info
+        The function that draws an element's ``info`` as an (i) in its head, beside
+        its title: ``info(text) -> component``. None: the text under the element (as
+        in an export).
     """
     if taken is None:
         taken = set()
@@ -296,7 +310,7 @@ def render(
         ):
             element = dark(cast("Element", element))
         component = (
-            _container(element, id_, renderers, depth, theme, taken)
+            _container(element, id_, renderers, depth, theme, taken, info)
             if contains
             else renderers[kind](element, id_)
         )
@@ -309,19 +323,32 @@ def render(
         )
         return _note({"kind": "note", "data": "This element could not be drawn."}, id_)
     parts = []
-    if element.get("title"):
-        parts.append(
+    text = element.get("info")
+    text = text if isinstance(text, str) and text else None
+    title = (
+        [
             html.Div(
                 str(element["title"]),
                 className="ck-title",
                 style={"fontWeight": 600, "marginBottom": "4px"},
             )
-        )
+        ]
+        if element.get("title")
+        else []
+    )
+    if text is not None and info is not None:
+        # the (i) at the head's right end, beside the title if there is one
+        style = {**HEAD_STYLE, **({} if title else {"justifyContent": "flex-end"})}
+        parts.append(html.Div([*title, info(text)], className="ck-head", style=style))
+    else:
+        parts += title
     parts.append(component)
     if element.get("caption"):
         parts.append(
             html.Div(str(element["caption"]), className="ck-caption", style=NOTE_STYLE)
         )
+    if text is not None and info is None:
+        parts.append(html.Div(text, className="ck-info", style=NOTE_STYLE))
     return html.Div(parts, className=f"ck-element ck-{element['kind']}")
 
 
@@ -331,11 +358,12 @@ def render_elements(
     *,
     renderers: Mapping[str, Callable] = RENDERERS,
     theme: str | None = None,
+    info: Callable[[str], object] | None = None,
 ) -> list:
-    """Return the components of a node's elements, in order (``theme``: the colour scheme, as ``render``'s)."""
+    """Return the components of a node's elements, in order (``theme``, ``info``: as ``render``'s)."""
     taken: set = set()
     drawn = [
-        render(e, node, i, renderers=renderers, theme=theme, taken=taken)
+        render(e, node, i, renderers=renderers, theme=theme, taken=taken, info=info)
         for i, e in enumerate(elements)
     ]
     return drawn

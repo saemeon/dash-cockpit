@@ -4,6 +4,7 @@ from dash_cockpit.kit.components import (
     COMPONENTS,
     control_box,
     from_component,
+    info_mark,
     to_component,
 )
 from dash_cockpit.kit.ids import ON, ROLES, TYPE, cid, part, pattern
@@ -20,6 +21,7 @@ __all__ = [
     "cid",
     "control_box",
     "from_component",
+    "info_mark",
     "part",
     "pattern",
     "render",

@@ -143,6 +143,23 @@ def box_style(shown: bool) -> dict:
     return {"marginBottom": "12px"} if shown else {"display": "none"}
 
 
+#: The style of the row of a label (or a switch, an action) and its (i).
+ROW_STYLE = {"display": "flex", "alignItems": "center", "gap": "4px"}
+
+
+def info_mark(text: str) -> html.Span:
+    """Return an (i) mark that shows a text as its tooltip: the kit's own, without Mantine; it takes the keyboard's focus."""
+    return html.Span(
+        "ⓘ",
+        title=text,
+        tabIndex=0,
+        role="img",
+        className="ck-info",
+        style={"cursor": "help", "color": "var(--mantine-color-dimmed, #868e96)"},
+        **{"aria-label": text},
+    )
+
+
 def control_box(
     control: Control,
     node: str,
@@ -150,8 +167,9 @@ def control_box(
     *,
     shown: bool = True,
     components: Mapping[str, Callable] = COMPONENTS,
+    info: Callable[[str], object] = info_mark,
 ) -> html.Div:
-    """Return a control with its label (a switch and an action are their own), at a value (None: its default).
+    """Return a control with its label (a switch and an action are their own), at a value (None: its default); its ``help``, if any, as an (i) beside the label.
 
     Parameters
     ----------
@@ -165,20 +183,29 @@ def control_box(
         False: drawn hidden (its ``when`` does not hold).
     components
         The function that builds each control kind's component, by kind.
+    info
+        The function that draws a ``help`` text as an (i): ``info(text) ->
+        component``.
     """
     value = default(control) if value is None else value
     role = "action" if control.kind == "action" else "control"
     component = components[control.kind](
         control, cid(node, role, control.key), to_component(control, value)
     )
-    label = (
-        []
-        if control.kind in ("switch", "action")
-        else [html.Label(control.label, className="ck-label")]
-    )
+    own = control.kind in ("switch", "action")
+    label = [] if own else [html.Label(control.label, className="ck-label")]
+    parts = [*label, component]
+    if control.help:
+        mark = info(control.help)
+        # beside the label; a switch and an action are their own label
+        parts = (
+            [html.Div([component, mark], style=ROW_STYLE)]
+            if own
+            else [html.Div([*label, mark], style=ROW_STYLE), component]
+        )
     style = box_style(shown)
     return html.Div(
-        [*label, component],
+        parts,
         id=cid(node, "box", control.key),
         className="ck-control",
         style=style,
