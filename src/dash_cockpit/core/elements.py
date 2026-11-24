@@ -39,7 +39,9 @@ class Element(_Required, total=False):
     - ``id``: stable within the view, for events (default: its index);
     - ``title``, ``caption``: text around it;
     - ``table``: the data a figure draws (downloads, reports);
-    - ``export_kind``: the project renderer that draws it in house style.
+    - ``export_kind``: the project renderer that draws it in house style;
+    - ``info``: plain text that explains it to a reader: an (i) popover on the screen,
+      text under it in reports and stories.
     """
 
     id: str
@@ -47,6 +49,7 @@ class Element(_Required, total=False):
     caption: str
     table: Table
     export_kind: str
+    info: str
 
 
 def note(text: str) -> Element:
@@ -108,7 +111,7 @@ def flatten(elements: list, *, kinds: Iterable[str] = (), depth: int = 0) -> lis
 
 
 def check_element(element: object, *, kinds: Iterable[str] = ()) -> list[str]:
-    """Return the problems of an element: an unknown kind, a payload of the wrong shape, or data that ``json.dumps`` refuses.
+    """Return the problems of an element: an unknown kind, a payload of the wrong shape, an ``info`` that is not text, or data that ``json.dumps`` refuses.
 
     A container's elements are checked too, to ``MAX_NESTING`` levels.
 
@@ -162,6 +165,8 @@ def _check(element: object, kinds: frozenset[str], depth: int) -> list[str]:
     if kind in CONTAINERS and kind not in kinds:
         return _check_container(element, kinds, depth)
     problems = []
+    if "info" in element and not isinstance(element["info"], str):
+        problems.append("info is text")
     if kind not in ELEMENT_KINDS and kind not in kinds:
         problems.append(f"unknown element kind {kind!r}")
     data = element.get("data")
