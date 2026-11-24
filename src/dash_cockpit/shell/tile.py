@@ -36,6 +36,18 @@ WIDTH_STEP = 50
 WIDTH_DELAY = 150
 
 
+#: The width of the (i) popover in pixels, and its width for a text longer than
+#: ``INFO_LONG`` characters; never wider than the window.
+INFO_WIDTH = 280
+
+INFO_WIDE = 420
+
+INFO_LONG = 300
+
+#: The most height of the (i) popover's text; a longer text scrolls inside.
+INFO_HEIGHT = "min(60vh, 480px)"
+
+
 def span_class(width: int | str) -> str:
     """Return the class of a tile's width: ``ck-span-1``, ``ck-span-2`` or ``ck-span-full``."""
     return f"ck-span-{width}"
@@ -151,7 +163,7 @@ def icon(name: str) -> html.Span:
 
 
 def info_button(text: str) -> dmc.Popover:
-    """Return an (i) button that shows a text in a popover: a click opens it, a click elsewhere or Escape closes it."""
+    """Return an (i) button that shows a text in a popover: a click opens it, a click elsewhere or Escape closes it; a long text scrolls inside (``INFO_HEIGHT``), in a wider popover (``INFO_WIDE``)."""
     target = dmc.ActionIcon(
         icon("info"),
         variant="subtle",
@@ -164,10 +176,20 @@ def info_button(text: str) -> dmc.Popover:
         [
             dmc.PopoverTarget(target),
             dmc.PopoverDropdown(
-                dmc.Text(text, size="sm", style={"whiteSpace": "pre-line"})
+                # its own scroll box, focused when the popover opens
+                html.Div(
+                    dmc.Text(text, size="sm", style={"whiteSpace": "pre-line"}),
+                    tabIndex="0",
+                    className="ck-info-text",
+                    style={"maxHeight": INFO_HEIGHT, "overflowY": "auto"},
+                ),
+                style={"maxWidth": "calc(100vw - 32px)"},
             ),
         ],
-        width=280,
+        width=INFO_WIDE if len(text) > INFO_LONG else INFO_WIDTH,
+        # opened, the focus goes into the text (the arrow keys scroll it); closed, back
+        trapFocus=True,
+        returnFocus=True,
         position="bottom-end",
         withArrow=True,
         shadow="md",

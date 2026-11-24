@@ -84,7 +84,9 @@ declaration, never in a link, preset or recipe.
 | `info` | an element, as the key `"info"` | an (i) in the element's head, beside its title | a paragraph under the element (reports, the story file and page) |
 
 A click on an (i) opens a popover (dash-mantine-components `Popover`); a click elsewhere
-or Escape closes it. Without a text there is no (i). The kit draws no Mantine:
+or Escape closes it. A text longer than the popover's height (at most 60 % of the
+window) scrolls inside it; an open popover holds the focus, so the arrow keys scroll it. A text of more
+than 300 characters gets a wider popover. Without a text there is no (i). The kit draws no Mantine:
 `kit.control_box(info=)` and `kit.render(info=)` take the function that draws the (i)
 (`info(text) -> component`). The kit's own `info_mark` is a mark with a native tooltip;
 `render` without `info` writes the text under the element, as an export does.
@@ -392,7 +394,8 @@ Example: `examples/random_walk/app.py` (files in `presets/` there, or the folder
 adds a "Commands" button to the header. It, Ctrl+K or Cmd+K opens a searchable list:
 
 - Pages: go to each page;
-- Tiles: open the settings of each tile on the page shown;
+- Tiles: open the settings of each tile on the page shown (not of a tile whose settings
+  would be empty: no control, no layout choice, no group key to own);
 - Actions: copy the link, toggle the sidebar or the settings, choose the colour scheme,
   and the report dialog (with the report plug-in);
 - Presets (with the presets plug-in): open the dialog, or load a preset.
@@ -438,7 +441,10 @@ dash_cockpit.build(BACKEND, title="Scenario", palette=palette.plugin(commands=mi
 with four methods (`shell.plugins.Plugin`), each called once at build:
 
 - `head()`: HTML put into the index page's head (CSS, scripts), or `""`;
-- `header()`: components for the header, beside the shell's own actions;
+- `header()`: components for the header, beside the shell's own actions. A button made
+  with `shell.plugins.header_button(label, icon, id=...)` shows its icon alone (the label
+  as tooltip and `aria-label`) when the header's actions are narrower than
+  `shell.style.HEADER_COMPACT`; past that, the actions scroll sideways, never shrunk;
 - `dialogs()`: components at the layout's root (dialogs, downloads, stores);
 - `register(app, cockpit)`: its callbacks; `cockpit` is the shell's context
   (`shell.context.Cockpit`): `backends`, `start`, `options`, the memo of shared steps,

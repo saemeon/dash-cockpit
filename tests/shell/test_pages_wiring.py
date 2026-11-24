@@ -153,6 +153,7 @@ def test_the_pages_example_places_the_level_on_both_pages():
     browser = Browser(load_example("pages").app)
     state = browser.hydrate("")["ck-state"]["data"]
     assert _tiles(browser.page(state, "/overview")["ck-main"]["children"]) == [
+        "walk-7",
         "walk-2",
         "walk-4",
     ]

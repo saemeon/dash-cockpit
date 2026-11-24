@@ -206,8 +206,11 @@ def layout(options: Options, failures: Mapping[str, str]) -> dmc.MantineProvider
                         **{"aria-label": "Toggle settings"},
                     ),
                 ],
+                id="ck-header-actions",
+                className="ck-header-actions",
                 gap="sm",
-                # a narrow window scrolls the header's actions sideways, never wraps them
+                # a narrow window: the plug-ins' buttons as icons (``style.HEADER_COMPACT``),
+                # then the actions scroll sideways; never wrapped, never shrunk
                 wrap="nowrap",
                 style={"minWidth": 0, "overflowX": "auto"},
             ),

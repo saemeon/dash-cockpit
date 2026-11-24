@@ -51,6 +51,15 @@ def _by_value(found):
     return {c["value"]: c for c in found}
 
 
+def test_a_tile_without_settings_has_no_settings_command():
+    cockpit, state = _cockpit()
+    found = _by_value(cmd.commands(cockpit, state, "/overview"))
+    # the context line: no controls and no key to own, so its settings would be empty
+    assert "settings:walk-7" not in found
+    # the summary: no controls of its own, but it may own the group's keys
+    assert "settings:walk-4" in found
+
+
 def test_every_page_is_a_command_that_goes_to_its_path():
     cockpit, state = _cockpit()
     found = [

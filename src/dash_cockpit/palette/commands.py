@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING
 
 from dash_cockpit.core.state import State
 from dash_cockpit.kit.ids import cid
+from dash_cockpit.shell.panels import has_settings
 
 if TYPE_CHECKING:
     from dash_cockpit.shell.context import Cockpit
@@ -91,7 +92,7 @@ def _of_plugins(cockpit: "Cockpit", state: State | None) -> list:
 def commands(
     cockpit: "Cockpit", state: State | None, pathname: str | None
 ) -> list[dict]:
-    """Return the palette's commands: go to each page, the settings of each tile on the page shown, the shell's actions, then the plug-ins' commands, checked.
+    """Return the palette's commands: go to each page, the settings of each tile on the page shown that has any, the shell's actions, then the plug-ins' commands, checked.
 
     Parameters
     ----------
@@ -122,7 +123,8 @@ def commands(
             "click": cid(i, "menu", "settings"),
         }
         for i in cockpit.page_tiles(held, page)
-        if i in nodes
+        # a tile whose settings would be empty (``panels.has_settings``) is left out
+        if i in nodes and has_settings(held, i, cockpit.backends)
     ]
     found += [
         {"value": value, "label": label, "group": "Actions", key: act}

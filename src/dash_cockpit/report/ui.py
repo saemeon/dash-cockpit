@@ -19,6 +19,7 @@ from dash_cockpit.core.state import State as CockpitState
 from dash_cockpit.core.state import index
 from dash_cockpit.shell.context import Cockpit
 from dash_cockpit.shell.export import Exporters, slug
+from dash_cockpit.shell.plugins import header_button
 
 logger = logging.getLogger("dash_cockpit")
 
@@ -33,7 +34,7 @@ FILE = "ck-report-file"
 
 def button() -> dmc.Button:
     """Return the header's "Report" button."""
-    return dmc.Button("Report", id=BUTTON, n_clicks=0, variant="light", size="xs")
+    return header_button("Report", "report", id=BUTTON)
 
 
 def dialog(formats: Mapping[str, str]) -> dmc.Modal:

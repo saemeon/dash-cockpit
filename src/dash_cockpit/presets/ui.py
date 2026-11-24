@@ -20,6 +20,7 @@ from dash_cockpit.core.state import State as CockpitState
 from dash_cockpit.kit.patch import changes
 from dash_cockpit.presets import actions
 from dash_cockpit.presets.store import Store
+from dash_cockpit.shell.plugins import header_button
 
 if TYPE_CHECKING:
     from dash_cockpit.shell.context import Cockpit
@@ -37,7 +38,7 @@ STATUS = "ck-presets-status"
 
 def button() -> dmc.Button:
     """Return the header's "Presets" button."""
-    return dmc.Button("Presets", id=BUTTON, n_clicks=0, variant="light", size="xs")
+    return header_button("Presets", "presets", id=BUTTON)
 
 
 def dialog() -> dmc.Modal:
