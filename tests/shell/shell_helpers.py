@@ -138,15 +138,9 @@ class Browser:
 
     def page(self, state: dict, pathname: str = "/", drawn: list | None = None) -> dict:
         key = key_of(self.app, "..ck-main.children")
+        # the outputs as registered: the regions' parts join them where the app has any
         outputs = [
-            item(i, p, out=True)
-            for i, p in (
-                ("ck-main", "children"),
-                ("ck-navbar", "children"),
-                ("ck-nav", "children"),
-                ("ck-nav-rail", "children"),
-                ("ck-drawn", "data"),
-            )
+            item(*part.rsplit(".", 1), out=True) for part in key.strip(".").split("...")
         ]
         inputs = [item("ck-url", "pathname", pathname), item("ck-state", "data", state)]
         return dispatch(

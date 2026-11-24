@@ -11,7 +11,8 @@ COLUMNS_MIN = "480px"
 #: more (one column: the whole row), a tile of span "full" the whole row. A layout
 #: template: its areas (``--ck-areas``) and columns (``--ck-columns``) from the
 #: breakpoint on, each tile in its area (``--ck-area``); below, one column. A frameless
-#: tile's menu; a ``columns`` element in one column in a tile narrower than
+#: tile's menu; the top band and the bottom panel (groups side by side, their controls
+#: in a row); a ``columns`` element in one column in a tile narrower than
 #: ``COLUMNS_MIN``; nested bands and the kit's Dash core components (their ``--Dash-*``
 #: variables) in the dark scheme.
 STYLE = """<style>
@@ -28,12 +29,18 @@ STYLE = """<style>
 .ck-bare:hover > .ck-menu, .ck-bare:focus-within > .ck-menu { opacity: 1; }
 @media (hover: none) { .ck-bare > .ck-menu { opacity: 0.6; } }
 .ck-tile { container-type: inline-size; }
-.ck-navbar-shell { container-type: inline-size; }
+.ck-navbar-shell, .ck-aside-shell { container-type: inline-size; }
 .ck-narrow { display: none; }
 @container (max-width: 120px) {
   .ck-wide { display: none; }
   .ck-narrow { display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 10px; }
 }
+.ck-region-top { padding: var(--mantine-spacing-sm) var(--mantine-spacing-md); margin-bottom: var(--mantine-spacing-md); border-radius: var(--mantine-radius-sm); }
+.ck-region-bottom { padding: var(--mantine-spacing-sm) var(--mantine-spacing-md); }
+.ck-region-row { display: flex; flex-wrap: wrap; gap: var(--mantine-spacing-xl); align-items: flex-start; }
+.ck-region-group { display: flex; flex-wrap: wrap; gap: 0 var(--mantine-spacing-md); align-items: flex-end; min-width: 0; }
+.ck-region-group > * { flex: 0 1 200px; }
+.ck-region-group > :first-child, .ck-region-group > .mantine-Accordion-root { flex-basis: 100%; }
 .ck-band { background: var(--mantine-color-gray-0); }
 [data-mantine-color-scheme="dark"] .ck-band { background: var(--mantine-color-dark-6); }
 [data-mantine-color-scheme="dark"] .ck-control > button { background: var(--mantine-color-default); color: var(--mantine-color-text); border: 1px solid var(--mantine-color-default-border); border-radius: 4px; }
@@ -58,15 +65,20 @@ STYLE = """<style>
 )
 
 
-def _icon(divider: int, fill: int | None) -> str:
-    """Return a 16 px layout icon as a CSS ``url()``: a window with a side divided off at ``divider``, that side filled from ``fill`` when open."""
+def _icon(divider: int, fill: int | None, *, across: bool = False) -> str:
+    """Return a 16 px layout icon as a CSS ``url()``: a window with a side divided off at ``divider``, that side filled from ``fill`` when open; ``across``: the bottom divided off, not a side."""
     frame = "<rect x='1.5' y='2.5' width='13' height='11' rx='1.5' fill='none' stroke='black'/>"
-    line = f"<path d='M{divider}.5 2.5v11' stroke='black'/>"
-    side = (
-        ""
-        if fill is None
-        else f"<rect x='{fill}' y='3' width='4' height='10' fill='black'/>"
+    line = (
+        f"<path d='M1.5 {divider}.5h13' stroke='black'/>"
+        if across
+        else f"<path d='M{divider}.5 2.5v11' stroke='black'/>"
     )
+    if fill is None:
+        side = ""
+    elif across:
+        side = f"<rect x='2' y='{fill}' width='12' height='3' fill='black'/>"
+    else:
+        side = f"<rect x='{fill}' y='3' width='4' height='10' fill='black'/>"
     svg = f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'>{frame}{line}{side}</svg>"
     return f'url("data:image/svg+xml,{quote(svg)}")'
 
@@ -98,11 +110,13 @@ INFO = _svg(
 
 #: The CSS of the header's layout icons (like VS Code's) and the settings and info
 #: icons: a mask in the text colour, so they follow the colour scheme; ``ck-on`` fills
-#: the side that is open.
+#: the side (or the bottom) that is open.
 ICONS = f"""<style>
 .ck-ico {{ display: inline-block; width: 16px; height: 16px; background: currentColor; -webkit-mask: var(--ck-ico) center / contain no-repeat; mask: var(--ck-ico) center / contain no-repeat; }}
 .ck-ico-left {{ --ck-ico: {_icon(5, None)}; }}
 .ck-ico-left.ck-on {{ --ck-ico: {_icon(5, 2)}; }}
+.ck-ico-bottom {{ --ck-ico: {_icon(9, None, across=True)}; }}
+.ck-ico-bottom.ck-on {{ --ck-ico: {_icon(9, 10, across=True)}; }}
 .ck-ico-right {{ --ck-ico: {_icon(10, None)}; }}
 .ck-ico-right.ck-on {{ --ck-ico: {_icon(10, 10)}; }}
 .ck-ico-settings {{ --ck-ico: {SETTINGS}; }}

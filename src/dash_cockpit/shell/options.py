@@ -9,7 +9,7 @@ from dash_cockpit.core.state import State
 from dash_cockpit.kit.renderers import RENDERERS, with_kinds
 from dash_cockpit.shell.export import Exporters
 from dash_cockpit.shell.plugins import GridPlugin, Plugin, check
-from dash_cockpit.shell.regions import as_regions, in_region
+from dash_cockpit.shell.regions import as_collapsed, as_regions, in_region
 
 #: Where the page links are drawn.
 PAGE_LINKS = ("header", "sidebar")
@@ -33,6 +33,8 @@ class Options:
         The app's pages; empty: the state's top-level groups.
     regions
         Groups placed by the app, group node id -> region.
+    collapsed
+        The regions that start collapsed (``shell.regions.COLLAPSIBLE``).
     exporters
         House-style files for downloads, by export kind.
     elements
@@ -50,6 +52,7 @@ class Options:
     page_links: str = "header"
     pages: tuple[Page, ...] = ()
     regions: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
+    collapsed: frozenset[str] = frozenset()
     exporters: Exporters = field(default_factory=lambda: MappingProxyType({}))
     elements: Mapping[str, Callable] = RENDERERS
     grid: GridPlugin | None = None
@@ -83,6 +86,7 @@ def options(
     presets: Plugin | None = None,
     page_links: str = "header",
     regions: Mapping[str, str] | None = None,
+    collapsed: object = None,
 ) -> Options:
     """Return the options of ``build``, read and checked against the start state.
 
@@ -93,7 +97,8 @@ def options(
     read or place a node the start state lacks (or a group), a ``grid``, ``report`` or
     ``presets`` that is not a plug-in (``shell.plugins``), a grid page that is no app
     page, a ``page_links`` not in ``PAGE_LINKS``, or ``regions`` that name a node the
-    start state lacks, a tile, or an unknown region.
+    start state lacks, a tile, or an unknown region, or ``collapsed`` that is not a list
+    of collapsible regions.
     """
     if max_width is not None and (
         isinstance(max_width, bool)
@@ -118,12 +123,14 @@ def options(
     if page_links not in PAGE_LINKS:
         raise ValueError(f"page_links is 'header' or 'sidebar', not {page_links!r}")
     placed = as_regions(regions, start)
+    shut = as_collapsed(collapsed)
     found = Options(
         title=title,
         max_width=max_width,
         page_links=page_links,
         pages=app_pages,
         regions=MappingProxyType(dict(placed)),
+        collapsed=shut,
         exporters=MappingProxyType(dict(exporters or {})),
         elements=kinds,
         grid=grid,

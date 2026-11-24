@@ -48,6 +48,7 @@ def test_settings_open_where_the_viewer_chose_and_move_when_switched(example):
         item("ck-state", "data", state),
         item("ck-drawer", "opened", True),
         item("ck-appshell", "aside", aside(False)),
+        item("ck-aside-panel", "style", {}),
     ]
     moved = dispatch(
         app,

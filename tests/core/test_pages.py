@@ -3,6 +3,7 @@
 import pytest
 
 from dash_cockpit.core.pages import (
+    ICON_SIZE,
     Page,
     as_pages,
     check_pages,
@@ -98,3 +99,19 @@ def test_problems_against_a_state(state):
 def test_pages_that_cannot_be_read(raw, message):
     with pytest.raises(ValueError, match=message):
         as_pages(raw)
+
+
+def test_a_page_icon_is_a_short_text_or_emoji_and_optional():
+    plain, chart, flag = as_pages(
+        [
+            {"id": "a", "label": "A", "template": ["x"]},
+            {"id": "b", "label": "B", "template": ["x"], "icon": "📈"},
+            # an emoji of several code points (a flag) counts as one icon
+            Page("c", "C", [["x"]], icon=" 🇨🇭 "),
+        ]
+    )
+    assert plain.icon is None and chart.icon == "📈" and flag.icon == "🇨🇭"
+    assert ICON_SIZE == 8
+    for bad in ("", "   ", "too long!", 3):
+        with pytest.raises(ValueError, match="icon"):
+            as_pages([{"id": "a", "label": "A", "template": ["x"], "icon": bad}])

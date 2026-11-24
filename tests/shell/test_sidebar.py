@@ -57,4 +57,5 @@ def test_the_layout_icons_show_whether_each_side_is_open():
         ("ck-appshell", "navbar"),
         ("ck-appshell", "aside"),
         ("ck-drawer", "opened"),
+        ("ck-aside-panel", "style"),
     }

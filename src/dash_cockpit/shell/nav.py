@@ -1,5 +1,7 @@
 """The navigation: the AppShell's navbar, the page links (header badges or sidebar links), the sidebar's rail of page icons, and the groups shown in the sidebar on every page."""
 
+from collections.abc import Mapping
+
 import dash_mantine_components as dmc
 from dash import dcc
 
@@ -69,13 +71,18 @@ def initials(label: str) -> str:
     return "".join(w[0] for w in words[:2]).upper() or "·"
 
 
-def rail(items: list[tuple[str, str]], current: str | None) -> list:
-    """Return the sidebar's rail (the sidebar collapsed on a large window): an icon per page (``(id, label)``), its name on hover, the current one marked."""
+def rail(
+    items: list[tuple[str, str]],
+    current: str | None,
+    icons: Mapping[str, str] | None = None,
+) -> list:
+    """Return the sidebar's rail (the sidebar collapsed on a large window): an icon per page (``(id, label)``; ``icons``: a page's own, by id, else its initials), its name on hover, the current one marked."""
+    icons = icons or {}
     return [
         dcc.Link(
             dmc.Tooltip(
                 dmc.ActionIcon(
-                    initials(label),
+                    icons.get(page_id) or initials(label),
                     variant="filled" if page_id == current else "subtle",
                     color="gray" if page_id != current else None,
                     size="lg",
