@@ -140,6 +140,14 @@ def register_routing(app: Dash, cockpit: Cockpit) -> None:
         Input("ck-sidebar", "data"),
     )
 
+    # a loaded preset's landing: its page, then its tile scrolled into view
+    app.clientside_callback(
+        clientside.LANDING,
+        Output("ck-url", "pathname", allow_duplicate=True),
+        Input("ck-landing", "data"),
+        prevent_initial_call=True,
+    )
+
     # the header's layout icons show whether each side is open
     app.clientside_callback(
         clientside.LAYOUT_ICONS,

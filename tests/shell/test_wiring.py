@@ -889,3 +889,35 @@ def test_a_failing_view_shows_its_error_folded_only_in_debug(example):
     finally:
         app.server.debug = False
     assert "Show error" in body and "ZeroDivisionError: hidden" in body
+
+
+def test_a_group_or_view_names_sections_that_start_folded(example):
+    from dash_cockpit.shell import panels
+
+    group = example.BACKEND["groups"]["series"]
+    names = {"months": "Length", "trend": "Shape", "noise": "Shape"}
+    controls = [{**c, "section": names.get(c["key"], "")} for c in group["controls"]]
+    # "Length" comes first but starts folded: the next one, "Shape", opens
+    folded = {**group, "controls": controls, "folded": ["Length"]}
+    backend = {**example.BACKEND, "groups": {"series": folded}}
+    app = dash_cockpit.build(backend, title="T")
+    browser = Browser(app)
+    state = browser.hydrate("")["ck-state"]["data"]
+    navbar = browser.page(state)["ck-navbar"]["children"]
+    accordion = next(n for n in to_json(navbar) if n.get("type") == "Accordion")
+    assert accordion["props"]["value"] == ["Shape"]
+    # the drawer's inherited sections fold as their group says
+    tile = next(n["id"] for n in state["nodes"] if n.get("view") == "line")
+    drawer = to_json(panels.body(state, tile, {"walk": as_backend(backend)}))
+    inherited = next(n for n in drawer if n.get("type") == "Accordion")
+    assert inherited["props"]["value"] == ["from:Shape"]
+    # every section folded: none opens
+    both = {**folded, "folded": ["Length", "Shape"]}
+    backend = {**example.BACKEND, "groups": {"series": both}}
+    app = dash_cockpit.build(backend, title="T")
+    browser = Browser(app)
+    navbar = browser.page(browser.hydrate("")["ck-state"]["data"])["ck-navbar"]
+    accordion = next(
+        n for n in to_json(navbar["children"]) if n.get("type") == "Accordion"
+    )
+    assert accordion["props"]["value"] == []

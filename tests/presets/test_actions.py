@@ -250,3 +250,15 @@ def test_a_file_store_whose_groups_raise_gives_messages(tmp_path, caplog):
         assert "could not" in actions.save(store, STATE, BACKENDS, "A")[1]
         assert "could not" in actions.load(store, actions.value("", "A"))[1]
     assert "no session" in caplog.text
+
+
+def test_load_preset_gives_the_landing():
+    store = MemoryStore()
+    store._presets[("", "X")] = write_preset(
+        STATE, BACKENDS, group="", name="X", page="two", focus="walk-2"
+    )
+    preset, message, notes = actions.load_preset(store, actions.value("", "X"))
+    assert message == "Loaded: X" and notes == []
+    assert (preset["page"], preset["focus"]) == ("two", "walk-2")
+    assert actions.landing(preset) == {"page": "/two", "focus": "walk-2"}
+    assert actions.landing({"state": {}}) is None

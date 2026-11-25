@@ -6,7 +6,9 @@ listed under), and exactly one action:
 - ``click``: the id of a component (a string or a dict id) the browser clicks;
 - ``set``: ``[id, property, value]``, a property the browser sets;
 - ``run``: a function ``run(state) -> (state or None, note)`` the server calls; the
-  state replaces the state store (None: it stays), the note goes into the header.
+  state replaces the state store (None: it stays), the note goes into the header. A
+  third item, ``{"page": path or None, "focus": tile id or None}``, makes the app go
+  to that page and scroll to that tile (the shell's ``ck-landing``).
 
 A plug-in of ``build`` adds commands with a method ``commands(state)`` that returns a
 list of such mappings; the palette asks every plug-in that has one.
@@ -151,8 +153,8 @@ def data(found: Sequence[Mapping]) -> list[dict]:
 
 def run(
     cockpit: "Cockpit", state: State | None, pathname: str | None, value: object
-) -> tuple[State | None, str]:
-    """Run the chosen command's function on the state; return the new state (None: unchanged) and a note.
+) -> tuple[State | None, str, dict | None]:
+    """Run the chosen command's function on the state; return the new state (None: unchanged), a note and where to land (None: nowhere).
 
     The commands are made again, as at opening; a command gone since, or one that
     fails, gives a note and no state.
@@ -166,10 +168,16 @@ def run(
         None,
     )
     if command is None:
-        return None, f"No command {value}."
+        return None, f"No command {value}.", None
     try:
-        new, note = command["run"](state)
+        found = command["run"](state)
+        new, note = found[0], found[1]
+        lands = found[2] if len(found) > 2 and isinstance(found[2], dict) else None
     except Exception as error:
         logger.exception("palette: %s failed", value)
-        return None, f"{command['label']} failed: {type(error).__name__}: {error}"
-    return new, str(note or "")
+        return (
+            None,
+            f"{command['label']} failed: {type(error).__name__}: {error}",
+            None,
+        )
+    return new, str(note or ""), lands

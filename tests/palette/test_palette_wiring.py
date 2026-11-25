@@ -111,6 +111,7 @@ def test_a_server_command_loads_a_preset():
         item("ck-state", "data", out=True),
         item("ck-rev", "data", out=True),
         item("ck-notes", "children", out=True),
+        item("ck-landing", "data", out=True),
     ]
     response = dispatch(
         app,

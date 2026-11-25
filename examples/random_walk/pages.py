@@ -22,11 +22,17 @@ import os
 from backend import BACKEND, SERIES
 
 import dash_cockpit
-from dash_cockpit import grid, palette, presets
+from dash_cockpit import core, grid, palette, presets
 
 # the series group with a reference: another series group to compare with (its id, or
 # "" for none; the choices come from the state)
-COMPARE = {"key": "compare", "label": "Compare with", "kind": "ref", "default": ""}
+COMPARE = {
+    "key": "compare",
+    "label": "Compare with",
+    "kind": "ref",
+    "default": "",
+    "section": "Compare",
+}
 
 
 def context(values: dict, context: dict) -> list[dict]:
@@ -65,7 +71,12 @@ CONTEXT = {
 SCENARIO = {
     **BACKEND,
     "groups": {
-        "series": {**BACKEND["groups"]["series"], "controls": [*SERIES, COMPARE]}
+        # the "Compare" section starts folded (folded=): open it to choose a baseline
+        "series": {
+            **BACKEND["groups"]["series"],
+            "controls": [*SERIES, COMPARE],
+            "folded": ["Compare"],
+        }
     },
     "views": {**BACKEND["views"], "context": CONTEXT},
 }
@@ -154,6 +165,26 @@ PAGES = [
     },
 ]
 
+# a shipped preset that lands on the detail page, scrolled to the growth tile
+SHIPPED = [
+    core.write_preset(
+        {
+            **START,
+            "nodes": [
+                {**n, "values": {**n["values"], "seed": 4}}
+                if n["id"] == "walk-1"
+                else n
+                for n in START["nodes"]
+            ],
+        },
+        {"walk": core.as_backend(SCENARIO)},
+        group="",
+        name="Seed 4: growth",
+        page="detail",
+        focus="walk-3",
+    )
+]
+
 # the "Report" button, with the extra "report" (dash-reportbuilder)
 try:
     from dash_cockpit import report
@@ -171,7 +202,7 @@ app = dash_cockpit.build(
     page_links="sidebar",
     regions={"walk-1": "left"},
     # named presets in memory (gone on a restart); Ctrl+K or Cmd+K opens the palette
-    presets=presets.plugin(presets.MemoryStore()),
+    presets=presets.plugin(presets.MemoryStore(SHIPPED)),
     report=REPORT,
     palette=palette.plugin(),
 )

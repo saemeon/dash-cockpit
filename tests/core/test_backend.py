@@ -184,3 +184,43 @@ def test_view_events_default_to_click_and_select():
     assert backend.views["v"].events == ("click", "select") and backend.views[
         "w"
     ].events == ("relayout",)
+
+
+def test_folded_names_sections_and_is_checked():
+    controls = [
+        {"key": "a", "label": "A", "kind": "number", "default": 1, "section": "S"},
+    ]
+    backend = as_backend(
+        {
+            "id": "b",
+            "title": "B",
+            "groups": {"g": {"label": "G", "controls": controls, "folded": ["S"]}},
+            "views": {
+                "v": {
+                    "label": "V",
+                    "run": _text,
+                    "controls": controls,
+                    "folded": ("S",),
+                }
+            },
+        }
+    )
+    assert backend.groups["g"].folded == ("S",) and backend.views["v"].folded == ("S",)
+    assert check_backend(backend) == []
+    with pytest.raises(ValueError, match="'folded' is a list of section names"):
+        as_backend(
+            {
+                "id": "b",
+                "title": "B",
+                "views": {"v": {"label": "V", "run": _text, "folded": "S"}},
+            }
+        )
+    unknown = as_backend(
+        {
+            "id": "b",
+            "title": "B",
+            "groups": {"g": {"label": "G", "controls": controls, "folded": ["T"]}},
+            "views": {"v": {"label": "V", "run": _text}},
+        }
+    )
+    assert any("'folded' names no section 'T'" in p for p in check_backend(unknown))

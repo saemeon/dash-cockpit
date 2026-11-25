@@ -184,16 +184,45 @@ def too_long(query: str) -> str | None:
 
 
 def write_preset(
-    state: State, backends: Mapping[str, Backend], *, group: str, name: str
+    state: State,
+    backends: Mapping[str, Backend],
+    *,
+    group: str,
+    name: str,
+    page: str | None = None,
+    focus: str | None = None,
 ) -> dict:
-    """Return a preset: a named, pinned state."""
-    return {
+    """Return a preset: a named, pinned state, and where it lands when loaded.
+
+    Parameters
+    ----------
+    state
+        The cockpit state.
+    backends
+        The backends, by id.
+    group
+        The preset's group (who sees it).
+    name
+        The preset's name in its group.
+    page
+        The page the app opens when the preset is loaded: its id or path. None: the
+        page stays.
+    focus
+        The id of the tile the app scrolls to when the preset is loaded. None: none.
+    """
+    found = {
         "v": VERSION,
         "kind": "preset",
         "group": group,
         "name": name,
         "state": pin(state, backends),
     }
+    # optional keys under v1 (decision H1): an older reader ignores them
+    if page is not None:
+        found["page"] = page.strip("/")
+    if focus is not None:
+        found["focus"] = focus
+    return found
 
 
 def write_recipe(
@@ -257,7 +286,11 @@ def decode_link(search: str | None) -> tuple[State | None, str | None, list[str]
 
 
 def read_preset(obj: object) -> tuple[dict | None, list[str]]:
-    """Return a preset's ``group``, ``name`` and ``state`` (read with limits), and notes; None if it cannot be read."""
+    """Return a preset's ``group``, ``name`` and ``state`` (read with limits), its ``page`` and ``focus`` when it names them, and notes; None if it cannot be read.
+
+    A ``page`` that is no name (``ID``) or a ``focus`` that is no tile of the state is
+    dropped with a note.
+    """
     if (
         not isinstance(obj, dict)
         or obj.get("kind") != "preset"
@@ -272,6 +305,22 @@ def read_preset(obj: object) -> tuple[dict | None, list[str]]:
         "name": _text(obj.get("name")),
         "state": state,
     }
+    page, focus = obj.get("page"), obj.get("focus")
+    if page is not None:
+        if isinstance(page, str) and ID.fullmatch(page):
+            preset["page"] = page
+        else:
+            notes.append(
+                f"preset: page {str(page)[:MAX_TITLE]!r} dropped, not a page id"
+            )
+    if focus is not None:
+        tiles = {n["id"] for n in state["nodes"] if "view" in n}
+        if isinstance(focus, str) and focus in tiles:
+            preset["focus"] = focus
+        else:
+            notes.append(
+                f"preset: focus {str(focus)[:MAX_TITLE]!r} dropped, no tile of it"
+            )
     return preset, notes
 
 

@@ -111,14 +111,30 @@ def layout(options: Options, failures: Mapping[str, str]) -> dmc.MantineProvider
         [
             dmc.Group(
                 [
-                    # small windows: a burger opens the sidebar over the page; large windows:
-                    # the layout icon at the header's right end (each its own state)
+                    # small windows: a burger opens the sidebar over the page; large
+                    # windows: the layout icon below (each its own state)
                     dmc.Burger(
                         id="ck-burger-mobile",
                         opened=False,
                         hiddenFrom="sm",
                         size="sm",
                         **{"aria-label": "Sidebar"},
+                    ),
+                    # large windows: the sidebar's layout icon, like VS Code's, on the
+                    # side of the panel it toggles (closed: a rail of page icons);
+                    # filled while open
+                    dmc.ActionIcon(
+                        html.Span(
+                            id="ck-ico-left",
+                            className="ck-ico ck-ico-left ck-on",
+                            title="Toggle sidebar",
+                        ),
+                        id="ck-toggle-left",
+                        n_clicks=0,
+                        variant="subtle",
+                        color="gray",
+                        visibleFrom="sm",
+                        **{"aria-label": "Toggle sidebar"},
                     ),
                     dmc.Title(title, order=4),
                     *([] if in_sidebar else [links]),
@@ -158,21 +174,6 @@ def layout(options: Options, failures: Mapping[str, str]) -> dmc.MantineProvider
                         style={"cursor": "pointer", "fontSize": "18px"},
                     ),
                     html.A("link", id="ck-link", href="", style={"fontSize": "12px"}),
-                    # the layout icons, like VS Code's: the sidebar (closed on a large
-                    # window: a rail of page icons) and the settings; filled while open
-                    dmc.ActionIcon(
-                        html.Span(
-                            id="ck-ico-left",
-                            className="ck-ico ck-ico-left ck-on",
-                            title="Toggle sidebar",
-                        ),
-                        id="ck-toggle-left",
-                        n_clicks=0,
-                        variant="subtle",
-                        color="gray",
-                        visibleFrom="sm",
-                        **{"aria-label": "Toggle sidebar"},
-                    ),
                     # the bottom panel's icon, where the app places groups there
                     *(
                         [
@@ -193,6 +194,7 @@ def layout(options: Options, failures: Mapping[str, str]) -> dmc.MantineProvider
                         if bottom
                         else []
                     ),
+                    # the settings' layout icon at the header's right end
                     dmc.ActionIcon(
                         html.Span(
                             id="ck-ico-right",
@@ -322,6 +324,8 @@ def layout(options: Options, failures: Mapping[str, str]) -> dmc.MantineProvider
         dcc.Store(id="ck-state"),
         dcc.Store(id="ck-open"),
         dcc.Store(id="ck-rev", data=0),
+        # where a loaded preset lands: {page, focus, n} (presets, palette)
+        dcc.Store(id="ck-landing"),
         dcc.Store(id="ck-drawn"),
         # the last zoom or pan of a figure; the tile whose slider is held
         dcc.Store(id="ck-relayout"),

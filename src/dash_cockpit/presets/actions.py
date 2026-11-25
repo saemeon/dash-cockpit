@@ -135,8 +135,8 @@ def save(
     return value(group, name), f"Saved: {label(group, name)}"
 
 
-def load(store: Store, chosen: object) -> tuple[State | None, str, list[str]]:
-    """Return the chosen preset's state, read with the limits of saved states (None if it cannot be loaded), a message, and the notes of the limits."""
+def load_preset(store: Store, chosen: object) -> tuple[dict | None, str, list[str]]:
+    """Return the chosen preset as ``core.saved.read_preset`` reads it (None if it cannot be loaded), a message, and the notes of the limits."""
     key = key_of(chosen)
     if key is None:
         return None, "Choose a preset.", []
@@ -153,7 +153,24 @@ def load(store: Store, chosen: object) -> tuple[State | None, str, list[str]]:
             f"Preset {label(*key)} could not be read: {'; '.join(notes)}",
             notes,
         )
-    return preset["state"], f"Loaded: {label(*key)}", notes
+    return preset, f"Loaded: {label(*key)}", notes
+
+
+def load(store: Store, chosen: object) -> tuple[State | None, str, list[str]]:
+    """Return the chosen preset's state, read with the limits of saved states (None if it cannot be loaded), a message, and the notes of the limits."""
+    preset, message, notes = load_preset(store, chosen)
+    return (preset["state"] if preset else None), message, notes
+
+
+def landing(preset: dict | None) -> dict | None:
+    """Return where a loaded preset lands: ``{"page": path or None, "focus": tile id or None}``; None when it names neither."""
+    if not preset or ("page" not in preset and "focus" not in preset):
+        return None
+    page = preset.get("page")
+    return {
+        "page": f"/{page}" if page is not None else None,
+        "focus": preset.get("focus"),
+    }
 
 
 def delete(store: Store, chosen: object) -> tuple[bool, str]:

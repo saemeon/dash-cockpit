@@ -138,6 +138,9 @@ class View:
     menu
         Items of its own in each tile's ``⋯`` menu, before the standard ones
         (``MenuItem`` or mappings with its keys).
+    folded
+        The names of its controls' sections that start folded in the settings; the
+        first section not named opens. Empty: the first section opens.
     """
 
     label: str
@@ -155,6 +158,7 @@ class View:
     description: str = ""
     link: str | None = None
     menu: Sequence[MenuItem] = ()
+    folded: Sequence[str] = ()
 
 
 @dataclass(frozen=True)
@@ -185,6 +189,8 @@ class Group:
         ``grid-template-areas`` (``.`` an empty cell; each area a rectangle), a row a
         list of names or one string of names separated by spaces. A group node uses its
         ``layout`` if named here, else the first; empty: the grid of spans.
+    folded
+        As a view's: the names of its controls' sections that start folded.
     """
 
     label: str
@@ -193,6 +199,7 @@ class Group:
     prepare: Callable[[Values, Context], object] | None = None
     layouts: Mapping[str, Sequence[Sequence[str]]] = field(default_factory=dict)
     reads: Sequence[str] | None = None
+    folded: Sequence[str] = ()
 
 
 @dataclass(frozen=True)
@@ -286,6 +293,7 @@ def _view(key: str, obj: object) -> View:
         description=_description(f"view {key!r}", _get(obj, "description")),
         link=link_of(f"view {key!r}", "link", _get(obj, "link")),
         menu=_menu(key, _get(obj, "menu")),
+        folded=_folded(f"view {key!r}", _get(obj, "folded")),
     )
 
 
@@ -489,7 +497,20 @@ def _group(key: str, obj: object) -> Group:
         prepare=prepare,
         layouts=layouts_of(key, _get(obj, "layouts")),
         reads=_reads(key, _get(obj, "reads")),
+        folded=_folded(f"group {key!r}", _get(obj, "folded")),
     )
+
+
+def _folded(owner: str, raw: object) -> tuple[str, ...]:
+    if raw is None:
+        return ()
+    if (
+        isinstance(raw, str)
+        or not isinstance(raw, Sequence | set | frozenset)
+        or not all(isinstance(k, str) for k in raw)
+    ):
+        raise ValueError(f"{owner}: 'folded' is a list of section names")
+    return tuple(raw)
 
 
 def _reads(key: str, raw: object) -> tuple[str, ...] | None:
@@ -562,6 +583,7 @@ def check_backend(backend: Backend, *, kinds: Iterable[str] = ()) -> list[str]:
     - no group and view share a key with a different kind;
     - every key a view's ``ownable`` names is a group's;
     - every key a group's ``reads`` names is a group's;
+    - every section a group's or a view's ``folded`` names is one of its controls';
     - a ``ref`` control is declared by a group, at most one per backend;
     - every group's ``prepare`` with default values does not raise;
     - every view's ``run`` with default values (and, when a group has a ``prepare``,
@@ -630,6 +652,17 @@ def check_backend(backend: Backend, *, kinds: Iterable[str] = ()) -> list[str]:
             problems.append(
                 f"group {key!r}: 'reads' names keys no group declares: {unknown}"
             )
+    owners: list[tuple[str, Group | View]] = [
+        (f"group {k!r}", g) for k, g in backend.groups.items()
+    ]
+    owners += [(f"view {k!r}", v) for k, v in backend.views.items()]
+    for owner, part in owners:
+        names = {c.section for c in part.controls if c.section}
+        problems += [
+            f"{owner}: 'folded' names no section {name!r}"
+            for name in part.folded
+            if name not in names
+        ]
     shared = group_defaults(backend)
     context: dict[str, object] = {
         "node": "check",

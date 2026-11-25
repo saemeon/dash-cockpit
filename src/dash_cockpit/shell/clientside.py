@@ -210,3 +210,35 @@ function (pathname) {
     return null;
 }
 """
+
+
+#: In the browser: a landing (``ck-landing``: ``{page, focus, n}``) goes to its page and
+#: scrolls its tile into view under the header, again while the page draws (for a few
+#: seconds after the path changes).
+LANDING = """
+function (landing) {
+    const nu = window.dash_clientside.no_update;
+    if (!landing) { return nu; }
+    const focus = landing.focus;
+    if (focus) {
+        let tries = 0;
+        const go = () => {
+            const el = Array.from(document.querySelectorAll("[id^='{']")).find((e) => {
+                try {
+                    const id = JSON.parse(e.id);
+                    return id.role === "tile" && id.node === focus;
+                } catch (err) { return false; }
+            });
+            // the page and its tiles draw after the path changes and may move the
+            // tile again: scroll until it stays under the header, for a few seconds
+            if (el && Math.abs(el.getBoundingClientRect().top - 72) > 24) {
+                el.style.scrollMarginTop = "72px";
+                el.scrollIntoView({block: "start"});
+            }
+            if (tries++ < 24) { setTimeout(go, 250); }
+        };
+        setTimeout(go, 200);
+    }
+    return landing.page ? landing.page : nu;
+}
+"""

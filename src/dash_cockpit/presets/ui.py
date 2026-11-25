@@ -130,6 +130,7 @@ def register(app: Dash, store: Store, backends: Mapping[str, Backend]) -> None:
         Output(MODAL, "opened", allow_duplicate=True),
         Output(STATUS, "children", allow_duplicate=True),
         Output("ck-notes", "children", allow_duplicate=True),
+        Output("ck-landing", "data", allow_duplicate=True),
         Input(LOAD, "n_clicks"),
         State(LIST, "value"),
         State("ck-rev", "data"),
@@ -140,10 +141,11 @@ def register(app: Dash, store: Store, backends: Mapping[str, Backend]) -> None:
         n: int | None, chosen: str | None, rev: int | None, held: CockpitState | None
     ) -> tuple:
         if not n:
-            return (no_update,) * 5
-        state, message, notes = actions.load(store, chosen)
-        if state is None:
-            return no_update, no_update, no_update, message, no_update
+            return (no_update,) * 6
+        preset, message, notes = actions.load_preset(store, chosen)
+        if preset is None:
+            return no_update, no_update, no_update, message, no_update, no_update
+        state, lands = preset["state"], actions.landing(preset)
         # the header names only what the limits changed (and drops an older note); a
         # patch of what differs when the nodes are the same, else the whole state
         return (
@@ -152,6 +154,7 @@ def register(app: Dash, store: Store, backends: Mapping[str, Backend]) -> None:
             False,
             message,
             ("Preset: " + "; ".join(notes)) if notes else "",
+            {**lands, "n": (rev or 0) + 1} if lands else no_update,
         )
 
     @app.callback(
@@ -214,9 +217,10 @@ class Plugin:
 
 
 def _load(store: Store, chosen: str, state: CockpitState | None) -> tuple:
-    """Return a preset's state (None if it cannot be loaded) and the header's note, for the command palette."""
-    loaded, message, notes = actions.load(store, chosen)
-    return loaded, message + (f" ({'; '.join(notes)})" if notes else "")
+    """Return a preset's state (None if it cannot be loaded), the header's note and where it lands (``actions.landing``), for the command palette."""
+    preset, message, notes = actions.load_preset(store, chosen)
+    note = message + (f" ({'; '.join(notes)})" if notes else "")
+    return (preset["state"] if preset else None), note, actions.landing(preset)
 
 
 def plugin(store: Store) -> Plugin:

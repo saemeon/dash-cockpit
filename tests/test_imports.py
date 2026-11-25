@@ -255,6 +255,7 @@ LIBRARY = {
         "loose",  # the tiles of no group, on the first page
         "on_page",  # the nodes a group page draws
         "own_controls",  # a node's own controls, drawn in the settings
+        "folded_sections",  # the sections that start folded in the settings
         "page_of",  # the group page of a path (reports without app pages)
         "pages",  # the top-level groups: the pages without app pages
         "ref_choices",  # the group nodes a ref control may name

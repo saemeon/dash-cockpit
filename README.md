@@ -118,8 +118,9 @@ its JSON (never an editable text box).
 
 ## Sidebar
 
-Two layout icons at the right end of the header, like VS Code's, collapse and open the
-sidebar (the page's controls) and the settings (in the drawer or docked, as chosen); an
+Two layout icons in the header, like VS Code's, collapse and open the sidebar (the
+page's controls) and the settings (in the drawer or docked, as chosen). Each sits on the
+side of its panel: the sidebar's before the title, the settings' at the right end. An
 icon is filled while its side is open. On a small window a burger opens the sidebar.
 On a large window (open at first) the sidebar collapses to a rail of page icons (56 px: each page's `icon`, else the
 first letters of its name; the name on hover, the current page marked); on a small
@@ -139,7 +140,7 @@ anywhere. The regions (`shell.regions.REGIONS`):
 - `"top"`: a band above the page's tiles; the groups side by side, their controls in a
   row.
 - `"bottom"`: a panel under the page (the AppShell's footer, 220 px, scrolls), laid out
-  as the top band. A third layout icon in the header, between the other two, opens and
+  as the top band. A third layout icon, next to the settings' icon, opens and
   shuts it, like VS Code's panel; it shows only when the app has a bottom region.
 - `"right"`: the aside, above the docked settings. See "Settings panel".
 
@@ -172,6 +173,12 @@ start (`build(collapsed=["right"])`: a rail). Docked settings show under the gro
 their `×` closes them and the groups stay. The `»` above the groups folds the whole
 aside to the rail, whose `⚙` opens the groups again. Settings in the drawer leave the
 aside as it is. On a small window the aside shows only with docked settings open.
+
+Controls with a `section` are drawn in collapsible sections, and the first one opens.
+A group or a view names the sections that start folded: `folded=["Table"]` (each name a
+section of its controls; `check_backend` says otherwise). The first section not named
+opens; with every section named, none opens. Where a viewer opens or folds a section
+afterwards is kept in the browser, never in links or presets.
 
 ## Light and dark
 
@@ -379,6 +386,13 @@ dash_cockpit.build(BACKEND, title="Scenario", presets=presets.plugin(store))
 - `seed`: presets shipped with the app, shown first, read-only. Make one from a state
   with `core.saved.write_preset(state, backends, group=..., name=...)`; a project's own
   preset format becomes a state first, then a preset (no second format).
+- A preset can say where it lands: `write_preset(..., page="detail", focus="walk-3")`.
+  When it is loaded (in the dialog or the command palette), the app goes to that page
+  and scrolls that tile under the header. `page` is an app page's id, `focus` a tile
+  of the preset's state; one that is neither is dropped with a note. Both are optional
+  keys of the preset format (`v` stays 1; an older reader ignores them). A preset
+  saved in the dialog names neither, and links and recipes have no `focus`: a link
+  already keeps its page, and a recipe is read by the report, not shown.
 - `MemoryStore()`: every preset visible and writable, kept in the process.
 - A preset is read with the limits of saved states on every load; what the limits
   change is named in the header.

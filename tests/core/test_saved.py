@@ -268,3 +268,33 @@ def test_a_tiles_grid_position_is_kept_in_links_and_read_tolerantly(state, backe
         {"v": 1, "nodes": [{**state["nodes"][0], "pos": [0, 0, 1, 1]}]}
     )
     assert "pos" not in found["nodes"][0]
+
+
+def test_golden_preset_v1_with_a_landing(state):
+    preset, notes = saved.read_preset(
+        json.loads((GOLDEN / "preset_v1_landing.json").read_text())
+    )
+    assert notes == [] and preset == {
+        "group": "team",
+        "name": "Seed two, growth",
+        "state": state,
+        "page": "detail",
+        "focus": "walk-4",
+    }
+
+
+def test_a_preset_names_the_page_and_tile_it_opens(state, backends):
+    written = saved.write_preset(
+        state, backends, group="", name="X", page="/detail/", focus="walk-4"
+    )
+    assert written["page"] == "detail" and written["focus"] == "walk-4"
+    preset, notes = saved.read_preset(written)
+    assert notes == [] and (preset["page"], preset["focus"]) == ("detail", "walk-4")
+    # without them, no keys (as before)
+    plain = saved.write_preset(state, backends, group="", name="X")
+    assert "page" not in plain and "focus" not in saved.read_preset(plain)[0]
+    # a focus that is no tile of the state, or a page that is no text: a note, dropped
+    for bad in ({"focus": "walk-1"}, {"focus": "nobody"}, {"page": 3}):
+        preset, notes = saved.read_preset({**plain, **bad})
+        assert preset is not None and not ({"page", "focus"} & set(preset))
+        assert len(notes) == 1 and notes[0].startswith("preset: ")

@@ -85,6 +85,7 @@ def _load(app, chosen, rev=4, held=None):
         item(ui.MODAL, "opened", out=True),
         item(ui.STATUS, "children", out=True),
         item("ck-notes", "children", out=True),
+        item("ck-landing", "data", out=True),
     ]
     key = next(
         k
@@ -238,3 +239,34 @@ def test_a_store_that_raises_shows_a_message():
         ui.LOAD: {"disabled": False},
         ui.DELETE: {"disabled": True},
     }
+
+
+def test_loading_a_preset_with_a_landing_sends_it_to_the_shell():
+    from dash_cockpit.core.backend import as_backend
+    from dash_cockpit.core.saved import write_preset
+
+    store = presets.MemoryStore()
+    app = _app(store)
+    state = _hydrate(app)
+    tile = next(n["id"] for n in state["nodes"] if "view" in n)
+    example = load_example("backend")
+    store.put(
+        write_preset(
+            state,
+            {"walk": as_backend(example.BACKEND)},
+            group="",
+            name="Landing",
+            page="detail",
+            focus=tile,
+        )
+    )
+    loaded = _load(app, actions.value("", "Landing"), rev=4, held=state)
+    assert loaded["ck-landing"]["data"] == {"page": "/detail", "focus": tile, "n": 5}
+    # a preset without one leaves the landing alone
+    store.put(
+        write_preset(
+            state, {"walk": as_backend(example.BACKEND)}, group="", name="Plain"
+        )
+    )
+    plain = _load(app, actions.value("", "Plain"), rev=4, held=state)
+    assert "ck-landing" not in plain

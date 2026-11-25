@@ -1,7 +1,7 @@
 """A node's settings: its controls by section, the "Own" switches of inherited keys, the choice of layout template, and where they show (the drawer, or docked in the AppShell's aside, collapsed to a rail)."""
 
 import dataclasses
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 
 import dash_mantine_components as dmc
 from dash import html, no_update
@@ -10,6 +10,7 @@ from dash_cockpit.core.backend import Backend
 from dash_cockpit.core.controls import Control, sections, visible
 from dash_cockpit.core.state import (
     State,
+    folded_sections,
     index,
     inherited,
     is_group,
@@ -193,8 +194,9 @@ def sectioned(
     *,
     prefix: str = "",
     shown: Mapping[str, bool] | None = None,
+    folded: Collection[str] = (),
 ) -> list:
-    """Return drawn controls grouped by their ``section``: those without one first, then one collapsible section each, in first-seen order (the first open).
+    """Return drawn controls grouped by their ``section``: those without one first, then one collapsible section each, in first-seen order (the first not ``folded`` open).
 
     Parameters
     ----------
@@ -210,6 +212,8 @@ def sectioned(
     shown
         Whether each control is shown; a section with none shown is drawn hidden. None:
         every section shown.
+    folded
+        The names of the sections that start folded (``core.state.folded_sections``).
     """
     found, items = [], []
     for name, members in sections(controls):
@@ -227,7 +231,9 @@ def sectioned(
             )
         )  # fmt: skip
     if items:
-        opened = [items[0].value]
+        opened = [i.value for i in items if i.value.removeprefix(prefix) not in folded][
+            :1
+        ]
         # mounted while folded: the callbacks reach every control
         found.append(
             dmc.Accordion(
@@ -270,7 +276,8 @@ def controls_panel(
         return [*head, dmc.Text("Not available.", c="dimmed", size="sm")]
     if not boxes:
         return [*head, dmc.Text("No settings.", c="dimmed", size="sm")]
-    return [*head, *sectioned(node_id, controls, boxes, shown=shown)]
+    folds = folded_sections(state, node_id, backends)
+    return [*head, *sectioned(node_id, controls, boxes, shown=shown, folded=folds)]
 
 
 def settable(
@@ -324,7 +331,8 @@ def body(state: State, node_id: str, backends: Mapping[str, Backend]) -> list:
             if own
             else [switch]
         )
-    return [*parts, *sectioned(node_id, above, drawn, prefix=FROM)]
+    folds = folded_sections(state, node_id, backends, above=True)
+    return [*parts, *sectioned(node_id, above, drawn, prefix=FROM, folded=folds)]
 
 
 def has_settings(state: State, node_id: str, backends: Mapping[str, Backend]) -> bool:

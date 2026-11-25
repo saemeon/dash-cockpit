@@ -27,6 +27,10 @@ The earlier history (the card-based design and its replacement) is in git only.
 
 ### Added
 
+- Sections that start folded: a group's or view's `folded=[section names]`; the first
+  section not named opens (`check_backend` checks the names).
+- Preset landing: `write_preset(..., page=, focus=)`; a loaded preset (dialog or
+  palette) opens its page and scrolls to its tile. Optional keys under preset `v` 1.
 - Presets: `dash_cockpit.presets` (`FileStore`, `MemoryStore`, a dialog to save, load
   and delete named states). Presets keep the frozen preset format (`v` 1).
 - Sidebar layout: `build(page_links="sidebar")`, groups placed in regions with
@@ -60,6 +64,8 @@ The earlier history (the card-based design and its replacement) is in git only.
 - `build` reads its keywords once into a frozen options object.
 - Without `pages=`, each top-level group becomes a `Page` (one page model).
 - Regions moved from the core to the shell (`shell/regions.py`).
+- The sidebar's layout icon sits at the header's left end, before the title; the
+  settings' icon stays at the right end.
 - The shell is split into modules (`callbacks/`, `tile`, `page`, `nav`, `panels`,
   `style`, `clientside`).
 - State writers send only the changed nodes (`dash.Patch`), so two quick changes no

@@ -150,6 +150,25 @@ def own_controls(node: Mapping, backends: Mapping[str, Backend]) -> list[Control
     return list(view.controls) if view else []
 
 
+def folded_sections(
+    state: State, node_id: str, backends: Mapping[str, Backend], *, above: bool = False
+) -> frozenset[str]:
+    """Return the names of the sections that start folded: those of a node's own controls (its view's or group's ``folded``), or, with ``above``, those of the groups above it."""
+    nodes, _ = _chain_of_backend(state, node_id)
+    found: set[str] = set()
+    for node in nodes[:-1] if above else nodes[-1:]:
+        backend = backends.get(node.get("backend"))
+        if backend is None:
+            continue
+        part = (
+            backend.groups.get(node.get("group"))
+            if is_group(node)
+            else backend.views.get(node.get("view"))
+        )
+        found.update(part.folded if part else ())
+    return frozenset(found)
+
+
 def _chain_of_backend(state: State, node_id: str) -> tuple[list[Node], list[str]]:
     """Return the chain without the nodes of another backend than the node's, and notes."""
     nodes, notes = chain(state, node_id)

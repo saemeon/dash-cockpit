@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pytest
 
+from dash_cockpit.core.saved import write_preset
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "shell"))
 from shell_helpers import load_example
 
@@ -199,9 +201,9 @@ def test_run_calls_the_chosen_commands_function():
         cockpit.start,
         cockpit.options.__class__(**{**cockpit.options.__dict__, "palette": plugin}),
     )
-    assert cmd.run(cockpit, state, "/", "go") == ({"v": 1}, "done")
+    assert cmd.run(cockpit, state, "/", "go") == ({"v": 1}, "done", None)
     assert held == [state]
-    assert cmd.run(cockpit, state, "/", "gone") == (None, "No command gone.")
+    assert cmd.run(cockpit, state, "/", "gone") == (None, "No command gone.", None)
     # a run that fails is a note, never an error
     failing = palette.plugin(
         commands=lambda s: [
@@ -213,7 +215,7 @@ def test_run_calls_the_chosen_commands_function():
         cockpit.start,
         cockpit.options.__class__(**{**cockpit.options.__dict__, "palette": failing}),
     )
-    state_out, note = cmd.run(cockpit, state, "/", "f")
+    state_out, note, _ = cmd.run(cockpit, state, "/", "f")
     assert state_out is None and "ZeroDivisionError" in note
 
 
@@ -226,8 +228,22 @@ def test_the_presets_plugin_offers_its_presets_and_loads_one():
     load = [c for v, c in found.items() if v.startswith("presets:load:")]
     assert [c["value"] for c in load] == ["presets:load:" + chosen]
     assert load[0]["label"].startswith("Load preset: ") and "calm" in load[0]["label"]
-    new, note = cmd.run(cockpit, None, "/", load[0]["value"])
+    new, note, landing = cmd.run(cockpit, None, "/", load[0]["value"])
     assert new == actions.load(store, chosen)[0] and note.startswith("Loaded: ")
+    assert landing is None  # a preset saved in the dialog names no page
+
+
+def test_a_preset_with_a_landing_lands_from_the_palette():
+    store = presets.MemoryStore()
+    cockpit, state = _cockpit(presets=presets.plugin(store))
+    tile = next(n["id"] for n in state["nodes"] if "view" in n)
+    store._presets[("", "calm")] = write_preset(
+        state, cockpit.backends, group="", name="calm", page="detail", focus=tile
+    )
+    _, _, landing = cmd.run(
+        cockpit, None, "/", "presets:load:" + actions.value("", "calm")
+    )
+    assert landing == {"page": "/detail", "focus": tile}
 
 
 def test_the_report_plugin_offers_its_dialog():

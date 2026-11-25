@@ -171,6 +171,7 @@ def register(app: Dash, cockpit: "Cockpit") -> None:
         Output("ck-state", "data", allow_duplicate=True),
         Output("ck-rev", "data", allow_duplicate=True),
         Output("ck-notes", "children", allow_duplicate=True),
+        Output("ck-landing", "data", allow_duplicate=True),
         Input(RUN, "data"),
         State("ck-state", "data"),
         State("ck-rev", "data"),
@@ -184,14 +185,15 @@ def register(app: Dash, cockpit: "Cockpit") -> None:
         pathname: str | None,
     ) -> tuple:
         if not chosen:
-            return (no_update,) * 3
-        new, note = cmd.run(cockpit, state, pathname, chosen.get("value"))
+            return (no_update,) * 4
+        new, note, lands = cmd.run(cockpit, state, pathname, chosen.get("value"))
         if new is None:
-            return no_update, no_update, note
+            return no_update, no_update, note, no_update
         return (
             changes(state, new) if state is not None else new,
             (rev or 0) + 1,
             note,
+            {**lands, "n": (rev or 0) + 1} if lands else no_update,
         )
 
 
