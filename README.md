@@ -125,25 +125,35 @@ its JSON (never an editable text box).
 
 ## Sidebar
 
-Two layout icons in the header, like VS Code's, collapse and open the sidebar (the
-page's controls) and the settings (in the drawer or docked, as chosen). Each sits on the
-side of its panel: the sidebar's before the title, the settings' at the right end. An
-icon is filled while its side is open. On a small window a burger opens the sidebar.
-On a large window (open at first) the sidebar collapses to a rail of page icons (56 px: each page's `icon`, else the
-first letters of its name; the name on hover, the current page marked); on a small
-one (where it overlays the page; closed at first) it hides. Each is remembered in the
+On a large window the sidebar always shows a rail of page icons at its left edge, like
+VS Code's activity bar (56 px: each page's `icon`, else the first letters of its name;
+the name on hover, the current page marked). The panel with the group controls opens
+beside the rail (280 px, open at first) and folds away; the rail stays. A click on
+another page's icon opens that page and leaves the panel as it is. A click on the
+current page's icon folds or unfolds the panel.
+
+Two layout icons in the header, like VS Code's, toggle the sidebar's panel and the
+settings (in the drawer or docked, as chosen). Each sits on the side of its panel: the
+sidebar's before the title, the settings' at the right end. An icon is filled while
+its side is open. A page with no group controls for the panel has the rail alone and
+no sidebar icon in the header.
+
+On a small window there is no rail: the sidebar overlays the page, is closed at first,
+and a burger opens it. Each choice (large window, small window) is remembered in the
 browser (`localStorage`), never in links. The tiles widen with the room, and their
 measured widths (`context["width_px"]`) follow.
 
-`build(page_links="sidebar")` draws the page links at the top of the sidebar, a column
-above the group controls (default `"header"`: badges beside the title).
+`build(page_links="sidebar")` takes the page links out of the header (default
+`"header"`: badges beside the title). On a large window the rail is then the page
+navigation; on a small window the named page links show at the top of the sidebar,
+above the group controls.
 
 `build(regions={"q-1": "left"})` places groups by the app: group node id of the start
 state -> region. Their controls show in that region on every page, in the order
 given, even on a page that places none of their tiles: one global question set from
 anywhere. The regions (`shell.regions.REGIONS`):
 
-- `"left"`: the sidebar, above the page's own groups.
+- `"left"`: the sidebar's panel, above the page's own groups.
 - `"top"`: a band above the page's tiles; the groups side by side, their controls in a
   row.
 - `"bottom"`: a panel under the page (the AppShell's footer, 220 px, scrolls), laid out
@@ -152,7 +162,7 @@ anywhere. The regions (`shell.regions.REGIONS`):
 - `"right"`: the aside, above the docked settings. See "Settings panel".
 
 `build(collapsed=["bottom"])` names the regions that start collapsed
-(`shell.regions.COLLAPSIBLE`: `"left"` starts the sidebar as a rail, `"bottom"` the
+(`shell.regions.COLLAPSIBLE`: `"left"` starts the sidebar's panel folded, `"bottom"` the
 panel shut, `"right"` the aside as a rail; the top band does not collapse). The
 viewer's choice for the sidebar and the bottom panel is kept in the browser
 (`localStorage`), never in links, and wins on the next visit.
@@ -315,10 +325,10 @@ dash_cockpit.build(
 - A tile node may be placed on several pages: one node, the same values on each, and
   one run (the shell keeps each tile's elements by its run inputs, so a tile drawn
   again on another page or back on this one is not run again; Refresh runs it).
-- The path `/<page id>` shows a page (else the first); the header's links (or the
-  sidebar's, `page_links="sidebar"`) name the pages; a link's `page` names the page id. The state and the saved formats are those
+- The path `/<page id>` shows a page (else the first); the header's links (or, with
+  `page_links="sidebar"`, the sidebar's on a small window) name the pages; a link's `page` names the page id. The state and the saved formats are those
   of today.
-- The sidebar shows the controls of every group node the page's tiles sit in, each
+- The sidebar's panel shows the controls of every group node the page's tiles sit in, each
   once, in reading order (a group's own layout templates are not used on app pages).
 - A placed node a link renamed or dropped is named in a note on its page; the tiles
   no page places are listed in a note on the first page. A report from a page holds

@@ -121,8 +121,8 @@ def layout(options: Options, failures: Mapping[str, str]) -> dmc.MantineProvider
                         **{"aria-label": "Sidebar"},
                     ),
                     # large windows: the sidebar's layout icon, like VS Code's, on the
-                    # side of the panel it toggles (closed: a rail of page icons);
-                    # filled while open
+                    # side of the panel it toggles (the rail of page icons stays);
+                    # filled while open, hidden on a page with an empty panel
                     dmc.ActionIcon(
                         html.Span(
                             id="ck-ico-left",
@@ -231,19 +231,24 @@ def layout(options: Options, failures: Mapping[str, str]) -> dmc.MantineProvider
     shell = dmc.AppShell(
         [
             dmc.AppShellHeader(header),
-            # the navbar scrolls: a group's controls may be longer than the window
-            # open: the links and controls; a rail (narrow): the page icons
+            # large windows: the rail of page icons always, the panel beside it (open)
+            # or not (folded: the navbar is the rail's width, CSS hides the panel);
+            # small windows: no rail, the panel is the whole sidebar. The panel
+            # scrolls: a group's controls may be longer than the window
             dmc.AppShellNavbar(
                 [
+                    dmc.Box(id="ck-nav-rail", className="ck-nav-rail", visibleFrom="sm"),
                     html.Div(
-                        [*([links] if in_sidebar else []), html.Div(id="ck-navbar")],
-                        className="ck-wide",
-                        style={"padding": "var(--mantine-spacing-md)"},
+                        [
+                            # the named page links only where no rail shows
+                            *([dmc.Box(links, hiddenFrom="sm")] if in_sidebar else []),
+                            html.Div(id="ck-navbar"),
+                        ],
+                        className="ck-wide ck-nav-panel",
                     ),
-                    html.Div(id="ck-nav-rail", className="ck-narrow"),
                 ],
                 className="ck-navbar-shell",
-                style={"overflowY": "auto"},
+                style={"flexDirection": "row"},
             ),
             dmc.AppShellMain(
                 [
@@ -421,7 +426,9 @@ def build(
         palette.
     page_links
         Where the page links are drawn: ``"header"``, badges beside the title, or
-        ``"sidebar"``, a column of links above the group controls.
+        ``"sidebar"``, none in the header: on a large window the sidebar's rail of
+        page icons is the navigation, on a small one a column of links above the
+        group controls.
     regions
         Groups placed by the app, group node id of the start state -> region
         (``shell.regions.REGIONS``): their controls show there on every page, in this
@@ -432,7 +439,7 @@ def build(
         settings. A link that drops one names it there. None: none.
     collapsed
         The regions the app starts collapsed (``shell.regions.COLLAPSIBLE``):
-        ``"left"`` the sidebar a rail, ``"bottom"`` the panel shut, ``"right"`` the
+        ``"left"`` the sidebar's panel folded, ``"bottom"`` the panel shut, ``"right"`` the
         aside a rail. The viewer's choice, kept in the browser, wins later (the
         sidebar and the bottom panel). None: none.
 

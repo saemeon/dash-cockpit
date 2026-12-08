@@ -30,6 +30,7 @@ from dash_cockpit.core.backend import as_backend
 from dash_cockpit.core.saved import decode_link, pin
 from dash_cockpit.core.state import resolve
 from dash_cockpit.kit.ids import cid
+from dash_cockpit.shell import style
 
 GOLDEN = Path(__file__).parent / "golden"
 SERIES = {"walk-2", "walk-6", "walk-4", "walk-7"}
@@ -570,7 +571,13 @@ def test_the_navbar_scrolls(example):
                     walk(value)
 
     walk(layout)
-    assert [p["style"]["overflowY"] for p in found] == ["auto"]
+    # the panel scrolls beside the rail: a group's controls may be longer than the window
+    (navbar,) = found
+    assert [c["props"]["className"] for c in navbar["children"]] == [
+        "ck-nav-rail",
+        "ck-wide ck-nav-panel",
+    ]
+    assert ".ck-nav-panel { flex: 1; min-width: 0; overflow-y: auto;" in style.STYLE
 
 
 def test_the_settings_offer_own_only_for_ownable_keys(two):

@@ -1,22 +1,38 @@
-"""The navigation: the AppShell's navbar, the page links (header badges or sidebar links), the sidebar's rail of page icons, and the groups shown in the sidebar on every page."""
+"""The navigation: the AppShell's navbar, the page links (header badges or sidebar links) and the sidebar's rail of page icons."""
 
 from collections.abc import Mapping
+from typing import Any
 
 import dash_mantine_components as dmc
-from dash import dcc
+from dash import ALL, dcc
 
-#: The sidebar's width in pixels and the window width below which it overlays the page
-#: (Mantine's breakpoint; ``shell.app.navbar``).
-NAVBAR_WIDTH = 280
+#: The width in pixels of the sidebar's rail of page icons: on a large window it always
+#: shows, and the sidebar folded is the rail alone.
+NAVBAR_RAIL = 56
+
+#: The width in pixels of the sidebar's panel (the group controls) beside the rail.
+NAVBAR_PANEL = 280
+
+#: The sidebar's width in pixels on a large window, its panel open, and the window
+#: width below which it overlays the page (Mantine's breakpoint; ``shell.app.navbar``).
+NAVBAR_WIDTH = NAVBAR_RAIL + NAVBAR_PANEL
 
 NAVBAR_BREAKPOINT = "sm"
 
-#: The width in pixels of the sidebar collapsed on a large window: a rail of page icons.
-NAVBAR_RAIL = 56
+#: The ``type`` of the id of the current page's icon in the rail (``rail_id``).
+RAIL_TYPE = "ck-rail"
+
+#: The id pattern of the current page's icon in the rail, whichever page it is.
+RAIL_CURRENT = {"type": RAIL_TYPE, "page": ALL}
+
+
+def rail_id(page_id: str) -> dict:
+    """Return the id of a page's icon in the rail while it is the current page."""
+    return {"type": RAIL_TYPE, "page": page_id}
 
 
 def navbar(*, mobile: bool = False, desktop: bool = True) -> dmc.AppShell.Navbar:
-    """Return the AppShell's ``navbar``: open or hidden on small windows (``mobile``), open or a rail of page icons on large ones (``desktop``)."""
+    """Return the AppShell's ``navbar``: open or hidden on small windows (``mobile``); on large ones the rail of page icons, with the panel beside it (``desktop``) or alone."""
     return {
         "width": NAVBAR_WIDTH if desktop else NAVBAR_RAIL,
         "breakpoint": NAVBAR_BREAKPOINT,
@@ -76,23 +92,23 @@ def rail(
     current: str | None,
     icons: Mapping[str, str] | None = None,
 ) -> list:
-    """Return the sidebar's rail (the sidebar collapsed on a large window): an icon per page (``(id, label)``; ``icons``: a page's own, by id, else its initials), its name on hover, the current one marked."""
+    """Return the sidebar's rail (large windows): an icon per page (``(id, label)``; ``icons``: a page's own, by id, else its initials), its name on hover. Another page's icon is a link to it; the current page's is marked and is a button (``rail_id``: it folds and unfolds the panel)."""
     icons = icons or {}
-    return [
-        dcc.Link(
-            dmc.Tooltip(
-                dmc.ActionIcon(
-                    icons.get(page_id) or initials(label),
-                    variant="filled" if page_id == current else "subtle",
-                    color="gray" if page_id != current else None,
-                    size="lg",
-                    **{"aria-label": label},
-                ),
-                label=label,
-                position="right",
-            ),
-            href="/" + page_id,
-            refresh=False,
+    found = []
+    for page_id, label in items:
+        here = page_id == current
+        # the current page's icon is a button with an id: its click folds the panel
+        own: dict[str, Any] = {"id": rail_id(page_id), "n_clicks": 0} if here else {}
+        button = dmc.ActionIcon(
+            icons.get(page_id) or initials(label),
+            variant="filled" if here else "subtle",
+            color=None if here else "gray",
+            size="lg",
+            **own,
+            **{"aria-label": label},
         )
-        for page_id, label in items
-    ]
+        icon = dmc.Tooltip(button, label=label, position="right")
+        found.append(
+            icon if here else dcc.Link(icon, href="/" + page_id, refresh=False)
+        )
+    return found

@@ -1,4 +1,4 @@
-"""The sidebar layout: page links above the group controls, groups shown on every page, the docked settings collapsed to a rail and opened by a tile's gear."""
+"""The sidebar layout: the rail of page icons beside the panel of group controls, groups shown on every page, the docked settings collapsed to a rail and opened by a tile's gear."""
 
 import json
 
@@ -83,11 +83,37 @@ def _navbar_ids(app) -> list[str]:
     return found
 
 
-def test_page_links_draw_in_the_sidebar_above_the_group_controls():
+def _hidden_from(app, component_id: str) -> str | None:
+    """Return the window size from which the box around a component is hidden."""
+    found = []
+
+    def walk(node: object) -> None:
+        if isinstance(node, list):
+            for child in node:
+                walk(child)
+        elif isinstance(node, dict):
+            props = node.get("props", {})
+            inner = props.get("children")
+            if (
+                isinstance(inner, dict)
+                and inner.get("props", {}).get("id") == component_id
+            ):
+                found.append(props.get("hiddenFrom"))
+            for value in props.values():
+                walk(value)
+
+    walk(to_json(app.layout))
+    (size,) = found
+    return size
+
+
+def test_page_links_draw_in_the_small_window_sidebar_above_the_group_controls():
     app = dash_cockpit.build(
         BACKEND, title="T", start=START, pages=PAGES, page_links="sidebar"
     )
-    assert _navbar_ids(app) == ["ck-nav", "ck-navbar", "ck-nav-rail"]
+    assert _navbar_ids(app) == ["ck-nav-rail", "ck-nav", "ck-navbar"]
+    # a large window has the rail: the named links show only below it
+    assert _hidden_from(app, "ck-nav") == "sm"
     state = Browser(app).hydrate("")["ck-state"]["data"]
     drawn = Browser(app).page(state, "/two")
     links = [c for c in drawn["ck-nav"]["children"] if c["type"] == "NavLink"]
@@ -97,7 +123,7 @@ def test_page_links_draw_in_the_sidebar_above_the_group_controls():
     ]
     # the header's badges stay the default
     header = dash_cockpit.build(BACKEND, title="T", start=START, pages=PAGES)
-    assert _navbar_ids(header) == ["ck-navbar", "ck-nav-rail"]
+    assert _navbar_ids(header) == ["ck-nav-rail", "ck-navbar"]
     badges = Browser(header).page(state, "/two")["ck-nav"]["children"]
     assert [b["type"] for b in badges] == ["Link", "Link"]
 
@@ -256,7 +282,7 @@ def test_the_pages_example_shows_the_sidebar_layout():
     from shell_helpers import load_example
 
     app = load_example("pages").app
-    assert _navbar_ids(app) == ["ck-nav", "ck-navbar", "ck-nav-rail"]
+    assert _navbar_ids(app) == ["ck-nav-rail", "ck-nav", "ck-navbar"]
     browser = Browser(app)
     state = browser.hydrate("")["ck-state"]["data"]
     # the baseline page places none of the scenario's tiles: its controls show first
@@ -275,10 +301,16 @@ def test_the_pages_example_shows_the_sidebar_layout():
     assert cid("walk-6", "menu", "settings") in tiles
 
 
-def test_the_sidebar_collapses_to_a_rail_of_page_icons():
+def _icon(entry: dict) -> tuple[dict, dict]:
+    """Return a rail entry's tooltip and icon; another page's entry is a link around them."""
+    tip = entry["props"]["children"] if entry["type"] == "Link" else entry
+    return tip["props"], tip["props"]["children"]["props"]
+
+
+def test_the_rail_has_an_icon_per_page_and_the_current_one_is_a_button():
     from dash_cockpit.shell.nav import NAVBAR_RAIL, initials
 
-    # closed on a large window: a rail; on a small one: hidden
+    # folded on a large window: the rail alone; on a small one: hidden
     assert nav.navbar(desktop=False) == {
         "width": NAVBAR_RAIL,
         "breakpoint": "sm",
@@ -292,20 +324,52 @@ def test_the_sidebar_collapses_to_a_rail_of_page_icons():
     icons = Browser(app).page(state, "/two")["ck-nav-rail"]["children"]
     found = [
         (
-            c["props"]["href"],
-            c["props"]["children"]["props"]["label"],
-            c["props"]["children"]["props"]["children"]["props"]["variant"],
+            c["type"],
+            c["props"].get("href"),
+            _icon(c)[0]["label"],
+            _icon(c)[1]["variant"],
+            _icon(c)[1].get("id"),
         )
         for c in icons
     ]
-    assert found == [("/one", "One", "subtle"), ("/two", "Two", "filled")]
+    # another page: a link; the current page: a button that folds the panel
+    assert found == [
+        ("Link", "/one", "One", "subtle", None),
+        ("Tooltip", None, "Two", "filled", {"type": "ck-rail", "page": "two"}),
+    ]
+    assert _icon(icons[1])[1]["n_clicks"] == 0
     # the rail of top-level group pages
     plain = dash_cockpit.build(BACKEND, title="T", start=START)
     hrefs = [
-        c["props"]["href"]
+        c["props"].get("href")
         for c in Browser(plain).page(state, "/q-1")["ck-nav-rail"]["children"]
     ]
-    assert hrefs == ["/q-1", "/s-1"]
+    assert hrefs == [None, "/s-1"]
+
+
+def test_the_panel_holds_the_group_controls_and_is_empty_without_any():
+    # every group of the page in a region elsewhere: nothing is left for the panel
+    app = dash_cockpit.build(
+        BACKEND,
+        title="T",
+        start=START,
+        pages=PAGES,
+        regions={"q-1": "top", "s-1": "top"},
+    )
+    state = Browser(app).hydrate("")["ck-state"]["data"]
+    assert Browser(app).page(state, "/one")["ck-navbar"]["children"] == []
+    # a left region fills it on every page, page links or not
+    left = dash_cockpit.build(
+        BACKEND,
+        title="T",
+        start=START,
+        pages=PAGES,
+        page_links="sidebar",
+        regions={"q-1": "left", "s-1": "top"},
+    )
+    drawn = Browser(left).page(state, "/two")["ck-navbar"]["children"]
+    assert _controls(drawn) == [("q-1", "year")]
+    assert "NavLink" not in json.dumps(drawn)
 
 
 def test_the_header_layout_icon_toggles_the_settings_where_the_viewer_chose():
@@ -351,8 +415,6 @@ def test_a_page_icon_stands_in_the_rail_for_its_initials():
     app = dash_cockpit.build(BACKEND, title="T", start=START, pages=pages)
     state = Browser(app).hydrate("")["ck-state"]["data"]
     icons = Browser(app).page(state, "/two")["ck-nav-rail"]["children"]
-    shown = [
-        c["props"]["children"]["props"]["children"]["props"]["children"] for c in icons
-    ]
+    shown = [_icon(c)[1]["children"] for c in icons]
     assert shown == ["📈", "Tw"]
-    assert nav.rail([("one", "One")], "one", {"one": "★"})[0].children.label == "One"
+    assert nav.rail([("one", "One")], "one", {"one": "★"})[0].label == "One"
