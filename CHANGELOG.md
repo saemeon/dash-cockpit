@@ -6,7 +6,11 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-The hardening of the compute cockpit (phases 0 to 3) and the features built beside it.
+## [0.0.1] - 2026-12-08
+
+The first release on PyPI: the hardening of the compute cockpit (phases 0 to 4) and the
+features built beside it. The breaking changes concern projects that used dash-cockpit
+from git.
 The earlier history (the card-based design and its replacement) is in git only.
 
 ### Breaking changes for consumers
@@ -118,3 +122,6 @@ The earlier history (the card-based design and its replacement) is in git only.
 - `dash_cockpit._legacy` and `tests/legacy/` (the presets were ported).
 - `shell/grid_hook.py` (the grid is a plug-in).
 - The automatic "Report" button (see `report.plugin()`).
+
+[Unreleased]: https://github.com/saemeon/dash-cockpit/compare/v0.0.1...HEAD
+[0.0.1]: https://github.com/saemeon/dash-cockpit/releases/tag/v0.0.1
