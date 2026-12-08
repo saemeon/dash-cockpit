@@ -135,21 +135,25 @@ function (picked, stored) {
 #: In the browser: the sidebar. The burger (small windows) and the layout icon (large
 #: windows, ``ck-toggle-left``) are stored in ``ck-sidebar`` (local:
 #: ``{"mobile": open, "desktop": open}``); the stored state draws the burger and the
-#: AppShell's navbar on load. Closed on a large window, the navbar is a rail of page
-#: icons (``NAVBAR_RAIL``); on a small one, it is hidden. ``__DESKTOP__`` is filled at
-#: registration: open on a large window until the viewer chose (``build(collapsed=)``).
+#: AppShell's navbar on load. On a large window the navbar is the rail of page icons
+#: (``NAVBAR_RAIL``) with the panel beside it while open; on a small one, closed is
+#: hidden. A page whose panel is drawn empty (``ck-navbar``: no group controls) has the
+#: rail alone and no layout icon, whatever is stored; a panel not drawn yet counts as
+#: filled, so the first draw does not jump. ``__DESKTOP__`` is filled at registration:
+#: open on a large window until the viewer chose (``build(collapsed=)``).
 SIDEBAR = (
     """
-function (mobile, clicks, stored) {
+function (mobile, clicks, stored, panel) {
     const trigger = (window.dash_clientside.callback_context.triggered[0] || {}).prop_id || "";
     const fromBurger = trigger.startsWith("ck-burger-mobile");
     const fromIcon = trigger.startsWith("ck-toggle-left") && clicks;
     let open = Object.assign({mobile: false, desktop: __DESKTOP__}, stored || {});
     if (fromBurger) { open.mobile = !!mobile; }
     if (fromIcon) { open.desktop = !open.desktop; }
-    const navbar = {width: open.desktop ? __FULL__ : __RAIL__, breakpoint: "__BREAKPOINT__", collapsed: {mobile: !open.mobile, desktop: false}};
+    const empty = Array.isArray(panel) && !panel.length;
+    const navbar = {width: open.desktop && !empty ? __FULL__ : __RAIL__, breakpoint: "__BREAKPOINT__", collapsed: {mobile: !open.mobile, desktop: false}};
     const nu = window.dash_clientside.no_update;
-    return [fromBurger || fromIcon ? open : nu, open.mobile, navbar];
+    return [fromBurger || fromIcon ? open : nu, open.mobile, navbar, empty ? {display: "none"} : {}];
 }
 """.replace("__FULL__", str(NAVBAR_WIDTH))
     .replace("__RAIL__", str(NAVBAR_RAIL))
@@ -157,8 +161,24 @@ function (mobile, clicks, stored) {
 )
 
 
+#: In the browser: a click on the current page's icon in the rail folds or unfolds the
+#: sidebar's panel: it flips ``desktop`` in ``ck-sidebar``, and ``SIDEBAR`` draws the
+#: navbar. A newly drawn icon (no click yet) and a page with an empty panel change
+#: nothing. ``__DESKTOP__`` as in ``SIDEBAR``.
+RAIL = """
+function (clicks, stored, panel) {
+    const nu = window.dash_clientside.no_update;
+    const trigger = (window.dash_clientside.callback_context.triggered[0] || {}).value;
+    if (!trigger || (Array.isArray(panel) && !panel.length)) { return nu; }
+    const open = Object.assign({mobile: false, desktop: __DESKTOP__}, stored || {});
+    open.desktop = !open.desktop;
+    return open;
+}
+"""
+
+
 #: In the browser: the header's layout icons filled (``ck-on``) while their side is
-#: open: the sidebar at its full width; the settings in the drawer, or docked, not a
+#: open: the sidebar's panel beside its rail; the settings in the drawer, or docked, not a
 #: rail, their panel shown (the aside may hold only the right region's groups).
 LAYOUT_ICONS = """
 function (navbar, aside, drawer, panel) {

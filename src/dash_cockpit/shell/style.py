@@ -2,6 +2,7 @@
 
 from urllib.parse import quote
 
+from dash_cockpit.shell.nav import NAVBAR_RAIL
 from dash_cockpit.shell.page import TEMPLATE_BREAKPOINT
 
 #: The width of the header's actions below which a plug-in's header button shows its
@@ -35,10 +36,11 @@ STYLE = (
 @media (hover: none) { .ck-bare > .ck-menu { opacity: 0.6; } }
 .ck-tile { container-type: inline-size; }
 .ck-navbar-shell, .ck-aside-shell { container-type: inline-size; }
-.ck-narrow { display: none; }
+.ck-nav-rail { flex: 0 0 NAVBAR_RAILpx; max-width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 10px; overflow-y: auto; border-right: 1px solid var(--app-shell-border-color); }
+.ck-nav-panel { flex: 1; min-width: 0; overflow-y: auto; padding: var(--mantine-spacing-md); }
 @container (max-width: 120px) {
   .ck-wide { display: none; }
-  .ck-narrow { display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 10px; }
+  .ck-nav-rail { border-right: 0; }
 }
 .ck-region-top { padding: var(--mantine-spacing-sm) var(--mantine-spacing-md); margin-bottom: var(--mantine-spacing-md); border-radius: var(--mantine-radius-sm); }
 .ck-region-bottom { padding: var(--mantine-spacing-sm) var(--mantine-spacing-md); }
@@ -70,7 +72,8 @@ STYLE = (
 .ck-hbtn-inner { display: inline-flex; align-items: center; gap: 6px; }
 @container (max-width: HEADER_COMPACT) { .ck-hbtn .ck-label { display: none; } }
 @container (max-width: COLUMNS_MIN) { .ck-columns { grid-template-columns: minmax(0, 1fr) !important; } }
-</style>""".replace("BREAKPOINT", TEMPLATE_BREAKPOINT)
+</style>""".replace("NAVBAR_RAIL", str(NAVBAR_RAIL))
+    .replace("BREAKPOINT", TEMPLATE_BREAKPOINT)
     .replace("COLUMNS_MIN", COLUMNS_MIN)
     .replace("HEADER_COMPACT", HEADER_COMPACT)
 )

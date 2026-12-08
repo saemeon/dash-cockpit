@@ -15,6 +15,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "shell"))
 
 from shell_helpers import load_example
 
+from dash_cockpit.shell.nav import NAVBAR_RAIL
+
 sync_api = pytest.importorskip(
     "playwright.sync_api", reason="playwright not installed (group browser)"
 )
@@ -108,17 +110,42 @@ def test_the_pages_example_works_in_a_browser(page, pages_url):
     _tiles_drawn(tab, 2)
     assert tab.locator(".ck-tile").count() >= 2
 
-    # the left layout icon folds the sidebar to the rail and opens it again
+    # the rail of page icons always shows; the left layout icon folds the panel
+    # beside it and opens it again
     left = tab.locator("#ck-ico-left")
+    rail, panel = tab.locator("#ck-nav-rail"), tab.locator("#ck-navbar")
     expect(left).to_have_class("ck-ico ck-ico-left ck-on")
-    expect(tab.locator("#ck-nav-rail")).to_be_hidden()
+    expect(rail).to_be_visible()
+    expect(panel).to_be_visible()
+    assert rail.bounding_box()["x"] < panel.bounding_box()["x"]
+    # the rail is the navigation: the named links show only on a small window
+    expect(tab.locator("#ck-nav")).to_be_hidden()
     tab.locator("#ck-toggle-left").click()
     expect(left).to_have_class("ck-ico ck-ico-left")
-    expect(tab.locator("#ck-nav-rail")).to_be_visible()
-    expect(tab.locator("#ck-navbar")).to_be_hidden()
+    expect(rail).to_be_visible()
+    expect(panel).to_be_hidden()
     tab.locator("#ck-toggle-left").click()
     expect(left).to_have_class("ck-ico ck-ico-left ck-on")
-    expect(tab.locator("#ck-navbar")).to_be_visible()
+    expect(panel).to_be_visible()
+    # the current page's icon folds and unfolds the panel too
+    current = rail.locator("button[id*='ck-rail']")
+    expect(current).to_have_count(1)
+    current.click()
+    expect(panel).to_be_hidden()
+    expect(left).to_have_class("ck-ico ck-ico-left")
+    # another page's icon goes to its page and leaves the panel folded
+    rail.locator('a[href="/detail"]').click()
+    expect(tab).to_have_url(pages_url + "detail")
+    expect(rail.locator("button[id*='detail']")).to_have_count(1)
+    expect(panel).to_be_hidden()
+    rail.locator("button[id*='ck-rail']").click()
+    expect(panel).to_be_visible()
+    # and open: the panel stays open on the next page
+    rail.locator('a[href="/overview"]').click()
+    expect(tab).to_have_url(pages_url + "overview")
+    expect(panel).to_be_visible()
+    expect(left).to_have_class("ck-ico ck-ico-left ck-on")
+    _tiles_drawn(tab, 2)
 
     # a tile's settings icon opens its settings in the drawer (the level tile: the
     # context line above it has no controls)
@@ -181,7 +208,46 @@ def test_the_pages_example_works_in_a_browser(page, pages_url):
 
 def test_the_regions_example_loads_in_a_browser(page, regions_url):
     tab, errors = page
+    expect = sync_api.expect
     tab.goto(regions_url)
     _tiles_drawn(tab, 2)
-    sync_api.expect(tab.locator("#ck-top")).to_be_visible()
+    expect(tab.locator("#ck-top")).to_be_visible()
+    # no group is left for the sidebar's panel: the rail alone, no left layout icon
+    rail = tab.locator("#ck-nav-rail")
+    expect(rail).to_be_visible()
+    expect(tab.locator("#ck-navbar")).to_be_hidden()
+    expect(tab.locator("#ck-toggle-left")).to_be_hidden()
+    navbar = tab.locator(".ck-navbar-shell")
+    assert navbar.bounding_box()["width"] == NAVBAR_RAIL
+    # the current page's icon has nothing to fold; another icon goes to its page
+    rail.locator("button[id*='ck-rail']").click()
+    rail.locator('a[href="/compare"]').click()
+    expect(tab).to_have_url(regions_url + "compare")
+    assert navbar.bounding_box()["width"] == NAVBAR_RAIL
     assert errors == []
+
+
+def test_a_small_window_keeps_the_burger_and_the_hidden_sidebar(browser, pages_url):
+    expect = sync_api.expect
+    context = browser.new_context(viewport={"width": 600, "height": 800})
+    context.set_default_timeout(TIMEOUT_MS)
+    tab = context.new_page()
+    errors: list[str] = []
+    tab.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    tab.on("pageerror", lambda e: errors.append(f"page error: {e}"))
+    try:
+        tab.goto(pages_url)
+        tab.wait_for_selector(".ck-tile")
+        # no rail, no left layout icon; the sidebar is off the window
+        expect(tab.locator("#ck-nav-rail")).to_be_hidden()
+        expect(tab.locator("#ck-toggle-left")).to_be_hidden()
+        expect(tab.locator("#ck-navbar")).not_to_be_in_viewport()
+        # the burger opens it: the named page links above the group controls
+        tab.locator("#ck-burger-mobile").click()
+        expect(tab.locator("#ck-nav")).to_be_in_viewport()
+        expect(tab.locator("#ck-nav a").first).to_be_visible()
+        expect(tab.locator("#ck-navbar")).to_be_in_viewport()
+        expect(tab.locator("#ck-nav-rail")).to_be_hidden()
+        assert errors == []
+    finally:
+        context.close()

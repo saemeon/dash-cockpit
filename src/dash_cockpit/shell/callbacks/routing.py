@@ -13,7 +13,7 @@ from dash_cockpit.shell.context import Cockpit
 
 
 def register_routing(app: Dash, cockpit: Cockpit) -> None:
-    """Register hydrate, page, router and the clientside scheme, measure and sidebar."""
+    """Register hydrate, page, router and the clientside scheme, measure, sidebar and rail."""
     backends, start, options = cockpit.backends, cockpit.start, cockpit.options
     in_sidebar = options.page_links == "sidebar"
     left = options.in_region("left")
@@ -127,17 +127,29 @@ def register_routing(app: Dash, cockpit: Cockpit) -> None:
         prevent_initial_call=True,
     )
 
-    # the sidebar collapsed or open, per browser; the tiles' widths follow (WIDTH_SCRIPT)
+    # the sidebar's panel folded or open, per browser; the tiles' widths follow
+    # (WIDTH_SCRIPT). A page with an empty panel: the rail alone, no layout icon
+    desktop = "false" if "left" in options.collapsed else "true"
     app.clientside_callback(
-        clientside.SIDEBAR.replace(
-            "__DESKTOP__", "false" if "left" in options.collapsed else "true"
-        ),
+        clientside.SIDEBAR.replace("__DESKTOP__", desktop),
         Output("ck-sidebar", "data"),
         Output("ck-burger-mobile", "opened"),
         Output("ck-appshell", "navbar"),
+        Output("ck-toggle-left", "style"),
         Input("ck-burger-mobile", "opened"),
         Input("ck-toggle-left", "n_clicks"),
         Input("ck-sidebar", "data"),
+        Input("ck-navbar", "children"),
+    )
+
+    # the current page's icon in the rail folds and unfolds the panel
+    app.clientside_callback(
+        clientside.RAIL.replace("__DESKTOP__", desktop),
+        Output("ck-sidebar", "data", allow_duplicate=True),
+        Input(nav.RAIL_CURRENT, "n_clicks"),
+        State("ck-sidebar", "data"),
+        State("ck-navbar", "children"),
+        prevent_initial_call=True,
     )
 
     # a loaded preset's landing: its page, then its tile scrolled into view

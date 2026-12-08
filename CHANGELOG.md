@@ -24,6 +24,11 @@ The earlier history (the card-based design and its replacement) is in git only.
 - `dash_cockpit.core.__all__` holds only what backends and consumers use. The other
   names of the core modules serve dash-cockpit's own packages and can change without
   notice.
+- The sidebar is 336 px wide on a large window with its panel open (rail 56 px and
+  panel 280 px; before: 280 px in all). `shell.nav.NAVBAR_WIDTH` is that sum.
+- `build(page_links="sidebar")` no longer draws the named page links in the sidebar on
+  a large window: the rail of page icons is the navigation there. A small window keeps
+  them.
 
 ### Added
 
@@ -61,6 +66,10 @@ The earlier history (the card-based design and its replacement) is in git only.
 
 ### Changed
 
+- The sidebar's rail of page icons always shows on a large window, like VS Code's
+  activity bar, and the panel with the group controls opens beside it. The current
+  page's icon folds and unfolds the panel. A page with no group controls for the panel
+  has the rail alone and no sidebar icon in the header.
 - `build` reads its keywords once into a frozen options object.
 - Without `pages=`, each top-level group becomes a `Page` (one page model).
 - Regions moved from the core to the shell (`shell/regions.py`).
