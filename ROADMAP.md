@@ -83,7 +83,7 @@ Owner request 2026-12-08, before the first release. Decided (owner): all project
 - [x] The blueprint (v1, v2), its reviews, the migration plan, a consumer's request note and the archive note moved to the hub
 - [x] `devdocs/design/decisions.md`: the binding decisions D1–D9 in generic words
 - [x] Roadmap, log, CLAUDE.md, three design notes, one test docstring and one example README reworded; consumers are "consumer A" to "consumer D"
-- [ ] History rewritten; grep over all commits gives 0 hits
+- [x] History rewritten (main is a4c6721, 191 commits): grep over the messages and the file contents of every commit gives 0 hits. The old history is in `tmp/backup-2026-12-08-before-cleanup.bundle` (untracked).
 - Q!: Force-push the rewritten main to GitHub?
   - why: this replaces the public history; every clone made before keeps the old commits, and GitHub can keep old commits in caches for a time
   - options: done | later | drop
