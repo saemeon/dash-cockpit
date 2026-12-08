@@ -187,6 +187,24 @@ def test_part_ids_and_redraws():
         part(id_, "a", "set", on="hover")
 
 
+def test_a_part_refuses_an_overlong_drawn_value_and_redrawn_ignores_one():
+    from dash_cockpit.kit.ids import MAX_DRAWN, part, redrawn
+
+    element = cid("n", "item", "rows")
+    # a string of n characters is written as n + 2 (its quotes)
+    fits = "x" * (MAX_DRAWN - 2)
+    assert len(part(element, "a", "set", on="release", drawn=fits)["drawn"]) == 200
+    assert redrawn(part(element, "a", "set", on="release", drawn=fits), fits)
+    with pytest.raises(ValueError, match="drawn is at most 200 characters"):
+        part(element, "a", "set", on="release", drawn=fits + "x")
+    with pytest.raises(ValueError, match="drawn"):
+        part(element, "a", "set", on="release", drawn=list(range(5000)))
+    # an id not made by part (a client's): a longer drawn is never a redraw
+    long = fits + "x"
+    forged = {**part(element, "a", "set", on="release"), "drawn": json.dumps(long)}
+    assert not redrawn(forged, long)
+
+
 def test_a_slider_sends_on_release_or_while_it_moves():
     from dash_cockpit.core.controls import controls_of
 

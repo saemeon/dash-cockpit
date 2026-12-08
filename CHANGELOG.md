@@ -61,6 +61,9 @@ The earlier history (the card-based design and its replacement) is in git only.
 
 ### Changed
 
+- `kit.ids.part` refuses a `drawn` value longer than `MAX_DRAWN` (200 characters as
+  JSON), since the value is part of the component's id and travels with every event
+  request. A renderer that passed an element's whole data as `drawn` now draws a note.
 - `build` reads its keywords once into a frozen options object.
 - Without `pages=`, each top-level group becomes a `Page` (one page model).
 - Regions moved from the core to the shell (`shell/regions.py`).
