@@ -14,6 +14,7 @@ from dash_cockpit.core.state import (
 from dash_cockpit.kit.ids import pattern
 from dash_cockpit.kit.renderers import render_elements
 from dash_cockpit.shell import clientside
+from dash_cockpit.shell import tile as tile_frame
 from dash_cockpit.shell.context import Cockpit
 from dash_cockpit.shell.deployment import deployment
 from dash_cockpit.shell.tile import info_button
@@ -27,15 +28,18 @@ def register_tiles(app: Dash, cockpit: Cockpit) -> None:
     def result(
         found: dict | None, state: CockpitState, node_id: str, *, again: bool = False
     ) -> dict:
-        """Return a tile's answer: its body, and the hash of the values it ran for."""
-        ran = found.get("hash") if isinstance(found, dict) else None
-        return {"hash": ran, "body": body(found, state, node_id, again=again)}
+        """Return a tile's answer: its body, and the hash of the values it ran for.
 
-    def body(
-        found: dict | None, state: CockpitState, node_id: str, *, again: bool = False
-    ) -> list:
-        width = found.get("width_px") if isinstance(found, dict) else None
-        scheme = found.get("theme") if isinstance(found, dict) else None
+        The hash is made here, from the state the tile runs on; the client's is not
+        read. Of the client's ``resolved`` data only the measured width and the colour
+        scheme are taken, each checked.
+        """
+        sent = found if isinstance(found, dict) else {}
+        width = tile_frame.width_step(sent.get("width_px"))
+        scheme = "dark" if sent.get("theme") == "dark" else "light"
+        ran = tile_frame.resolved(
+            state, node_id, backends, width_px=width, theme=scheme
+        )["hash"]
         request = deployment()
 
         def compute() -> list:
@@ -49,14 +53,13 @@ def register_tiles(app: Dash, cockpit: Cockpit) -> None:
                 deployment=request,
             )
 
-        # kept by the tile's run inputs (its resolved hash): the same tile on another
-        # page, or back on this one, is drawn without running again; a refresh runs
-        key = (
-            node_id,
-            found.get("hash") if isinstance(found, dict) else None,
-            digest(request),
-        )
-        if again or key[1] is None:
+        # kept by the tile's run inputs (the hash of the state it runs on) and by who
+        # asks (user, language): the same tile on another page, or back on this one, is
+        # drawn without running again; a refresh runs. The request's id is new with
+        # every request, so it is no part of the key
+        asker = {k: v for k, v in request.items() if k != "request_id"}
+        key = (node_id, ran, digest(asker))
+        if again or not sent:
             found_elements = compute()
             results.put(key, found_elements)
         else:
@@ -72,7 +75,7 @@ def register_tiles(app: Dash, cockpit: Cockpit) -> None:
                 ]
         # an error's traceback only where Dash shows its own: an app run with debug
         details = flask.has_app_context() and bool(flask.current_app.debug)
-        return render_elements(
+        body = render_elements(
             found_elements,
             node_id,
             renderers=elements,
@@ -80,6 +83,9 @@ def register_tiles(app: Dash, cockpit: Cockpit) -> None:
             details=details,
             info=info_button,
         )
+        # a tile drawn before the router filled it has no hash yet: the browser shows
+        # an answer without one only there
+        return {"hash": ran if sent else None, "body": body}
 
     # each answer into the tile's result; the browser shows it only for the current hash
     @app.callback(

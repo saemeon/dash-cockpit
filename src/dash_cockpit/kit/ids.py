@@ -52,6 +52,11 @@ def pattern(role: str, *, node: object = ALL, key: object = ALL) -> dict:
 ON = ("click", "release", "drag")
 
 
+#: The longest ``drawn`` of a part's id (the value it is drawn with, as JSON), in
+#: characters: the id travels with every request of the events callback.
+MAX_DRAWN = 200
+
+
 def part(
     element_id: dict,
     target: str,
@@ -74,13 +79,25 @@ def part(
         One of ``ON``: what the part emits on.
     drawn
         The value the part is drawn with (``release``, ``drag``), JSON-plain: a value
-        equal to it is a redraw, not a change, and emits nothing.
+        equal to it is a redraw, not a change, and emits nothing. A number, a short
+        string or a short list: written as JSON, at most ``MAX_DRAWN`` characters.
+
+    Raises
+    ------
+    ValueError
+        If ``on`` is not one of ``ON``, or ``drawn`` is longer than ``MAX_DRAWN``.
     """
     if on not in ON:
         raise ValueError(f"on is one of {list(ON)}, not {on!r}")
+    written = json.dumps(drawn, sort_keys=True)
+    if len(written) > MAX_DRAWN:
+        raise ValueError(
+            f"drawn is at most {MAX_DRAWN} characters as JSON, not {len(written)}:"
+            " a part holds one value, not the element's data"
+        )
     return {
         "type": TYPE, "node": element_id["node"], "role": "el", "key": element_id["key"],
-        "target": str(target), "action": str(action), "on": on, "drawn": json.dumps(drawn, sort_keys=True),
+        "target": str(target), "action": str(action), "on": on, "drawn": written,
     }  # fmt: skip
 
 
@@ -99,9 +116,12 @@ def part_pattern(on: str) -> dict:
 
 
 def redrawn(id_: dict, value: object) -> bool:
-    """Return whether a part's value is the one it was drawn with (a number equal to it counts)."""
+    """Return whether a part's value is the one it was drawn with (a number equal to it counts); never for an id whose ``drawn`` is longer than ``MAX_DRAWN`` (``part`` makes none)."""
+    written = id_.get("drawn", "null")
+    if not isinstance(written, str) or len(written) > MAX_DRAWN:
+        return False
     try:
-        drawn = json.loads(id_.get("drawn", "null"))
+        drawn = json.loads(written)
     except (TypeError, ValueError):
         return False
     numbers = all(

@@ -241,3 +241,16 @@ def test_slider_parts_are_sent_on_release():
             and drawn["props"]["id"]["drawn"] == "2.5"
         )
     assert isinstance(slider(id_, "a", 1, 0, 2), dcc.Slider)
+
+
+def test_a_part_id_with_an_overlong_drawn_value_is_not_taken_as_a_redraw():
+    from dash_cockpit.kit.ids import MAX_DRAWN
+
+    browser, state = _app()
+    part = _parts(browser, state)["release"]
+    # forged: no part is drawn with an id this long, so its "drawn" proves no redraw
+    value = "7" * (MAX_DRAWN + 1)
+    forged = {**part, "drawn": json.dumps(value)}
+    browser.events(state, pid(forged) + ".value", releases=[(forged, value)])
+    # handled as a change: the event reaches the handler (its answer is coerced as ever)
+    assert [e["data"]["value"] for e in RECEIVED] == [value]

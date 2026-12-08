@@ -61,6 +61,9 @@ The earlier history (the card-based design and its replacement) is in git only.
 
 ### Changed
 
+- `kit.ids.part` refuses a `drawn` value longer than `MAX_DRAWN` (200 characters as
+  JSON), since the value is part of the component's id and travels with every event
+  request. A renderer that passed an element's whole data as `drawn` now draws a note.
 - `build` reads its keywords once into a frozen options object.
 - Without `pages=`, each top-level group becomes a `Page` (one page model).
 - Regions moved from the core to the shell (`shell/regions.py`).
@@ -80,6 +83,12 @@ The earlier history (the card-based design and its replacement) is in git only.
 
 - The package imports on Python 3.11 (`shell.options.Options.elements` had a
   mappingproxy as a dataclass default, which only 3.11 refuses).
+- The tile, refresh and timer callbacks key a tile's kept body by a hash they make from
+  the state they run on, not by the hash the client sends. A crafted request could pair a
+  hash with another state and get, or plant, a body for it. An answer's hash is now the
+  hash of the state it ran on.
+- The request's id (`X-Request-ID`) is no longer part of the key of a tile's kept body.
+  Behind a proxy that sets it, every request ran the tile again.
 - A huge number coerces to the default instead of raising `OverflowError`.
 - `on_page` and `group_body` end on a cycle of parents.
 - Pinned links, presets and recipes pin the group defaults that a tile reads.

@@ -27,7 +27,8 @@ class Cockpit:
     memo
         Where the groups' shared steps are kept, for the tiles and downloads.
     results
-        A tile's elements by node, ``resolved`` hash and request: a tile on two pages,
+        A tile's elements by node, the hash of the state it ran on (made by the server)
+        and the request's user and language: a tile on two pages,
         or back on one, is drawn without running again.
     """
 
