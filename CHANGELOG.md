@@ -78,6 +78,8 @@ The earlier history (the card-based design and its replacement) is in git only.
 
 ### Fixed
 
+- The package imports on Python 3.11 (`shell.options.Options.elements` had a
+  mappingproxy as a dataclass default, which only 3.11 refuses).
 - A huge number coerces to the default instead of raising `OverflowError`.
 - `on_page` and `group_body` end on a cycle of parents.
 - Pinned links, presets and recipes pin the group defaults that a tile reads.

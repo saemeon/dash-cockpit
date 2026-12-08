@@ -4,6 +4,9 @@ dynamic = ["version"]
 description = "A cockpit for compute backends on Plotly Dash: controls as data, groups of shared settings, pinned links."
 keywords = ["plotly", "dash", "visualization", "dashboard", "cockpit"]
 classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Framework :: Dash",
+    "Typing :: Typed",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
@@ -34,6 +37,8 @@ grid = ["dash-snap-grid>=0.4.0"]
 [project.urls]
 Homepage = "https://github.com/saemeon/dash-cockpit"
 Repository = "https://github.com/saemeon/dash-cockpit"
+Changelog = "https://github.com/saemeon/dash-cockpit/blob/main/CHANGELOG.md"
+Issues = "https://github.com/saemeon/dash-cockpit/issues"
 
 [dependency-groups]
 test = ["pytest", "pytest-cov"]

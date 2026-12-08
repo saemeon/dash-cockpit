@@ -56,7 +56,7 @@ class Options:
     regions: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
     collapsed: frozenset[str] = frozenset()
     exporters: Exporters = field(default_factory=lambda: MappingProxyType({}))
-    elements: Mapping[str, Callable] = RENDERERS
+    elements: Mapping[str, Callable] = field(default_factory=lambda: RENDERERS)
     grid: GridPlugin | None = None
     report: Plugin | None = None
     presets: Plugin | None = None

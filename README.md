@@ -14,6 +14,13 @@ A cockpit for compute backends, on Plotly Dash. A project plugs in a **backend**
 with every setting described as data. The cockpit draws the controls, places the tiles,
 keeps the state in one store and writes it into a link that reproduces the view.
 
+## Install
+
+`pip install dash-cockpit` (Python 3.10 or later; Dash 4, dash-mantine-components 3).
+The extras: `dash-cockpit[grid]` for pages whose tiles are moved and resized, and
+`dash-cockpit[report]` for reports. The report extra needs dash-reportbuilder, which is
+not on PyPI yet: install it from its repository first.
+
 ## Concepts
 
 | Term | Meaning |
