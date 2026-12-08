@@ -78,6 +78,12 @@ The earlier history (the card-based design and its replacement) is in git only.
 
 ### Fixed
 
+- The tile, refresh and timer callbacks key a tile's kept body by a hash they make from
+  the state they run on, not by the hash the client sends. A crafted request could pair a
+  hash with another state and get, or plant, a body for it. An answer's hash is now the
+  hash of the state it ran on.
+- The request's id (`X-Request-ID`) is no longer part of the key of a tile's kept body.
+  Behind a proxy that sets it, every request ran the tile again.
 - A huge number coerces to the default instead of raising `OverflowError`.
 - `on_page` and `group_body` end on a cycle of parents.
 - Pinned links, presets and recipes pin the group defaults that a tile reads.

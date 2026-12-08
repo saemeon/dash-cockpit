@@ -15,7 +15,9 @@ Four groups, each a module with its ``register_*``: ``routing`` (1 to 3), ``tile
 4. tile (``MATCH``): a tile's body from ``run_node``, one request per changed tile, the
    groups' shared steps kept in one memo (``core.shared.Memo``) that the tiles share;
    refresh (``MATCH``): the menu's "Refresh" or a view's timer (``View.refresh``) runs
-   the tile again at its ``resolved`` values (its group's shared step stays kept);
+   the tile again (its group's shared step stays kept). Each runs on the state store
+   and makes the answer's hash from it; of the client's ``resolved`` data only the
+   width and the colour scheme are read;
 5. sync: a control's change into the node it belongs to, then its ``on_event``
    (``"change"``);
 6. menu item: an item of a view's own menu (``View.menu``) as an event of type
