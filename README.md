@@ -751,8 +751,7 @@ to_html(steps, "story.html", backends=BACKEND, title="Oil")  # plotly="inline": 
 - `dash_cockpit.story`: stories as a Dash page or one HTML file; its core and the HTML
   file import no Dash.
 
-Design: the compute cockpit blueprint (v2) and the migration plan in `devdocs/design/`;
-notes on dash-snap-grid from the earlier card-based design in `devdocs/archive/`.
+Design: the binding decisions and the design notes are in `devdocs/design/`.
 
 ## License
 
